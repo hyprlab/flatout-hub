@@ -190,6 +190,18 @@ img.p-round { border-radius: 22.5%; }
   margin-bottom: calc(var(--lift-by) * -1);
 }
 .hero--lift .orbit { bottom: calc(var(--fade-len) + var(--hero-pad)); }
+/* The copy is centered between the header and the top of the next section's
+   content, not of the hero's own box: below the box come the hero's bottom
+   padding, the part of the fade not lifted and the section's own top padding
+   (84px, .section), above it only the hero's top padding. Moving the copy
+   down by the difference evens the two gaps. */
+@media (min-width: 761px) {
+  .hero--lift .hero__inner {
+    padding-top: calc(var(--fade-len) - var(--lift-by) + 84px);
+    padding-bottom: 0;
+  }
+  .hero--lift .hero__inner > :last-child { margin-bottom: 0; }
+}
 .hero--lift + * { position: relative; z-index: 2; }
 /* A phone's first screen is short: the section follows the buttons. */
 @media (max-width: 760px) {
