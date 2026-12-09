@@ -46,7 +46,9 @@ img.p-round { border-radius: 22.5%; }
 .nav--hero .projects:not(.is-open) .projects__toggle:hover { background: color-mix(in srgb, var(--hero-ink) 22%, transparent); }
 .nav--hero .projects:not(.is-open) .projects__glyph { fill: currentColor; }
 .nav--hero .projects:not(.is-open) .projects__chevron { stroke: currentColor; }
-.nav .projects__grid .project { color: var(--ink); }
+/* The menu sits among the header's links, whose hover color (the hero's
+   ink, white on most heroes) would otherwise win over the panel's text. */
+.nav .projects__grid .project, .nav .projects__grid .project:hover { color: var(--ink); }
 
 /* Phones and tablets: the burger's menu lists the projects instead. */
 .nav__menu-projects { display: none; }
