@@ -766,8 +766,8 @@ DOCUMENT = group("Site", {
         "show_icon": boolean("Show the icon beside the name",
                              help="The icon set under Images, before the name or the wordmark."),
         "icon_size": integer("Icon size (px)", 40, 16, 72,
-                             help="On wide screens. It shrinks with the name as the header trims on scrolling; "
-                                  "phones keep it to 36."),
+                             help="The same on every screen; it shrinks with the name as the header trims on "
+                                  "scrolling."),
         "width": select("Width", WIDTH_CHOICES, "page",
                         help="How far apart the name and the menu sit. Edge to edge keeps a small margin at the "
                              "sides of the screen."),
