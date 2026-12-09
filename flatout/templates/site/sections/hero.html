@@ -4,9 +4,10 @@
     percentages and a size, so the headline keeps the middle. -#}
 {%- set slots = [(9, 26, 92), (88, 22, 104), (17, 70, 72), (82, 68, 80), (4, 50, 56), (95, 46, 60),
                  (25, 14, 48), (73, 12, 52), (28, 88, 54), (70, 88, 58)] %}
-<section id="{{ sec.id }}" class="hero{% if sec.screenshot %} hero--shot{% endif %}{% if sec.fade %} hero--fade{% endif %}
+{%- set lift = (sec.get('lift', 100)|int) if sec.fade and not sec.screenshot else 0 %}
+<section id="{{ sec.id }}" class="hero{% if sec.screenshot %} hero--shot{% endif %}{% if sec.fade %} hero--fade{% endif %}{% if lift %} hero--lift{% endif %}
   {%- if sec.get('background', 'flat') != 'flat' %} hero--{{ sec.background }}{% endif %}{% if side %} hero--side{% endif %}" data-section="{{ sec.id }}"
-  {%- if sec.fade %} style="--hero-fade-len: {{ sec.fade_length|int }}px"{% endif %}>
+  {%- if sec.fade %} style="--hero-fade-len: {{ sec.fade_length|int }}px{% if lift %}; --hero-lift: {{ lift / 100 }}{% endif %}"{% endif %}>
   {%- set floating = s.all_projects[:slots|length] if sec.get('orbit') else [] %}
   {%- if floating %}
   <div class="orbit" aria-hidden="true" data-orbit>

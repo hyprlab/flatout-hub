@@ -290,7 +290,7 @@ def test_the_hero_can_fade_into_the_page(client, csrf, admin):
     resp = client.patch("/api/v1/site/sections/top", json={"fade": True, "fade_length": 300}, headers=h(csrf))
     assert resp.status_code == 200, resp.get_json()
     page = client.get("/admin/preview").data.decode()
-    assert 'hero--fade' in page and 'style="--hero-fade-len: 300px"' in page
+    assert 'hero--fade' in page and 'style="--hero-fade-len: 300px; --hero-lift: 1.0"' in page
 
     too_long = client.patch("/api/v1/site/sections/top", json={"fade_length": 5000}, headers=h(csrf))
     assert too_long.status_code == 422

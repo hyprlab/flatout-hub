@@ -321,6 +321,10 @@ SECTION_TYPES: dict[str, SectionType] = {
                                  "if there is one, instead of ending at a straight edge."),
             "fade_length": integer("Fade length (px)", 470, 80, 1200,
                                    help="How far the blend runs on a wide screen. Phones use about half."),
+            "lift": integer("Lift the next section into the fade (%)", 100, 0, 100,
+                            help="Without a screenshot, the section below rises into the first screen and up "
+                                 "through the blend by this share of its length, as a screenshot would. 0 keeps "
+                                 "it below the hero."),
             "background": select("Background", [("flat", "The hero color"),
                                                 ("gradient", "A gradient from the hero color into the accent"),
                                                 ("glow", "The hero color with soft light behind the text")], "flat",

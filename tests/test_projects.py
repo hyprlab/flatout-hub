@@ -205,3 +205,14 @@ def test_wide_screens_and_full_width_sections(app, client, csrf, admin, no_sync)
     page = client.get("/admin/preview").data.decode()
     assert "--maxw: max(1120px, min(2000px, 90vw))" in page
     assert "container container--full" in page and "container container--wide" in page and "tiles--6" in page
+
+
+def test_a_fading_hero_lifts_the_next_section(app, client, csrf, admin, no_sync):
+    hero = next(x["id"] for x in client.get("/api/v1/site/sections").get_json()["sections"] if x["type"] == "hero")
+    client.patch(f"/api/v1/site/sections/{hero}", json={"fade": True, "lift": 75}, headers=h(csrf))
+    page = client.get("/admin/preview").data.decode()
+    assert "hero--lift" in page and "--hero-lift: 0.75" in page
+    client.patch(f"/api/v1/site/sections/{hero}", json={"screenshot": "https://example.org/shot.png"}, headers=h(csrf))
+    assert "hero--lift" not in client.get("/admin/preview").data.decode()     # the screenshot rises instead
+    client.patch(f"/api/v1/site/sections/{hero}", json={"screenshot": "", "lift": 0}, headers=h(csrf))
+    assert "hero--lift" not in client.get("/admin/preview").data.decode()

@@ -175,3 +175,24 @@ img.p-round { border-radius: 22.5%; }
 .about table { border-collapse: collapse; width: 100%; font-size: .95rem; }
 .about th, .about td { border-bottom: 1px solid var(--line); padding: 8px 10px; text-align: left; }
 .project-page .card__icon { background: linear-gradient(160deg, color-mix(in srgb, var(--c) 72%, white), var(--c)); }
+
+/* ———————— The hero lifting the next section into its fade ———————— */
+/* With no screenshot to rise through the blend, the section below does:
+   the hero gives up --hero-lift of its fade's length, and the next section
+   sits over it. The copy gives up as much of the first screen, so the
+   section shows under it at once; the floating icons keep to the solid
+   color above the blend. */
+.hero--lift {
+  --lift-by: calc(var(--fade-len) * var(--hero-lift, 1));
+  --peek: var(--lift-by);          /* the copy leaves that much of the first screen to it */
+  margin-bottom: calc(var(--lift-by) * -1);
+}
+.hero--lift .orbit { bottom: calc(var(--fade-len) + var(--hero-pad)); }
+.hero--lift + * { position: relative; z-index: 2; }
+/* A phone's first screen is short: the section follows the buttons. */
+@media (max-width: 760px) {
+  .hero--lift .hero__inner { min-height: 0; }
+  .hero--lift .orbit { bottom: auto; }
+  .hero--lift .orbit ~ .hero__inner { padding-top: 96px; }   /* room for the row of icons */
+}
+
