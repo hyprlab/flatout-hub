@@ -184,20 +184,26 @@ h1, h2, h3 { font-family: var(--font-heading); line-height: 1.15; letter-spacing
 .btn__icon { width: 20px; height: 20px; fill: currentColor; }
 
 /* ------------------------------ nav ----------------------------- */
+/* The bar stays at the top on every page and trims from 108px to 64px as the
+   page scrolls: --nav-p runs 0 to 1 over the first 140px, set by site.js.
+   Here it is in the page's flow, so the height it gives up becomes margin
+   and nothing under it moves. Over a hero it is fixed instead (below). */
 .nav {
-  /* Not sticky on the desktop: the bar scrolls away with the hero. It still
-     sticks on narrow screens, where the links live behind the CTA. */
-  position: relative;
+  --nav-p: 0;
+  position: sticky;
+  top: 0;
+  margin-bottom: calc(44px * var(--nav-p));
   z-index: 50;
   background: color-mix(in srgb, var(--bg) 82%, transparent);
   backdrop-filter: saturate(160%) blur(12px);
   border-bottom: 1px solid var(--line);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, calc(.07 * var(--nav-p)));
 }
 .nav__inner {
   display: flex;
   align-items: center;
   gap: 20px;
-  height: 108px;
+  height: calc(108px - 44px * var(--nav-p));
 }
 .brand { display: inline-flex; align-items: center; gap: 12px; color: var(--ink); }
 .brand:hover { text-decoration: none; }
@@ -215,30 +221,24 @@ h1, h2, h3 { font-family: var(--font-heading); line-height: 1.15; letter-spacing
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.02em;
+  transform: scale(calc(1 - .2 * var(--nav-p)));
+  transform-origin: left center;
 }
+/* Anchor jumps land below the trimmed bar, not under it. */
+html:has(.nav) { scroll-padding-top: 80px; }
 
-/* On the home page the header is part of the hero: the same blue, no
-   border or blur, and its text set for the blue ground. It is fixed over
-   the hero's top (the hero pads itself by --nav-h) so it can trim from
-   108px to 64px as the page scrolls without moving anything under it;
-   --nav-p runs 0 to 1 over the first 140px of scroll, set by the script
-   in index.html. A shadow comes in with it to lift the bar off the page. */
+/* Over a hero the header is part of it: the same blue, no border or blur,
+   and its text set for the blue ground. It is fixed over the hero's top (the
+   hero pads itself by --nav-h), so it takes no room of its own. */
 .nav.nav--hero {
-  --nav-p: 0;
   position: fixed;
   top: 0; left: 0; right: 0;
+  margin-bottom: 0;
   background: var(--hero-bg);
   backdrop-filter: none;
   border-bottom: 0;
   box-shadow: 0 6px 24px rgba(0, 20, 80, calc(.22 * var(--nav-p)));
 }
-.nav--hero .nav__inner { height: calc(108px - 44px * var(--nav-p)); }
-.nav--hero .nav__brand {
-  transform: scale(calc(1 - .2 * var(--nav-p)));
-  transform-origin: left center;
-}
-/* Anchor jumps land below the trimmed bar, not under it. */
-html:has(.nav--hero) { scroll-padding-top: 72px; }
 .nav--hero .brand { color: var(--hero-ink); }
 .nav--hero .nav__links a { color: color-mix(in srgb, var(--hero-ink) 90%, transparent); }
 .nav--hero .nav__links a:hover { color: var(--hero-ink); }
@@ -274,8 +274,6 @@ html:has(.nav--hero) { scroll-padding-top: 72px; }
    the links and the light/dark switch move into a menu the burger opens
    under the bar (site.js sets .is-menu-open). */
 @media (max-width: 960px) {
-  .nav { position: sticky; top: 0; }
-  .nav.nav--hero { position: fixed; }
   .nav__cta { margin-left: auto; gap: 10px; }
   .nav__cta .theme-toggle { display: none; }
   /* Just the three lines: no fill, border or circle. The button keeps a
@@ -301,7 +299,7 @@ html:has(.nav--hero) { scroll-padding-top: 72px; }
     margin: 0; padding: 10px calc(max(24px, (100% - var(--maxw)) / 2 + 24px) - 10px) 16px;
     background: var(--surface); border-bottom: 1px solid var(--line);
     box-shadow: var(--shadow-md);
-    max-height: calc(100dvh - 72px); overflow-y: auto;
+    max-height: calc(100dvh - 109px + 44px * var(--nav-p)); overflow-y: auto;
   }
   .nav.is-menu-open .nav__links { display: flex; }
   .nav__links a, .nav--hero .nav__links a, .nav__menu-theme {

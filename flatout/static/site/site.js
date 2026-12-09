@@ -102,11 +102,11 @@
     wide.addEventListener("change", function (e) { if (e.matches) set(false); });
   })();
 
-  /* ————— The header over the hero ————— */
+  /* ————— The header ————— */
   // Trims from its full height to a slim bar over the first 140px of scroll.
   // The stylesheet reads --nav-p (0 at the top, 1 once trimmed).
   (function () {
-    var nav = document.querySelector(".nav--hero");
+    var nav = document.querySelector("header.nav");
     if (!nav) return;
     var RANGE = 140, ticking = false;
     function update() {

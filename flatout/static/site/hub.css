@@ -64,18 +64,21 @@ img.p-round { border-radius: 22.5%; }
   /* The menu drops from under the bar the way the projects drawer opens:
      the sheet unrolls downward and its rows settle in one after another.
      It stays laid out while closed (hidden, so out of reach and of the tab
-     order) so it can animate both ways. The clip reaches past the sides
-     and the bottom so the shadow isn't cut. */
+     order) so it can animate both ways, but with no height once it has
+     rolled up: at its full height it made a short page scroll. The clip
+     reaches past the sides and the bottom so the shadow isn't cut. */
   .nav__links {
     display: flex;
     visibility: hidden;
+    max-height: 0;
     clip-path: inset(0 -60px 100% -60px);
-    transition: clip-path .28s cubic-bezier(.4, 0, .2, 1), visibility 0s linear .28s;
+    transition: clip-path .28s cubic-bezier(.4, 0, .2, 1), visibility 0s linear .28s, max-height 0s linear .28s;
   }
   .nav.is-menu-open .nav__links {
     visibility: visible;
+    max-height: calc(100dvh - 109px + 44px * var(--nav-p));
     clip-path: inset(0 -60px -60px -60px);
-    transition: clip-path .46s cubic-bezier(.16, 1, .3, 1), visibility 0s;
+    transition: clip-path .46s cubic-bezier(.16, 1, .3, 1), visibility 0s, max-height 0s;
   }
   .nav__links > a, .nav__menu-projects > *, .nav__menu-theme {
     opacity: 0;
