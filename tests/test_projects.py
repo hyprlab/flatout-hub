@@ -147,7 +147,11 @@ def test_the_homepage_and_a_project_page(app, client, csrf, admin, no_sync):
     assert 'href="/garage-logbook"' in home and "data-projects" in home
     page = visitor.get("/garage-logbook")
     text = page.data.decode()
-    assert page.status_code == 200 and "Keep your cars running" in text
+    assert page.status_code == 200 and '<h1 class="hero__title">Garage</h1>' in text
+    assert '<p class="hero__sub">A car maintenance tracker</p>' in text            # the GitHub description
+    assert "hero__eyebrow" not in text and "hero--glow" not in text
+    client.patch(f"/api/v1/projects/{p['id']}", json={"overrides": {"tagline": "My own line"}}, headers=h(csrf))
+    assert '<p class="hero__sub">My own line</p>' in visitor.get("/garage-logbook").data.decode()
     assert "--hero-bg: #123456" in text and "Reminders" in text and "1.4.0" in text
     assert "https://garage.example.org/media/shot.png" in text
 

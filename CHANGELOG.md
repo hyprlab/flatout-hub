@@ -16,7 +16,7 @@ All notable changes to Flatout Hub are documented here. The format follows
 - The menu on phones and tablets drops down the way the Projects menu opens, its rows lined up with the site's name.
 - A GitHub button on each showcase card, and a switch to stop the cards tilting toward the pointer.
 - A showcase card whose project links to its own site says Visit site on its main button, instead of Learn more beside a second Visit site.
-- A page for each project at `/<name>`, in the project's colors, with its screenshot, facts, features, description or README, recent releases and the other projects.
+- A page for each project at `/<name>`, in the project's colors, with its name and its GitHub description (or the tagline you set) at the top, then its screenshot, facts, features, description or README, recent releases and the other projects.
 - Projects kept up to date by themselves from their GitHub repository and their own site. A Flatout site gives its project its name, headline, icon, colors, screenshot, features and releases; any other site gives its title, description and icon.
 - New repositories listed by themselves: those with a chosen topic (`flatout-hub` by default), or every public repository that isn't a fork.
 - Syncing on a schedule (every 30 minutes by default), at once when GitHub or a Flatout site sends a webhook, and on demand with Sync now. With a token, the Hub adds its webhook to each repository itself.

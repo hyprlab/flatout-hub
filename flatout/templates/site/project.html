@@ -17,14 +17,12 @@
   :root[data-theme="dark"] { --hero-bg: {{ p.color_dark }}; --hero-ink: {{ s.ink(p.color_dark) }}; }
 </style>
 <main id="main" style="{{ project_vars(s, p) }}">
-  <section class="hero hero--glow hero--project{% if pp.show_screenshot and p.screenshot %} hero--shot hero--fade{% endif %}">
+  <section class="hero hero--project{% if pp.show_screenshot and p.screenshot %} hero--shot hero--fade{% endif %}">
     <div class="container hero__inner">
       <div class="hero__art">{{ project_icon(s, p, 'hero__icon hero__icon--project', 200, 'eager') }}</div>
       {%- if not p.visible %}<p class="hero__pill"><span>Hidden: only you see this page</span></p>{% endif %}
-      <p class="hero__eyebrow">{{ p.name }}</p>
-      <h1 class="hero__title">{{ p.headline or p.name }}</h1>
-      {%- set sub = p.description if p.description and p.description|length < 320 else p.tagline %}
-      {%- if sub and sub != p.headline %}<p class="hero__sub">{{ s.md_inline(sub) }}</p>{% endif %}
+      <h1 class="hero__title">{{ p.name }}</h1>
+      {%- if p.summary %}<p class="hero__sub">{{ s.md_inline(p.summary) }}</p>{% endif %}
       <div class="hero__actions">
         {%- if p.site_url %}<a class="btn btn--primary" href="{{ p.site_url }}" target="_blank" rel="noopener">{{ s.fill(pp.site_label) or 'Visit site' }}<svg class="btn__arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>{% endif %}
         {%- if p.source_url %}<a class="btn btn--ghost" href="{{ p.source_url }}" target="_blank" rel="noopener">{{ s.icon('github', 'btn__icon') }}{{ s.fill(pp.source_label) or 'View on GitHub' }}</a>{% endif %}

@@ -203,7 +203,9 @@ site's name and the menu sit; **Show the icon beside the name**, with its
 size, for the icon set under Images; and the **Projects menu**, a button that unfolds into a
 panel of every visible project; on phones the projects are listed in the
 header's menu. **Content > Footer** has the same menu as **More projects**.
-**Content > Project pages** sets what each project's page shows and its
+A project's page opens with its icon, its name and, under it, its GitHub
+description (a Tagline set in Edit takes its place), on a flat field of the
+project's color. **Content > Project pages** sets what each project's page shows and its
 wording: the site and source buttons, the facts strip, the features, the
 README, the number of recent releases and the list of other projects.
 

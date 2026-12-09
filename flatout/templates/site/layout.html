@@ -36,7 +36,7 @@
   {%- endif %}
 
   {%- if project_page|default(false) %}
-  {%- set hero_first, hero_bg = true, 'glow' %}
+  {%- set hero_first, hero_bg = true, 'flat' %}
   {%- else %}
   {%- set hero_first = (s.sections()|first or {}).get('type') == 'hero' and hero_page|default(false) %}
   {%- set hero_bg = (s.sections()|first or {}).get('background', 'flat') if hero_first else 'flat' %}

@@ -144,6 +144,9 @@ def view(p: Project, sources_only: bool = False) -> dict:
         "tagline": tagline,
         "headline": _first(o.get("headline"), app.get("headline"), tagline, ""),
         "description": _first(o.get("description"), app.get("subtitle"), app.get("description"), ""),
+        # The line under the name on the project's page: its GitHub
+        # description, unless the owner wrote a tagline of their own.
+        "summary": _first(o.get("tagline"), gh.get("description"), tagline, ""),
         "icon": _first(o.get("icon"), app.get("icon"), readme.get("icon"), tree.get("icon"), web.get("icon"), ""),
         "color": color if HEX_RE.match(color) else surface_color(name),
         "color_dark": color_dark if HEX_RE.match(color_dark) else color,
