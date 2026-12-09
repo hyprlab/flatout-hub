@@ -20,6 +20,7 @@ All notable changes to Flatout Hub are documented here. The format follows
 - A project's buttons can go to its page here, its own site, its repository or another address.
 - A Projects menu in the header and a More projects menu in the footer, both filled from the projects.
 - The projects' icons floating around the homepage's headline.
+- Showcase layouts in rows of one wide surface or two, three or four across: a dozen presets, such as one wide then three across or a mosaic of one, three and two, or your own rows such as `1 3 2`. Also where a last row's projects go, how many to show, the surfaces' height and spacing, alternating sides and screenshots on pairs.
 - A Blog section that shows the newest posts of an RSS or Atom feed, such as a Ghost blog's.
 - The projects as JSON at `/api/v1/public/projects`, for other sites; a Flatout site uses it for its own More projects menu.
 - API endpoints and MCP tools to add, change, order, sync and remove projects, and to change the GitHub settings.

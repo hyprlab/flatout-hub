@@ -162,6 +162,20 @@ def base_url() -> str:
 
 # ———————————————————————————— Rendering ————————————————————————————
 
+def showcase_sizes(layout: str, rows: str, repeat: str, count: int) -> list[int]:
+    """How many surfaces each row of a showcase holds, for ``count``
+    projects: a preset's rows (site_schema.SHOWCASE_PRESETS) or the section's
+    own ("1 3 2"), started again or with the last row repeated once they
+    run out."""
+    pattern, again = site_schema.SHOWCASE_PRESETS.get(layout) or (rows, repeat)
+    sizes = [int(c) for c in re.findall(r"[1-4]", pattern or "")] or [1, 2]
+    out: list[int] = []
+    while sum(out) < count:
+        i = len(out)
+        out.append(sizes[i] if i < len(sizes) else sizes[i % len(sizes)] if again == "all" else sizes[-1])
+    return out
+
+
 class Renderer:
     """Everything a site template needs, for one request and one document.
 
@@ -300,6 +314,26 @@ class Renderer:
         if which == "others":
             return [p for p in self.all_projects if not p["featured"]]
         return list(self.all_projects)
+
+    def showcase_rows(self, sec: dict, shown: list[dict]) -> list[dict]:
+        """The showcase's projects in rows, as its layout says. Each row:
+        {"cols": surfaces it is laid out for, "align": stretch, center or
+        start, "items": its projects, "flip": a wide one with its picture on
+        the left}."""
+        limit = int(sec.get("limit") or 0)
+        shown = shown[:limit] if limit else shown
+        sizes = showcase_sizes(sec.get("layout", "mixed"), sec.get("rows", ""), sec.get("repeat", "all"), len(shown))
+        rows, at, wide_seen = [], 0, 0
+        for size in sizes:
+            items = shown[at:at + size]
+            at += size
+            full = len(items) == size
+            leftover = sec.get("leftover", "stretch")
+            cols = size if full or leftover != "stretch" else len(items)
+            flip = cols == 1 and bool(sec.get("alternate")) and wide_seen % 2 == 1
+            wide_seen += cols == 1
+            rows.append({"cols": cols, "align": "stretch" if full else leftover, "items": items, "flip": flip})
+        return rows
 
     def menu_projects(self) -> list[dict]:
         """The projects in the header's and footer's menus."""

@@ -1,20 +1,18 @@
 {% from "site/macros.html" import head, project_icon, project_vars, project_meta, picture %}
-{#- Each project on a surface of its own color. "mixed" sets the first one
-    wide and the rest in pairs, "pairs" every one in pairs, "wide" every one
-    wide; a project left without a partner at the end goes wide. -#}
+{#- Each project on a surface of its own color, in rows of one to four as the
+    layout says (site.Renderer.showcase_rows). A row of one is wide: the
+    words on one side, the screenshot or the icon on the other. -#}
 {%- set shown = s.projects_for(sec) %}
-{%- set layout = sec.layout or 'mixed' %}
 <section id="{{ sec.id }}" class="section showcase{% if sec.tinted %} section--tint{% endif %}" data-section="{{ sec.id }}">
   <div class="container">
     {{ head(s, sec) }}
-    <div class="surfaces">
-      {%- for p in shown %}
-      {%- set i, n = loop.index0, shown|length %}
-      {%- if layout == 'wide' %}{% set wide = true %}
-      {%- elif layout == 'pairs' %}{% set wide = i == n - 1 and n is odd %}
-      {%- else %}{% set wide = i == 0 or (i == n - 1 and (n - 1) is odd) %}{% endif %}
-      {%- set shot = p.screenshot if wide and sec.show_screenshot else '' %}
-      <article class="surface{% if wide %} surface--wide{% endif %}{% if shot %} surface--shot{% endif %}{% if not p.visible %} is-hidden-project{% endif %} reveal-me"
+    <div class="surfaces surfaces--{{ sec.size or 'regular' }} surfaces--gap-{{ sec.gap or 'regular' }}">
+      {%- for row in s.showcase_rows(sec, shown) %}
+      <div class="surface-row surface-row--{{ row.cols }} surface-row--{{ row.align }}" style="--cols: {{ row.cols }}">
+      {%- for p in row['items'] %}
+      {%- set wide = row.cols == 1 %}
+      {%- set shot = p.screenshot if sec.show_screenshot and (wide or (row.cols == 2 and sec.pair_screenshots)) else '' %}
+      <article class="surface{% if wide %} surface--wide{% endif %}{% if row.flip %} surface--flip{% endif %}{% if shot %} surface--shot{% endif %}{% if not p.visible %} is-hidden-project{% endif %} reveal-me"
                style="{{ project_vars(s, p) }}" data-surface>
         <div class="surface__light" aria-hidden="true"></div>
         <div class="surface__body">
@@ -44,6 +42,8 @@
           {%- endif %}
         </div>
       </article>
+      {%- endfor %}
+      </div>
       {%- endfor %}
     </div>
   </div>

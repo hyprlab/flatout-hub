@@ -153,9 +153,17 @@ The homepage's sections that show projects:
 
 - **Project showcase**: each featured project (or every visible one) on a
   surface of its own color with its icon, name, headline, buttons, version and
-  stars. The first can be wide with its screenshot beside it and the rest in
-  pairs, every one wide, or every one in pairs; a project left without a
-  partner goes wide.
+  stars, in rows of one wide surface (its screenshot beside it), or two,
+  three or four side by side. **Layout** picks the rows: one wide then two or
+  three across, every one wide, pairs, threes, fours, one wide and two or
+  three taking turns, a mosaic of one, three and two, and others; or **My
+  own rows**, a list such as `1 3 2` (one wide, three across, two side by
+  side) that starts again or repeats its last row when it runs out. Other
+  settings: where a last row that isn't full puts its projects (sharing the
+  row, centered or at the start), at most how many to show, the surfaces'
+  height and spacing, alternating the picture's side on wide surfaces, and
+  screenshots on two side by side as well. Phones show one per row; four
+  across becomes two on narrower screens.
 - **Project grid**: a compact card for every visible project, or only those
   not featured, with its language and stars.
 - **Hero**: **Float the projects' icons around the headline** sets up to ten
@@ -209,6 +217,14 @@ curl -fsS -X PATCH -H "Authorization: Bearer $HUB_TOKEN" -H "Content-Type: appli
 visible projects as the homepage shows them, each with its name, a line about
 it, its icon, its address and its color. Another site can build a menu from
 it; a Flatout site does.
+
+A script or an agent sets the showcase like any section:
+
+```sh
+curl -fsS -X PATCH -H "Authorization: Bearer $HUB_TOKEN" -H "Content-Type: application/json" \
+  -d '{"layout": "custom", "rows": "1 3 2", "repeat": "all", "leftover": "center"}' \
+  https://example.org/api/v1/site/sections/projects
+```
 
 The MCP server at `/mcp` gives agents the same actions as tools
 (`list_projects`, `add_project`, `update_project`, `sync_projects`,

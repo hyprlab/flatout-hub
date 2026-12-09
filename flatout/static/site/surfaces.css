@@ -62,11 +62,18 @@
 
 /* ———————— Surfaces ———————— */
 .showcase .section__head { margin-bottom: 40px; }
-.surfaces {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px;
-}
+/* Rows of one to four (site.Renderer.showcase_rows). --cols is what the row
+   is laid out for; a last row that isn't full keeps that size when it is
+   centered or set at the start. */
+.surfaces { --sgap: 24px; --sz: 1; display: flex; flex-direction: column; gap: var(--sgap); }
+.surfaces--gap-tight { --sgap: 14px; }
+.surfaces--gap-roomy { --sgap: 40px; }
+.surfaces--compact { --sz: .78; }
+.surfaces--tall { --sz: 1.18; }
+.surface-row { display: flex; gap: var(--sgap); }
+.surface-row > .surface { flex: 0 0 calc((100% - (var(--cols) - 1) * var(--sgap)) / var(--cols)); min-width: 0; }
+.surface-row--center { justify-content: center; }
+.surface-row--start { justify-content: flex-start; }
 .surface {
   --sr: clamp(24px, calc(var(--radius) * 2), 40px);
   --mx: 50%; --my: 0%;      /* the light, under the pointer */
@@ -77,7 +84,7 @@
   overflow: hidden;
   display: grid;
   grid-template-rows: 1fr auto;
-  min-height: 560px;
+  min-height: calc(560px * var(--sz));
   padding: clamp(28px, 4vw, 48px);
   border-radius: var(--sr);
   color: var(--p-ink);
@@ -187,7 +194,7 @@
   grid-template-rows: auto;
   align-items: center;
   gap: 40px;
-  min-height: 600px;
+  min-height: calc(600px * var(--sz));
 }
 .surface--wide .surface__hero-icon {
   position: relative;
@@ -217,21 +224,70 @@
   box-shadow: 0 40px 80px -20px rgba(0, 0, 0, .45), 0 0 0 1px color-mix(in srgb, white 14%, transparent);
 }
 
+/* Wide, flipped: the picture on the left, the words on the right. */
+.surface--flip { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+.surface--flip .surface__body { order: 2; }
+.surface--flip .surface__art { order: 1; }
+.surface--flip.surface--shot .surface__art { margin-right: 0; margin-left: calc(clamp(28px, 4vw, 48px) * -1); }
+.surface--flip .surface__shot { left: auto; right: 0; transform-origin: right center;
+  transform: translateY(calc(-50% + var(--py) * -30px)) perspective(1600px) rotateY(14deg) rotateX(4deg); }
+.surface--flip.surface--shot:hover .surface__shot {
+  transform: translateY(calc(-50% + var(--py) * -30px)) perspective(1600px) rotateY(9deg) rotateX(2deg); }
+
+/* Two side by side with a screenshot: it rises from the bottom edge. */
+.surface-row--2 .surface--shot .surface__art { min-height: 240px; margin: 8px calc(clamp(28px, 4vw, 48px) * -1) calc(clamp(28px, 4vw, 48px) * -1); }
+.surface-row--2 .surface__shot { left: 8%; top: 0; width: 100%;
+  transform: translateY(calc(var(--py) * -24px)) perspective(1600px) rotateX(10deg); transform-origin: center top; }
+.surface-row--2 .surface--shot:hover .surface__shot { transform: translateY(calc(var(--py) * -24px - 6px)) perspective(1600px) rotateX(6deg); }
+
+/* Three across: smaller words, a smaller icon. */
+.surface-row--3 .surface { min-height: calc(470px * var(--sz)); padding: clamp(24px, 2.6vw, 36px); --sr: clamp(22px, calc(var(--radius) * 1.7), 32px); }
+.surface-row--3 .surface__icon { width: 80px; height: 80px; margin-bottom: 20px; }
+.surface-row--3 .surface__name { font-size: clamp(1.8rem, 2.8vw, 2.5rem); margin-bottom: 10px; }
+.surface-row--3 .surface__headline { font-size: clamp(1rem, 1.3vw, 1.15rem); }
+.surface-row--3 .surface__tagline { font-size: .94rem; }
+.surface-row--3 .surface__actions { margin-top: 22px; gap: 8px; }
+.surface-row--3 .surface__btn, .surface-row--4 .surface__btn { padding: .6em 1.05em; font-size: .9rem; }
+.surface-row--3 .surface__hero-icon { width: 70%; }
+
+/* Four across: smaller still, the tagline and second button left out. */
+.surface-row--4 .surface { min-height: calc(400px * var(--sz)); padding: clamp(20px, 2vw, 28px); --sr: clamp(20px, calc(var(--radius) * 1.5), 28px); }
+.surface-row--4 .surface__icon { width: 64px; height: 64px; margin-bottom: 16px; }
+.surface-row--4 .surface__name { font-size: clamp(1.5rem, 2.1vw, 1.95rem); margin-bottom: 8px; }
+.surface-row--4 .surface__headline { font-size: 1rem; }
+.surface-row--4 .surface__tagline, .surface-row--4 .surface__btn--clear { display: none; }
+.surface-row--4 .surface__actions { margin-top: 18px; }
+.surface-row--4 .surface__meta { margin-top: 16px; }
+.surface-row--4 .surface__hero-icon { width: 78%; }
+
 /* Revealed: the surfaces rise and settle a touch larger than they wait. */
 .surface.reveal { translate: 0 60px; scale: .96; }
 .surface.reveal.is-in { scale: 1; transition: opacity 1s cubic-bezier(.16, 1, .3, 1) var(--reveal-delay, 0ms),
   translate 1s cubic-bezier(.16, 1, .3, 1) var(--reveal-delay, 0ms), scale 1s cubic-bezier(.16, 1, .3, 1) var(--reveal-delay, 0ms),
   transform .6s cubic-bezier(.16, 1, .3, 1), box-shadow .4s ease; }
 
+@media (max-width: 1100px) {
+  .surface-row--4 { flex-wrap: wrap; }
+  .surface-row--4 > .surface { flex-basis: calc((100% - var(--sgap)) / 2); }
+  .surface-row--3 .surface__hero-icon { width: 60%; }
+  .surface-row--3 .surface__name { font-size: clamp(1.5rem, 2.8vw, 2.5rem); }
+}
 @media (max-width: 980px) {
-  .surface--wide { grid-template-columns: 1fr; gap: 28px; }
+  .surface--wide, .surface--flip { grid-template-columns: 1fr; gap: 28px; }
+  .surface--flip .surface__body { order: 0; }
+  .surface--flip .surface__art { order: 0; }
+  .surface--flip.surface--shot .surface__art { margin: 0 calc(clamp(28px, 4vw, 48px) * -1) calc(clamp(28px, 4vw, 48px) * -1) 0; }
+  .surface--flip .surface__shot, .surface--flip.surface--shot:hover .surface__shot { left: 0; right: auto; transform-origin: left center;
+    transform: translateY(calc(var(--py) * -20px)) perspective(1600px) rotateY(-10deg); }
   .surface--shot .surface__art { min-height: 260px; margin: 0 calc(clamp(28px, 4vw, 48px) * -1) calc(clamp(28px, 4vw, 48px) * -1) 0; }
   .surface__shot { width: 110%; top: 0; transform: translateY(calc(var(--py) * -20px)) perspective(1600px) rotateY(-10deg); }
   .surface--shot:hover .surface__shot { transform: translateY(calc(var(--py) * -20px)) perspective(1600px) rotateY(-6deg); }
   .surface--wide .surface__hero-icon { width: min(70%, 280px); }
 }
 @media (max-width: 760px) {
-  .surfaces { grid-template-columns: 1fr; gap: 18px; }
+  .surfaces { --sgap: 18px; }
+  .surface-row { flex-direction: column; }
+  .surface-row > .surface { flex-basis: auto; }
   .surface { min-height: 0; padding-bottom: 120px; }
   .surface--wide { padding-bottom: clamp(28px, 4vw, 48px); }
   .surface__icon { width: 80px; height: 80px; margin-bottom: 20px; }

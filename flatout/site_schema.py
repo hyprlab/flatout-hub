@@ -63,6 +63,8 @@ class F:
     folds: list | None = None       # group: [{key, label, fields}], drawn as folds in the editor
     switch: str = ""                # group: a field; the editor shows the others only while it is switch_on
     switch_on: Any = True           # group: the switch's value that shows the others
+    regex: str = ""                 # text: the whole value must match it (when not empty)
+    regex_help: str = ""            # text: what the value should look like, for the error
 
     def to_json(self) -> dict:
         out: dict[str, Any] = {"type": self.type, "label": self.label}
@@ -72,6 +74,8 @@ class F:
             out["max"] = self.max
         if self.min is not None:
             out["min"] = self.min
+        if self.regex:
+            out["pattern"] = self.regex
         if self.choices is not None:
             out["choices"] = [{"value": v, "label": lbl} for v, lbl in self.choices]
         if self.type == "list":
@@ -98,8 +102,34 @@ class F:
         return copy.deepcopy(self.default)
 
 
-def text(label, default="", max=200, help=""):
-    return F("text", label, default, help, max=max)
+# The showcase's layouts: each is rows of 1 to 4 surfaces, and what happens
+# when the rows run out (start again, or repeat the last). site.showcase_rows
+# lays the projects out; "custom" takes the section's own rows.
+SHOWCASE_PRESETS = {
+    "mixed": ("1 2", "last"), "wide-threes": ("1 3", "last"), "wide": ("1", "last"), "pairs": ("2", "last"),
+    "threes": ("3", "last"), "fours": ("4", "last"), "alternate-2": ("1 2", "all"), "alternate-3": ("1 3", "all"),
+    "mosaic": ("1 3 2", "all"), "pairs-threes": ("2 3", "all"), "cascade": ("1 2 3", "last"),
+    "wide-pairs-threes": ("1 2 3", "all"),
+}
+SHOWCASE_LAYOUTS = [
+    ("mixed", "One wide, then two side by side"),
+    ("wide-threes", "One wide, then three across"),
+    ("wide", "Every one wide"),
+    ("pairs", "Two side by side"),
+    ("threes", "Three across"),
+    ("fours", "Four across"),
+    ("alternate-2", "One wide and two side by side, taking turns"),
+    ("alternate-3", "One wide and three across, taking turns"),
+    ("mosaic", "One wide, three across, two side by side, again and again"),
+    ("pairs-threes", "Two side by side and three across, taking turns"),
+    ("cascade", "One wide, two side by side, then three across"),
+    ("wide-pairs-threes", "One wide, two, three, again and again"),
+    ("custom", "My own rows"),
+]
+
+
+def text(label, default="", max=200, help="", regex="", regex_help=""):
+    return F("text", label, default, help, max=max, regex=regex, regex_help=regex_help)
 
 
 def textarea(label, default="", max=2000, help=""):
@@ -426,16 +456,34 @@ SECTION_TYPES: dict[str, SectionType] = {
             "lead": markdown("Introduction", max=600),
             "which": select("Projects", [("featured", "Featured projects"), ("all", "Every visible project")],
                             "featured", help="Feature a project on the Projects page to give it a surface."),
-            "layout": select("Layout", [("mixed", "The first one wide, then two side by side"),
-                                        ("wide", "Every one wide, one after another"),
-                                        ("pairs", "Two side by side")], "mixed"),
+            "layout": select("Layout", SHOWCASE_LAYOUTS, "mixed",
+                             help="Rows of one wide surface, or two, three or four side by side."),
+            "rows": text("My own rows", "1 3 2", max=60, regex=r"[1-4](?:[\s,\-]+[1-4]){0,19}",
+                         regex_help="numbers from 1 to 4 with spaces between, such as 1 3 2",
+                         help="With the layout My own rows: how many projects share each row, top to bottom. "
+                              "1 3 2 is one wide, then three across, then two side by side."),
+            "repeat": select("When the rows run out", [("all", "Start again from the first row"),
+                                                       ("last", "Keep repeating the last row")], "all",
+                             help="For My own rows."),
+            "leftover": select("A last row that isn't full", [
+                ("stretch", "Its projects share the whole row"),
+                ("center", "Centered, each the size the row has room for"),
+                ("start", "At the start, each the size the row has room for")], "stretch"),
+            "limit": integer("Show at most", 0, 0, 60, help="0 shows every one."),
+            "size": select("Surface height", [("compact", "Compact"), ("regular", "Regular"), ("tall", "Tall")],
+                           "regular"),
+            "gap": select("Space between surfaces", [("tight", "Tight"), ("regular", "Regular"), ("roomy", "Roomy")],
+                          "regular"),
+            "alternate": boolean("Alternate sides", help="Every other wide surface puts its picture on the left."),
             "learn_label": text("Learn more button", "Learn more", max=40,
                                 help="Opens where the project links to: its page here, its site or GitHub."),
             "site_label": text("Site button", "Visit site", max=40,
                                help="Shown beside it when the project has a site and links to its page here. "
                                     "Empty hides it."),
             "show_screenshot": boolean("Show screenshots", True,
-                                       help="On wide surfaces, when the project's site has a screenshot."),
+                                       help="On wide surfaces, when the project has a screenshot."),
+            "pair_screenshots": boolean("Screenshots on two side by side too",
+                                        help="Otherwise those show the project's icon, large."),
             "show_meta": boolean("Show the version and stars", True),
             "tinted": boolean("Tinted background"),
         },
@@ -834,6 +882,8 @@ def _check(value, f: F, path: str, errors: list, media_ok) -> Any:
         return err(f"at most {f.max} characters")
     if f.type == "text" and "\n" in value:
         return err("one line only")
+    if f.type == "text" and f.regex and value and not re.fullmatch(f.regex, value):
+        return err(f.regex_help or "not in the expected form")
     if f.type == "color" and not HEX_RE.match(value):
         return err("a color like #1a2b3c")
     if f.type == "select" and value not in [c[0] for c in f.choices]:

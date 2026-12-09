@@ -161,3 +161,33 @@ def test_a_page_cant_take_a_projects_address(app, client, csrf, admin, no_sync):
     with app.app_context():
         assert projects.free_slug("privacy", {"privacy"}) == "privacy-2"
         assert projects.slug_problem("privacy-tool", None, set()) == "/privacy-tool is used by another project."
+
+
+def test_showcase_layouts_make_rows():
+    from flatout.site import showcase_sizes
+    assert showcase_sizes("mixed", "", "all", 5) == [1, 2, 2]
+    assert showcase_sizes("wide-threes", "", "all", 7) == [1, 3, 3]
+    assert showcase_sizes("mosaic", "", "all", 12) == [1, 3, 2, 1, 3, 2]
+    assert showcase_sizes("cascade", "", "all", 9) == [1, 2, 3, 3]
+    assert showcase_sizes("custom", "2, 1 4", "last", 12) == [2, 1, 4, 4, 4]
+    assert showcase_sizes("custom", "2 1", "all", 6) == [2, 1, 2, 1]
+    assert showcase_sizes("custom", "", "all", 2) == [1, 2]      # nothing usable: the default
+    assert showcase_sizes("wide", "", "all", 0) == []
+
+
+def test_a_showcase_lays_out_its_rows(app, client, csrf, admin, no_sync):
+    for name in ("a", "b", "c", "d", "e"):
+        add(client, csrf, github_repo=f"me/{name}")
+    resp = client.patch("/api/v1/site/sections/projects", json={"layout": "custom", "rows": "1 x 3"}, headers=h(csrf))
+    assert resp.status_code == 422 and "1 3 2" in json.dumps(resp.get_json())
+    resp = client.patch("/api/v1/site/sections/projects", json={
+        "layout": "custom", "rows": "1 3", "repeat": "last", "leftover": "center", "alternate": True,
+        "size": "compact", "gap": "roomy", "limit": 5}, headers=h(csrf))
+    assert resp.status_code == 200, resp.get_json()
+    page = client.get("/admin/preview").data.decode()
+    assert page.count('class="surface-row ') == 3
+    assert 'surface-row surface-row--3 surface-row--center' in page      # the last row: one of three, centered
+    assert "surfaces--compact surfaces--gap-roomy" in page
+    client.patch("/api/v1/site/sections/projects", json={"layout": "wide", "limit": 3}, headers=h(csrf))
+    page = client.get("/admin/preview").data.decode()
+    assert page.count("surface--wide") == 3 and page.count("surface--flip") == 1

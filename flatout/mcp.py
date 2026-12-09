@@ -41,7 +41,9 @@ The site around the projects is one JSON document with a draft and a live copy.
 Every change goes to the draft; nothing is public until publish_site. Before editing,
 call get_site_schema to learn the fields and section types (the showcase and project
 grid sections show the projects; the blog section shows a feed), then get_site or
-list_sections. Prefer update_section and update_site (JSON merge patches) over
+list_sections. A showcase's layout is rows of 1 to 4 surfaces: a preset, or
+{"layout": "custom", "rows": "1 3 2", "repeat": "all"} for one wide, three across, two
+side by side, again and again. Prefer update_section and update_site (JSON merge patches) over
 replace_site. Images must be uploaded first (upload_media), then referenced by the
 /media/... address it returns. preview_site shows the draft's text before publishing."""
 
