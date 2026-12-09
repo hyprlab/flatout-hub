@@ -1382,6 +1382,9 @@ a.status__powered:hover { color: var(--hero-ink); text-decoration: underline; te
 /* ———————— Hero: fading into the page (hero "fade") ———————— */
 /* The hero's color holds, then blends into the page's background over
    --fade-len, the stops easing out so the blend shows no band. */
+/* The blend ends in the color of the section under the hero: the page's,
+   or the tint when that section is tinted, so it meets it with no edge. */
+.hero--fade:has(+ .section--tint) { --fade-to: var(--tint-strong); }
 .hero--fade {
   --fade-len: var(--hero-fade-len, 470px);
   --fade-start: calc(100% - var(--fade-len));
@@ -1389,12 +1392,12 @@ a.status__powered:hover { color: var(--hero-ink); text-decoration: underline; te
     linear-gradient(180deg,
       var(--hero-bg) 0,
       var(--hero-bg) var(--fade-start),
-      color-mix(in srgb, var(--hero-bg) 86%, var(--bg)) calc(var(--fade-start) + var(--fade-len) * .15),
-      color-mix(in srgb, var(--hero-bg) 55%, var(--bg)) calc(var(--fade-start) + var(--fade-len) * .36),
-      color-mix(in srgb, var(--hero-bg) 24%, var(--bg)) calc(var(--fade-start) + var(--fade-len) * .62),
-      color-mix(in srgb, var(--hero-bg) 6%, var(--bg)) calc(var(--fade-start) + var(--fade-len) * .83),
-      var(--bg) calc(var(--fade-start) + var(--fade-len))),
-    var(--bg);
+      color-mix(in srgb, var(--hero-bg) 86%, var(--fade-to, var(--bg))) calc(var(--fade-start) + var(--fade-len) * .15),
+      color-mix(in srgb, var(--hero-bg) 55%, var(--fade-to, var(--bg))) calc(var(--fade-start) + var(--fade-len) * .36),
+      color-mix(in srgb, var(--hero-bg) 24%, var(--fade-to, var(--bg))) calc(var(--fade-start) + var(--fade-len) * .62),
+      color-mix(in srgb, var(--hero-bg) 6%, var(--fade-to, var(--bg))) calc(var(--fade-start) + var(--fade-len) * .83),
+      var(--fade-to, var(--bg)) calc(var(--fade-start) + var(--fade-len))),
+    var(--fade-to, var(--bg));
 }
 /* With a screenshot the blend runs behind it, starting just below the first
    screen, but never so late that it can't finish 40px above the hero's foot:
@@ -1417,12 +1420,12 @@ a.status__powered:hover { color: var(--hero-ink); text-decoration: underline; te
     background:
       linear-gradient(180deg,
         var(--hero-bg) 0,
-        color-mix(in srgb, var(--hero-bg) 86%, var(--bg)) calc(var(--fade-run) * .15),
-        color-mix(in srgb, var(--hero-bg) 55%, var(--bg)) calc(var(--fade-run) * .36),
-        color-mix(in srgb, var(--hero-bg) 24%, var(--bg)) calc(var(--fade-run) * .62),
-        color-mix(in srgb, var(--hero-bg) 6%, var(--bg)) calc(var(--fade-run) * .83),
-        var(--bg) var(--fade-run)),
-      var(--bg);
+        color-mix(in srgb, var(--hero-bg) 86%, var(--fade-to, var(--bg))) calc(var(--fade-run) * .15),
+        color-mix(in srgb, var(--hero-bg) 55%, var(--fade-to, var(--bg))) calc(var(--fade-run) * .36),
+        color-mix(in srgb, var(--hero-bg) 24%, var(--fade-to, var(--bg))) calc(var(--fade-run) * .62),
+        color-mix(in srgb, var(--hero-bg) 6%, var(--fade-to, var(--bg))) calc(var(--fade-run) * .83),
+        var(--fade-to, var(--bg)) var(--fade-run)),
+      var(--fade-to, var(--bg));
   }
 }
 

@@ -187,6 +187,11 @@ img.p-round { border-radius: 22.5%; }
 /* ———————— A project's page ———————— */
 .hero--project .hero__inner { min-height: 0; padding-top: 24px; padding-bottom: 56px; }
 .hero--project.hero--shot .hero__inner { padding-bottom: 40px; }
+/* The hero clips its floating icons (surfaces.css); a project's page has
+   none, and clipping its foot cut the window's glow off in a hard line where
+   the next section starts. Only the sides are clipped, so the glow fades out
+   over the top of the next section. */
+.hero--project.hero--shot { overflow-x: clip; overflow-y: visible; }
 /* Without a screenshot to rise into, the hero fills the first screen with
    its icon, name and facts optically centered: the room left over goes one
    part above them and two below, so they sit a little over the middle. On a
