@@ -57,31 +57,33 @@
       {#- The links, once: in the bar on wide screens, and in the menu the
           burger opens on tablets and phones. #}
       {%- set menu_projects = s.menu_projects() if doc.nav.projects.show else [] %}
+      {#- --i orders the rows' entrance as the phone menu opens. #}
+      {%- set row = namespace(i=0) %}
       {%- set menu_links %}
         {%- if menu_projects %}
         {{ projects_menu(s, menu_projects, s.fill(doc.nav.projects.label) or 'Projects', doc.nav.projects.layout, 'nav-projects', down=true) }}
         <div class="nav__menu-projects" aria-label="{{ s.fill(doc.nav.projects.label) or 'Projects' }}">
           <p class="nav__menu-heading">{{ s.fill(doc.nav.projects.label) or 'Projects' }}</p>
-          {%- for p in menu_projects %}
-          <a href="{{ s.project_href(p) }}"{% if p.external %} target="_blank" rel="noopener"{% endif %}>{{ project_icon(s, p, 'nav__menu-icon') }}{{ p.name }}</a>
+          {%- for p in menu_projects %}{% set row.i = row.i + 1 %}
+          <a style="--i: {{ row.i }}" href="{{ s.project_href(p) }}"{% if p.external %} target="_blank" rel="noopener"{% endif %}>{{ project_icon(s, p, 'nav__menu-icon') }}{{ p.name }}</a>
           {%- endfor %}
         </div>
         {%- endif %}
-        {%- for link in doc.nav.links if link.label and link.url %}
-        <a href="{{ s.link(link.url) }}">{{ s.fill(link.label) }}</a>
+        {%- for link in doc.nav.links if link.label and link.url %}{% set row.i = row.i + 1 %}
+        <a style="--i: {{ row.i }}" href="{{ s.link(link.url) }}">{{ s.fill(link.label) }}</a>
         {%- endfor %}
-        {%- for page in s.pages('in_nav') %}
-        <a href="{{ url_for('public.page', slug=page.slug) }}">{{ s.fill(page.title) }}</a>
+        {%- for page in s.pages('in_nav') %}{% set row.i = row.i + 1 %}
+        <a style="--i: {{ row.i }}" href="{{ url_for('public.page', slug=page.slug) }}">{{ s.fill(page.title) }}</a>
         {%- endfor %}
-        {%- for link in doc.nav.icon_links if link.url and s.link(link.url) %}
-        <a class="nav__icon" href="{{ s.link(link.url) }}" target="_blank" rel="noopener" aria-label="{{ s.fill(link.label) }}" title="{{ s.fill(link.label) }}">{{ s.icon(link.icon) }}<span class="nav__icon-label" aria-hidden="true">{{ s.fill(link.label) }}</span></a>
+        {%- for link in doc.nav.icon_links if link.url and s.link(link.url) %}{% set row.i = row.i + 1 %}
+        <a class="nav__icon" style="--i: {{ row.i }}" href="{{ s.link(link.url) }}" target="_blank" rel="noopener" aria-label="{{ s.fill(link.label) }}" title="{{ s.fill(link.label) }}">{{ s.icon(link.icon) }}<span class="nav__icon-label" aria-hidden="true">{{ s.fill(link.label) }}</span></a>
         {%- endfor %}
       {%- endset %}
       {%- set has_menu = menu_links|trim or doc.theme.show_toggle %}
       <nav class="nav__links" id="nav-menu" aria-label="Primary">
         {{- menu_links }}
         {%- if doc.theme.show_toggle %}
-        <button class="nav__menu-theme" type="button" data-theme-toggle>
+        <button class="nav__menu-theme" type="button" data-theme-toggle style="--i: {{ row.i + 1 }}">
           <svg class="nav__menu-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 2.5a1 1 0 0 1 .9 1.4A8 8 0 0 0 20.1 15a1 1 0 0 1 1.4 1.1A10 10 0 1 1 13.5 2.6a1 1 0 0 1 1-.1Z"/></svg>
           <svg class="nav__menu-sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm0-5a1 1 0 0 1 1 1v2a1 1 0 1 1-2 0V3a1 1 0 0 1 1-1Zm0 17a1 1 0 0 1 1 1v2a1 1 0 1 1-2 0v-2a1 1 0 0 1 1-1ZM2 12a1 1 0 0 1 1-1h2a1 1 0 1 1 0 2H3a1 1 0 0 1-1-1Zm17 0a1 1 0 0 1 1-1h2a1 1 0 1 1 0 2h-2a1 1 0 0 1-1-1Z"/></svg>
           <span class="nav__menu-dark">Dark mode</span><span class="nav__menu-light">Light mode</span>
