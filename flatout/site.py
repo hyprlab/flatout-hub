@@ -8,6 +8,7 @@ templates, so what the owner checks is what visitors get.
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import re
 from datetime import datetime, timezone
@@ -221,6 +222,13 @@ class Renderer:
 
     def fill(self, text: str) -> str:
         return self._fill(text)
+
+    def consent_key(self) -> str:
+        """A fingerprint of the cookie notice's message and policy link: an
+        answer given to another message doesn't count for this one."""
+        c = self.doc.get("cookies") or {}
+        seen = "\n".join((c.get("message") or "", c.get("policy_url") or ""))
+        return hashlib.sha256(seen.encode()).hexdigest()[:10]
 
     def md(self, text: str) -> Markup:
         if not text:

@@ -500,4 +500,53 @@
     pre.appendChild(btn);
   });
 
+  /* ————— The cookie notice ————— */
+  // Shown until the visitor answers. The answer, with the fingerprint of the
+  // message it answered, is kept in localStorage "site-consent"; a changed
+  // message asks again. <html data-consent="accepted|declined"> carries it,
+  // and "site:consent" fires on window, for any script that needs to know.
+  // The footer's link (data-consent-open) asks again.
+  (function () {
+    var box = document.querySelector("[data-consent-notice]");
+    if (!box) return;
+    var STORE = "site-consent", key = box.getAttribute("data-consent-key"), timer;
+    function stored() {
+      try {
+        var v = JSON.parse(localStorage.getItem(STORE) || "null");
+        return v && v.key === key && (v.choice === "accepted" || v.choice === "declined") ? v.choice : null;
+      } catch (e) { return null; }
+    }
+    function apply(choice) {
+      document.documentElement.setAttribute("data-consent", choice);
+      try { window.dispatchEvent(new CustomEvent("site:consent", { detail: { choice: choice } })); } catch (e) {}
+    }
+    function show() {
+      clearTimeout(timer);
+      box.hidden = false;
+      requestAnimationFrame(function () { requestAnimationFrame(function () { box.classList.add("is-shown"); }); });
+    }
+    function hide() {
+      box.classList.remove("is-shown");
+      timer = setTimeout(function () { box.hidden = true; }, 450);
+    }
+    var choice = stored();
+    if (choice) apply(choice); else show();
+    box.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-consent-answer]");
+      if (!b) return;
+      var c = b.getAttribute("data-consent-answer");
+      try { localStorage.setItem(STORE, JSON.stringify({ choice: c, key: key, on: new Date().toISOString().slice(0, 10) })); } catch (err) {}
+      apply(c);
+      hide();
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-consent-open]"), function (link) {
+      link.hidden = false;
+      link.addEventListener("click", function () {
+        show();
+        var first = box.querySelector("button");
+        if (first) first.focus({ preventScroll: true });
+      });
+    });
+  })();
+
 })();

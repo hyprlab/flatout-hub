@@ -10,6 +10,9 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 - A homepage for every app a developer makes: each project on a large surface in its own color, with its icon, name, headline, buttons, version and stars, and the rest in a compact grid.
 - The site's icon can show beside its name in the header, at a size you choose.
+- A cookie notice: a banner with Accept and Decline and a link to the privacy policy, across the bottom or in a corner, with a Cookie settings link in the footer to change the answer.
+- A text section can show a photo above its title, such as a portrait in an about section.
+- Bluesky and Reddit icons for buttons and header links.
 - The menu on phones and tablets drops down the way the Projects menu opens, its rows lined up with the site's name.
 - A GitHub button on each showcase card, and a switch to stop the cards tilting toward the pointer.
 - A showcase card whose project links to its own site says Visit site on its main button, instead of Learn more beside a second Visit site.

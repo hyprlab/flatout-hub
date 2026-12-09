@@ -1665,3 +1665,54 @@ a.status__powered:hover { color: var(--hero-ink); text-decoration: underline; te
   .projects__sheet, .projects.is-open .projects__sheet, .projects__grid > li, .projects.is-open .projects__grid > li,
   .projects__chevron, .projects__glyph rect { transition: none; }
 }
+
+/* ------------------------- cookie notice ------------------------ */
+/* doc.cookies: a card that rises at the bottom of the page, across it or in
+   a corner, until the visitor answers (site.js). */
+.consent {
+  position: fixed;
+  z-index: 150;
+  bottom: 16px;
+  left: 50%;
+  width: min(960px, calc(100% - 32px));
+  display: flex;
+  align-items: center;
+  gap: 14px 24px;
+  padding: 16px 18px 16px 22px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 18px 50px -12px rgba(0, 0, 0, .28), 0 2px 8px rgba(0, 0, 0, .08);
+  opacity: 0;
+  translate: -50% 24px;
+  transition: opacity .3s ease, translate .45s cubic-bezier(.16, 1, .3, 1);
+}
+.consent[hidden] { display: none; }
+.consent.is-shown { opacity: 1; translate: -50% 0; }
+.consent--left, .consent--right {
+  left: 16px;
+  width: min(400px, calc(100% - 32px));
+  flex-direction: column;
+  align-items: stretch;
+  padding: 20px;
+  translate: 0 24px;
+}
+.consent--right { left: auto; right: 16px; }
+.consent--left.is-shown, .consent--right.is-shown { translate: 0 0; }
+.consent__text { flex: 1; font-size: .95rem; line-height: 1.55; }
+.consent__text a { font-weight: 600; white-space: nowrap; }
+.consent__actions { display: flex; gap: 10px; flex: none; justify-content: flex-end; }
+.consent .btn:hover { transform: none; }
+.footer__consent {
+  padding: 0; border: 0; background: none; cursor: pointer;
+  font: inherit; font-weight: 600; color: var(--ink-soft); white-space: nowrap;
+}
+.footer__consent:hover { color: var(--accent); }
+@media (max-width: 620px) {
+  .consent { flex-direction: column; align-items: stretch; padding: 18px; }
+  .consent__actions > .btn { flex: 1; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .consent { transition: none; }
+}

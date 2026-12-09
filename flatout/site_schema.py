@@ -412,6 +412,13 @@ SECTION_TYPES: dict[str, SectionType] = {
                                           "aligns it on its own; {#name} after a heading makes it #name."),
             "icon": icon("Badge icon", help="Optional, shown above the title."),
             "badge": badge_look(),
+            "photo": image("Photo", help="Optional: a portrait or a picture above the title, such as yours in an "
+                                         "about section. Square works best."),
+            "photo_alt": text("Photo description", max=200,
+                              help="Read aloud by screen readers. Leave it empty when the title already says it."),
+            "photo_shape": select("Photo shape", [("circle", "Circle"), ("rounded", "Rounded square"),
+                                                  ("square", "Square")], "circle"),
+            "photo_size": integer("Photo size (px)", 160, 64, 360),
             "align": select("Alignment", [("center", "Centered"), ("left", "Left")], "center"),
             "tinted": boolean("Tinted background"),
             "width": integer("Text width (px)", 712, 400, 1100, help="How wide the title and text may run."),
@@ -735,6 +742,29 @@ PROJECT_PAGE = group("Project pages", {
 })
 
 
+# A banner asking visitors about cookies. Their answer stays in their
+# browser (localStorage "site-consent"), with a fingerprint of the message so
+# a changed message asks again; scripts that need consent read
+# <html data-consent> or listen for the "site:consent" event.
+COOKIE_NOTICE = group("Cookie notice", {
+    "show": boolean("Show a cookie notice", False,
+                    help="A banner on every page until a visitor answers it. Their answer is kept in their own "
+                         "browser, and they are asked again if the message changes."),
+    "message": markdown("Message", "This site keeps a few small things in your browser to work and to remember "
+                                   "your choices.", max=600,
+                        help="**Bold** and [links](https://…) work."),
+    "policy_label": text("Policy link", "Privacy policy", max=60, help="Leave it empty to hide the link."),
+    "policy_url": url("Policy address", "/privacy", help="Such as /privacy, a page of this site."),
+    "accept_label": text("Accept button", "Accept", max=40),
+    "decline_label": text("Decline button", "Decline", max=40,
+                          help="Leave it empty for a notice with the one button."),
+    "position": select("Where it shows", [("bar", "Across the bottom"), ("left", "Bottom left corner"),
+                                          ("right", "Bottom right corner")], "bar"),
+    "settings_label": text("Footer link", "Cookie settings", max=40,
+                           help="Lets a visitor change their answer later. Leave it empty to hide it."),
+})
+
+
 DOCUMENT = group("Site", {
     "app": group("Name and links", {
         "name": text("Name", "Your Studio", max=80, help="The studio's or developer's name."),
@@ -794,6 +824,7 @@ DOCUMENT = group("Site", {
                        help="**Bold** and [links](https://…) work."),
     }),
     "project_page": PROJECT_PAGE,
+    "cookies": COOKIE_NOTICE,
     "not_found": group("Page not found", {
         "title": text("Title", "Page not found", max=120),
         "message": markdown("Message", "We couldn't find that page. It may have been moved or never existed.", max=600),

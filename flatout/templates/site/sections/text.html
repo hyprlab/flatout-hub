@@ -4,6 +4,10 @@
 <section id="{{ sec.id }}" class="section{% if sec.tinted %} section--tint{% endif %}" data-section="{{ sec.id }}">
   <div class="container narrow text-block text-block--{{ sec.align }}"
     {%- if sec.width and sec.width != 712 %} style="max-width: {{ sec.width|int + 48 }}px"{% endif %}>
+    {%- if sec.photo %}
+    <img class="text-block__photo text-block__photo--{{ sec.photo_shape or 'circle' }}{{ rv }}" src="{{ sec.photo }}" alt="{{ s.fill(sec.photo_alt) }}"
+         style="--photo: {{ (sec.photo_size or 160)|int }}px" loading="lazy">
+    {%- endif %}
     {%- if sec.icon %}{{ badge(s, sec, rv) }}{% endif %}
     {%- if sec.eyebrow %}<p class="eyebrow{{ rv }}">{{ s.fill(sec.eyebrow) }}</p>{% endif %}
     {%- if sec.title %}<h2 class="section__title{{ rv }}">{{ s.fill(sec.title) }}</h2>{% endif %}

@@ -133,6 +133,7 @@
         {%- for page in s.pages('in_footer') %}
         <a href="{{ url_for('public.page', slug=page.slug) }}">{{ s.fill(page.title) }}</a>
         {%- endfor %}
+        {%- if doc.cookies and doc.cookies.show and doc.cookies.settings_label %}<button class="footer__consent" type="button" data-consent-open hidden>{{ s.fill(doc.cookies.settings_label) }}</button>{% endif %}
         {%- if doc.footer.show_admin_link %}<a href="{{ url_for('admin.home') }}">Sign in</a>{% endif %}
       </nav>
     </div>
@@ -168,6 +169,8 @@
       <p>{{ s.md_inline(doc.footer.legal) }}{% if doc.app.license %} · {{ doc.app.license }}{% endif %}</p>
     </div>
   </footer>
+
+  {% include "site/cookies.html" %}
 
   <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot" tabindex="-1" hidden>
     <div class="lightbox__backdrop" data-lightbox-close></div>

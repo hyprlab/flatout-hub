@@ -304,6 +304,7 @@
     ["footer", "Footer", "Links, credit, buttons, the projects menu, small print"],
     ["project_page", "Project pages", "What each project's page shows, and its wording"],
     ["seo", "Search and sharing", "Page title and description"],
+    ["cookies", "Cookie notice", "A banner asking visitors about cookies"],
     ["not_found", "Page not found", "What an address with nothing at it shows"]
   ];
 

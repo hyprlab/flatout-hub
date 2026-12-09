@@ -1,0 +1,19 @@
+{#- The cookie notice (doc.cookies). Hidden until site.js finds no answer
+    for this message in the visitor's browser; without scripts it never shows,
+    as nothing would be kept then either. -#}
+{%- set c = doc.cookies %}
+{%- if c and c.show %}
+<div class="consent consent--{{ c.position or 'bar' }}" role="region" aria-label="Cookie notice"
+     data-consent-notice data-consent-key="{{ s.consent_key() }}" hidden>
+  <div class="consent__text">
+    {{ s.md_inline(c.message) }}
+    {%- if c.policy_label and s.link(c.policy_url) %} <a href="{{ s.link(c.policy_url) }}">{{ s.fill(c.policy_label) }}</a>{% endif %}
+  </div>
+  <div class="consent__actions">
+    {%- if c.decline_label %}
+    <button class="btn btn--ghost btn--sm" type="button" data-consent-answer="declined">{{ s.fill(c.decline_label) }}</button>
+    {%- endif %}
+    <button class="btn btn--primary btn--sm" type="button" data-consent-answer="accepted">{{ s.fill(c.accept_label) or 'Accept' }}</button>
+  </div>
+</div>
+{%- endif %}

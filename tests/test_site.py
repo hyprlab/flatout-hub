@@ -1,6 +1,7 @@
 """The site document: the schema, the draft and live copies, and rendering."""
 import base64
 import json
+import re
 import struct
 import zlib
 
@@ -295,3 +296,25 @@ def test_the_hero_can_fade_into_the_page(client, csrf, admin):
     too_long = client.patch("/api/v1/site/sections/top", json={"fade_length": 5000}, headers=h(csrf))
     assert too_long.status_code == 422
     assert too_long.get_json()["errors"][0]["path"].endswith("fade_length")
+
+
+def test_the_cookie_notice(client, csrf, admin):
+    page = client.get("/admin/preview").data.decode()
+    assert "data-consent" not in page and "footer__consent" not in page      # off until it's asked for
+    client.patch("/api/v1/site", json={"cookies": {"show": True, "position": "right",
+                                                   "message": "We keep **one** thing."}}, headers=h(csrf))
+    page = client.get("/admin/preview").data.decode()
+    assert 'class="consent consent--right"' in page and "<strong>one</strong>" in page
+    assert '<a href="/privacy">Privacy policy</a>' in page
+    assert 'data-consent-answer="declined"' in page and 'data-consent-answer="accepted"' in page
+    assert 'class="footer__consent" type="button" data-consent-open hidden>Cookie settings<' in page
+    key = re.search(r'data-consent-key="(\w+)"', page).group(1)
+    client.patch("/api/v1/site", json={"cookies": {"decline_label": "", "settings_label": "",
+                                                   "policy_label": ""}}, headers=h(csrf))
+    page = client.get("/admin/preview").data.decode()
+    assert "data-consent-answer=\"declined\"" not in page and "footer__consent" not in page
+    assert "Privacy policy</a>" not in page
+    assert re.search(r'data-consent-key="(\w+)"', page).group(1) == key       # same message, same answer
+    client.patch("/api/v1/site", json={"cookies": {"message": "Something new."}}, headers=h(csrf))
+    assert re.search(r'data-consent-key="(\w+)"', client.get("/admin/preview").data.decode()).group(1) != key
+    assert client.patch("/api/v1/site", json={"cookies": {"position": "top"}}, headers=h(csrf)).status_code == 422

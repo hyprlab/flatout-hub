@@ -186,7 +186,10 @@ The homepage's sections that show projects:
 
 Others: feature cards, screenshots, highlight band, text, questions, people,
 a call to action, and **Blog**, which shows the newest posts from an RSS or
-Atom feed, such as a Ghost blog's `/rss/`, read with every sync.
+Atom feed, such as a Ghost blog's `/rss/`, read with every sync. A **Text**
+section can show a **Photo** above its title, such as a portrait in an about
+section: a circle, a rounded square or a square, 64 to 360 px, with a
+description for screen readers.
 
 **Design** sets the content's width; with **On wide screens: Grow with the
 screen**, the whole page widens with a wide screen, taking nine tenths of
@@ -200,6 +203,16 @@ header's menu. **Content > Footer** has the same menu as **More projects**.
 **Content > Project pages** sets what each project's page shows and its
 wording: the site and source buttons, the facts strip, the features, the
 README, the number of recent releases and the list of other projects.
+
+**Content > Cookie notice** shows a banner on every page until a visitor
+answers it: a message, a link to the privacy policy (`/privacy` by default),
+**Accept** and **Decline** (an empty Decline label leaves one button), across
+the bottom of the page or in a bottom corner. The answer stays in the
+visitor's browser (local storage, `site-consent`), and a changed message or
+policy address asks again. The footer's **Cookie settings** link lets a
+visitor change it. The site sets no cookies for visitors of its own, so the
+notice gates nothing by itself; a script added later can read the answer
+from `<html data-consent="accepted">` or the `site:consent` event.
 
 Text can use placeholders, filled in when the page is shown: `{app_name}`,
 `{project_count}` and others, listed in the editor.

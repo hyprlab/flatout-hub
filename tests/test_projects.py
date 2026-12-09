@@ -272,3 +272,16 @@ def test_the_header_can_show_the_icon(app, client, csrf, admin, no_sync):
     assert 'class="brand__icon nav__brand-icon" src="https://example.org/icon.png"' in page
     assert "--brand-icon: 56px" in page
     assert client.patch("/api/v1/site", json={"nav": {"icon_size": 200}}, headers=h(csrf)).status_code == 422
+
+
+def test_a_text_section_can_show_a_photo(app, client, csrf, admin, no_sync):
+    r = client.post("/api/v1/site/sections", json={"type": "text", "title": "Jason"}, headers=h(csrf))
+    sid = r.get_json()["section"]["id"]
+    assert "text-block__photo" not in client.get("/admin/preview").data.decode()
+    client.patch(f"/api/v1/site/sections/{sid}", json={"photo": "https://example.org/me.jpg", "photo_alt": "Me",
+                                                      "photo_shape": "rounded", "photo_size": 200}, headers=h(csrf))
+    page = client.get("/admin/preview").data.decode()
+    assert 'text-block__photo text-block__photo--rounded' in page
+    assert 'src="https://example.org/me.jpg" alt="Me"' in page and "--photo: 200px" in page
+    assert client.patch(f"/api/v1/site/sections/{sid}", json={"photo_size": 900},
+                        headers=h(csrf)).status_code == 422
