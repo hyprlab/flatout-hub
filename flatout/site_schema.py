@@ -189,9 +189,12 @@ def items(label, item, default=None, max=50, item_label="item", title_field="", 
 
 # ———————————————————————————— Shared pieces ————————————————————————————
 
-SECTION_WIDTH = select("Width", [("page", "The page's width"), ("wide", "Wider than the page"),
-                                  ("full", "The whole screen")], "page",
-                       help="The whole screen keeps a small margin at the edges.")
+# How wide the header and the showcase or project grid run. "wide" is
+# .container--wide (30% past the content width), "full" .container--full.
+WIDTH_CHOICES = [("page", "Same as the page"), ("wide", "Extra wide: 30% wider than the page"),
+                 ("full", "Edge to edge: the whole screen")]
+SECTION_WIDTH = select("Width", WIDTH_CHOICES, "page",
+                       help="Edge to edge keeps a small margin at the sides of the screen.")
 
 
 BUTTON_STYLES = [
@@ -749,6 +752,9 @@ DOCUMENT = group("Site", {
             "url": url("Link"),
         }), [], max=6, item_label="icon link", title_field="label"),
         "projects": projects_menu("Projects menu", "Projects", True, "beside"),
+        "width": select("Width", WIDTH_CHOICES, "page",
+                        help="How far apart the name and the menu sit. Edge to edge keeps a small margin at the "
+                             "sides of the screen."),
         "cta_label": text("Button label", "", max=60, help="Leave empty to hide it."),
         "cta_url": url("Button link"),
     }),

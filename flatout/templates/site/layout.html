@@ -42,7 +42,7 @@
   {%- set hero_bg = (s.sections()|first or {}).get('background', 'flat') if hero_first else 'flat' %}
   {%- endif %}
   <header class="nav{% if hero_first %} nav--hero{% endif %}{% if hero_bg != 'flat' %} nav--clear{% endif %}">
-    <div class="container nav__inner">
+    <div class="container container--{{ doc.nav.get('width') or 'page' }} nav__inner">
       <a class="brand nav__brand" href="{{ url_for('public.home') }}" aria-label="{{ app_name }} home">
         {%- if doc.images.wordmark %}
         <picture data-theme-swap>

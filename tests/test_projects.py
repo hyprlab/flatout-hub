@@ -205,6 +205,9 @@ def test_wide_screens_and_full_width_sections(app, client, csrf, admin, no_sync)
     page = client.get("/admin/preview").data.decode()
     assert "--maxw: max(1120px, min(2000px, 90vw))" in page
     assert "container container--full" in page and "container container--wide" in page and "tiles--6" in page
+    assert "container container--page nav__inner" in page
+    client.patch("/api/v1/site", json={"nav": {"width": "full"}}, headers=h(csrf))
+    assert "container container--full nav__inner" in client.get("/admin/preview").data.decode()
 
 
 def test_a_fading_hero_lifts_the_next_section(app, client, csrf, admin, no_sync):

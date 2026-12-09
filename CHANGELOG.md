@@ -22,7 +22,7 @@ All notable changes to Flatout Hub are documented here. The format follows
 - The projects' icons floating around the homepage's headline.
 - A hero that fades into the page without a screenshot lifts the next section up through the fade, into the first screen. How far is a setting.
 - Showcase layouts in rows of one wide surface or two, three or four across: a dozen presets, such as one wide then three across or a mosaic of one, three and two, or your own rows such as `1 3 2`. Also where a last row's projects go, how many to show, the surfaces' height and spacing, alternating sides and screenshots on pairs.
-- The page can grow with a wide screen, up to a width you set, and the showcase and the project grid can be wider than the page or take the whole screen. The project grid can have five or six columns.
+- The page can grow with a wide screen, up to a width you set, and the header, the showcase and the project grid can each be extra wide (30% wider than the page) or run edge to edge. The project grid can have five or six columns.
 - A Blog section that shows the newest posts of an RSS or Atom feed, such as a Ghost blog's.
 - The projects as JSON at `/api/v1/public/projects`, for other sites; a Flatout site uses it for its own More projects menu.
 - API endpoints and MCP tools to add, change, order, sync and remove projects, and to change the GitHub settings.
