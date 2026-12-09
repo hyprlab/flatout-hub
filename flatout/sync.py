@@ -92,6 +92,28 @@ def _github_part(repo: str, synced: dict, etags: dict, errors: list) -> None:
                 return
             else:
                 errors.append(str(err))
+    _tree_icon_part(repo, synced, etags, errors)
+
+
+def _tree_icon_part(repo: str, synced: dict, etags: dict, errors: list) -> None:
+    """Without an icon at the top of its README, look through the
+    repository's files for one, again only after something was pushed."""
+    gh = synced.get("github", {})
+    if (synced.get("readme") or {}).get("icon"):
+        synced.pop("tree", None)
+        return
+    seen = synced.get("tree") or {}
+    if seen.get("repo") == repo and seen.get("pushed_at") == gh.get("pushed_at"):
+        return
+    try:
+        found = github.tree_icon(repo, gh.get("default_branch", "main"), etags)
+    except fetch.Unchanged:
+        found = {k: seen.get(k, "") for k in ("icon", "opaque")}
+    except fetch.FetchError as err:
+        if err.status not in (403, 404, 409, 429):    # 409: an empty repository
+            errors.append(str(err))
+        return
+    synced["tree"] = dict(found, repo=repo, pushed_at=gh.get("pushed_at", ""))
 
 
 def _site_part(site: str, synced: dict, etags: dict, errors: list) -> None:

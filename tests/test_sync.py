@@ -15,7 +15,7 @@ from .test_projects import CARD, GH, add, h
 @pytest.fixture()
 def sources(monkeypatch):
     """GitHub and the sites, as dictionaries a test fills in."""
-    world = {"repos": {}, "sites": {}, "readme": {}, "calls": []}
+    world = {"repos": {}, "sites": {}, "readme": {}, "trees": {}, "calls": []}
 
     def repo(full_name, etags):
         world["calls"].append(("repo", full_name))
@@ -34,6 +34,11 @@ def sources(monkeypatch):
     monkeypatch.setattr(github, "readme", lambda full_name, branch, etags: world["readme"].get(full_name) or
                         (_ for _ in ()).throw(fetch.FetchError("none", 404)))
     monkeypatch.setattr(github, "list_repos", lambda owner: list(world["repos"].values()))
+
+    def tree_icon(full_name, branch, etags):
+        world["calls"].append(("tree", full_name))
+        return world["trees"].get(full_name) or {"icon": "", "opaque": False}
+    monkeypatch.setattr(github, "tree_icon", tree_icon)
     monkeypatch.setattr(sitecard, "read", site)
     return world
 
@@ -60,6 +65,56 @@ def test_a_site_alone_is_enough(app, client, csrf, admin, sources):
     run(app)
     v = client.get(f"/api/v1/projects/{p['id']}").get_json()["project"]
     assert v["github_repo"] == "me/garage-logbook" and v["stars"] == 1234
+
+
+def test_without_a_readme_icon_the_repositorys_files_give_one(app, client, csrf, admin, sources):
+    sources["repos"]["me/garage-logbook"] = GH
+    sources["trees"]["me/garage-logbook"] = {"icon": "https://raw.example/apple-touch-icon.png", "opaque": True}
+    p = add(client, csrf, github_repo="me/garage-logbook")
+    run(app)
+    v = client.get(f"/api/v1/projects/{p['id']}").get_json()["project"]
+    assert v["icon"] == "https://raw.example/apple-touch-icon.png" and v["icon_round"]
+    # Nothing pushed since: the files aren't looked through again.
+    client.post(f"/api/v1/projects/{p['id']}/sync", headers=h(csrf))
+    run(app)
+    assert sources["calls"].count(("tree", "me/garage-logbook")) == 1
+    # A README that opens with an icon wins, and the files aren't read.
+    sources["readme"]["me/garage-logbook"] = {"html": "", "icon": "https://raw.example/logo.png", "screenshot": ""}
+    sources["repos"]["me/garage-logbook"] = dict(GH, pushed_at="2026-12-09T10:00:00Z")
+    client.post(f"/api/v1/projects/{p['id']}/sync", headers=h(csrf))
+    run(app)
+    v = client.get(f"/api/v1/projects/{p['id']}").get_json()["project"]
+    assert v["icon"] == "https://raw.example/logo.png" and not v["icon_round"]
+    assert sources["calls"].count(("tree", "me/garage-logbook")) == 1
+
+
+def test_the_likeliest_icon_files_come_first():
+    paths = ["clients/desktop/assets/icons/about.svg", "app/static/img/icon_hyprlab.png", "static/img/favicon.png",
+             "static/img/apple-touch-icon.png", "static/img/logo.png", "static/img/logo-white.svg",
+             "data/icons/hicolor/512x512/apps/co.example.Garage.png", "data/icons/hicolor/16x16/apps/co.example.Garage.png",
+             "data/icons/hicolor/scalable/apps/co.example.Garage.Beta.svg", "node_modules/x/icon.png",
+             "static/garage-logbook_logo.svg", "README.md", "static/img/tech/python.svg"]
+    ranked = [p for _, p in github._icon_candidates(paths, "hyprlab/garage-logbook")]
+    assert ranked[0] == "data/icons/hicolor/512x512/apps/co.example.Garage.png"
+    chosen = [p for _, p in github._icon_candidates(paths + [".github/icon.png"], "hyprlab/garage-logbook")]
+    assert chosen[0] == ".github/icon.png"
+    assert ranked.index("static/garage-logbook_logo.svg") < ranked.index("static/img/apple-touch-icon.png")
+    assert ranked.index("static/img/apple-touch-icon.png") < ranked.index("static/img/favicon.png")
+    for left_out in ("clients/desktop/assets/icons/about.svg", "app/static/img/icon_hyprlab.png", "README.md",
+                     "static/img/logo-white.svg", "node_modules/x/icon.png", "static/img/tech/python.svg",
+                     "data/icons/hicolor/scalable/apps/co.example.Garage.Beta.svg"):
+        assert left_out not in ranked
+
+
+def test_an_icon_must_be_square_and_big_enough():
+    def png(w, h, color_type):
+        return b"\x89PNG\r\n\x1a\n" + b"\0\0\0\rIHDR" + w.to_bytes(4, "big") + h.to_bytes(4, "big") + bytes([8, color_type])
+    assert github._measure(png(512, 512, 6), "a.png") == {"size": 512, "alpha": True}
+    assert github._measure(png(180, 180, 2), "a.png") == {"size": 180, "alpha": False}
+    assert github._measure(png(32, 32, 6), "favicon.png") is None
+    assert github._measure(png(1200, 600, 6), "logo.png") is None
+    assert github._measure(b'<svg xmlns="x" viewBox="0 0 2048 2048">', "logo.svg")["alpha"]
+    assert github._measure(b'<svg viewBox="0 0 114 24">', "wordmark.svg") is None
 
 
 def test_a_source_that_is_down_keeps_what_it_said_last(app, client, csrf, admin, sources):

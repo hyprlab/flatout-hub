@@ -47,7 +47,7 @@
 {#- A project's icon, or its first letter on its own color when it has none. -#}
 {% macro project_icon(s, p, cls='', size=48, loading='lazy') -%}
 {%- if p.icon -%}
-<img class="{{ cls }}" src="{{ p.icon }}" alt="" width="{{ size }}" height="{{ size }}" loading="{{ loading }}" decoding="async">
+<img class="{{ cls }}{{ ' p-round' if p.icon_round }}" src="{{ p.icon }}" alt="" width="{{ size }}" height="{{ size }}" loading="{{ loading }}" decoding="async">
 {%- else -%}
 <span class="{{ cls }} p-letter" style="--p: {{ p.color }}; --p-ink: {{ s.ink(p.color) }}" aria-hidden="true">{{ p.name[:1]|upper }}</span>
 {%- endif -%}

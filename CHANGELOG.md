@@ -13,6 +13,8 @@ All notable changes to Flatout Hub are documented here. The format follows
 - Projects kept up to date by themselves from their GitHub repository and their own site. A Flatout site gives its project its name, headline, icon, colors, screenshot, features and releases; any other site gives its title, description and icon.
 - New repositories listed by themselves: those with a chosen topic (`flatout-hub` by default), or every public repository that isn't a fork.
 - Syncing on a schedule (every 30 minutes by default), at once when GitHub or a Flatout site sends a webhook, and on demand with Sync now. With a token, the Hub adds its webhook to each repository itself.
+- A project whose README doesn't open with its icon finds one among its repository's files: a Linux app icon, an icon or logo file, an apple-touch-icon or a favicon. An opaque square icon gets rounded corners.
+- Sync now, and each project's sync button, show a spinner while the sync runs, including one the schedule or a webhook started.
 - Any value a project shows can be set by hand and handed back to its sources later.
 - A project's buttons can go to its page here, its own site, its repository or another address.
 - A Projects menu in the header and a More projects menu in the footer, both filled from the projects.

@@ -9,7 +9,7 @@ every half hour fits in, thanks to conditional requests; a token raises it to
 from __future__ import annotations
 
 import re
-from urllib.parse import urljoin
+from urllib.parse import quote, urljoin
 
 from flask import current_app
 
@@ -139,6 +139,109 @@ def _pictures(html: str) -> tuple[str, str]:
         elif not shot and (width == 0 or width >= 400) and re.search(r"\.(png|jpe?g|webp|gif)(\?|$)", name):
             shot = src
     return icon, shot
+
+
+def tree_icon(full_name: str, branch: str, etags: dict) -> dict:
+    """The app's icon from the repository's files, for a README that doesn't
+    open with one: a Linux app icon (hicolor), an icon or logo file, an
+    apple-touch-icon, a favicon. The likeliest few are fetched to check
+    they are square and big enough; one with transparent corners wins over
+    an opaque square, which the site then rounds. One API request (the
+    tree); the pictures come from raw.githubusercontent.com, which isn't
+    rate limited."""
+    tree = _json(f"{API}/repos/{full_name}/git/trees/{quote(branch)}?recursive=1", etags)
+    paths = [t["path"] for t in tree.get("tree", []) if t.get("type") == "blob"]
+    best, best_score = None, 0
+    for score, path in _icon_candidates(paths, full_name)[:6]:
+        url = f"https://raw.githubusercontent.com/{full_name}/{quote(branch)}/{quote(path)}"
+        try:
+            shape = _measure(fetch.get(url).content, path)
+        except fetch.FetchError:
+            continue
+        if not shape:
+            continue
+        score += (15 if shape["alpha"] else 0) + (5 if shape["size"] >= 256 else 0)
+        if score > best_score:
+            best, best_score = {"icon": url, "opaque": not shape["alpha"]}, score
+    return best or {"icon": "", "opaque": False}
+
+
+_NOT_ICONS = re.compile(r"(^|/)(node_modules|vendor|third[_-]?party|tests?|fixtures|examples?|brands?|tech|flags|"
+                        r"emoji|backgrounds?|screenshots?|symbolic|alt)(/|$)")
+_NOT_ICON_NAMES = re.compile(r"white|black|mono|email|mail|wordmark|banner|social|og[-_]|preview|screenshot|"
+                             r"placeholder|loading|spinner|tray|symbolic|badge|beta|devel|nightly|dark")
+
+
+def _icon_candidates(paths: list[str], full_name: str) -> list[tuple[int, str]]:
+    """Paths that may be the app's icon, likeliest first, judged by name and
+    place alone. A picture named after the account but not the repository
+    (the studio's own logo) is left out, as are UI glyph sets."""
+    owner, name = (s.lower() for s in full_name.split("/", 1))
+    tokens = [t for t in re.split(r"[-_.]", name) if len(t) >= 3] or [name]
+    out = []
+    for path in paths:
+        low = path.lower()
+        folder, _, file = low.rpartition("/")
+        stem, _, ext = file.rpartition(".")
+        if ext not in ("png", "svg", "webp") or _NOT_ICONS.search(folder) or _NOT_ICON_NAMES.search(stem):
+            continue
+        mine = name in stem or any(t in stem for t in tokens)
+        if owner in stem and not mine:
+            continue
+        core = stem.replace(name, "")
+        for t in tokens:
+            core = core.replace(t, "")
+        core = core.strip("-_. ")
+        sized = re.search(r"/(\d+)x\1/", "/" + folder + "/")
+        if re.search(r"(^|/)hicolor/(\d+x\d+|scalable)/apps$", folder):
+            score = 60 + (min(int(sized.group(1)), 512) // 64 if sized else 9)
+        elif re.fullmatch(r"(app[-_]?)?icon([-_]?\d+)?", core) or re.fullmatch(r"logo([-_]?\d+)?", core):
+            score = 45 if (not core or core.startswith("logo")) else 50
+            if folder in ("", ".github", "data/repo"):
+                score += 30      # put there to be found
+        elif core.startswith("apple-touch-icon"):
+            score = 40
+        elif core.startswith("favicon"):
+            score = 30
+        elif "icon" in folder.rsplit("/", 1)[-1] and mine:
+            score = 35           # assets/icons/<app>-512.png
+        elif "icon" in core or "logo" in core:
+            score = 20
+        else:
+            continue
+        if mine:
+            score += 10
+        out.append((score - low.count("/"), path))
+    return sorted(out, key=lambda c: -c[0])
+
+
+def _measure(data: bytes, path: str) -> dict | None:
+    """Whether a picture is square enough to be an icon (and at least 64 px),
+    how big it is and whether it has transparency. None if it isn't one."""
+    ext = path.lower().rsplit(".", 1)[-1]
+    if ext == "png" and data[:8] == b"\x89PNG\r\n\x1a\n" and data[12:16] == b"IHDR":
+        w, h = int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
+        alpha = data[25] in (4, 6) or b"tRNS" in data[:4096]
+    elif ext == "svg":
+        head = data[:4096].decode("utf-8", "replace")
+        tag = (re.search(r"<svg\b[^>]*>", head) or [""])[0]
+        box = re.search(r'viewBox="\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)', tag)
+        dims = [re.search(rf'\s{k}="([\d.]+)(px)?"', tag) for k in ("width", "height")]
+        if box:
+            w, h = float(box.group(1)), float(box.group(2))
+        elif all(dims):
+            w, h = float(dims[0].group(1)), float(dims[1].group(1))
+        else:
+            return None
+        w, h, alpha = (512, 512 * h / w if w else 0, True)
+    elif ext == "webp" and data[:4] == b"RIFF" and data[12:16] == b"VP8X":
+        w, h = int.from_bytes(data[24:27], "little") + 1, int.from_bytes(data[27:30], "little") + 1
+        alpha = bool(data[20] & 0x10)
+    else:
+        return None
+    if not w or not h or min(w, h) < 64 or not 0.9 <= w / h <= 1.1:
+        return None
+    return {"size": min(w, h), "alpha": alpha}
 
 
 def _body(html: str) -> str:

@@ -61,7 +61,14 @@ A project has up to two sources:
 - **Its GitHub repository**: the name, the description, the stars, the
   language, the license, the releases and the README. A README that opens
   with the app's icon, and has a screenshot further down, gives the project
-  both.
+  both. Without an icon in the README, the Hub looks through the
+  repository's files, after each push, for a square picture of at least 64
+  pixels: a Linux app icon (`hicolor/…/apps/`), a file named `icon` or
+  `logo` (or the repository's name with either), an `apple-touch-icon`, then
+  a favicon. Pictures named after the account alone (the studio's logo),
+  and white, dark, beta and symbolic variants, are passed over. To choose
+  the icon, put it at `.github/icon.png` (or `.svg`) or
+  `data/repo/icon.png`, or open the README with it.
 - **Its site**: the repository's homepage field on GitHub, or an address set
   on the project. A **Flatout** site describes its app on purpose, through
   its public app card (`/api/v1/public/app`): its name, headline, subtitle,
@@ -283,9 +290,11 @@ Run inside the container (`docker exec -it flatout-hub …`):
 **A project says GitHub's rate limit was reached.** Add a token under
 Projects; without one GitHub allows 60 requests an hour.
 
-**A project shows the wrong name or icon.** Its site is not a Flatout site and
-its page head says something else, or its README opens with another picture.
-Set the value by hand under Edit.
+**A project shows the wrong name or icon, or no icon.** Its site is not a
+Flatout site and its page head says something else, its README opens with
+another picture, or its repository has no picture file the Hub takes for an
+icon (one drawn inline in a template isn't found). Add `.github/icon.png`
+to the repository, or set the value by hand under Edit.
 
 **A Flatout site's changes take a while to show.** Set the Hub's address under
 the site's Settings > Flatout Hub, so it tells the Hub when it publishes; the

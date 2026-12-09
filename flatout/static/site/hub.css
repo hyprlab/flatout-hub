@@ -6,6 +6,10 @@
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
+/* An opaque square icon (an apple-touch-icon from the repository) gets the
+   rounded corners a phone would give it. */
+img.p-round { border-radius: 22.5%; }
+
 /* A project without an icon: its first letter on its own color. */
 .p-letter {
   display: grid; place-items: center;

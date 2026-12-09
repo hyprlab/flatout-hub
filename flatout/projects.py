@@ -124,6 +124,7 @@ def view(p: Project, sources_only: bool = False) -> dict:
     app = site if site.get("kind") == "flatout" else {}
     web = site if site.get("kind") == "web" else {}
     readme = synced.get("readme", {})
+    tree = synced.get("tree", {})
     theme = site.get("theme", {})
     name = _first(o.get("name"), app.get("name"), _pretty(gh.get("name", "")), web.get("name"), p.slug)
     color = _first(o.get("color"), theme.get("light", {}).get("hero"), surface_color(name))
@@ -143,7 +144,7 @@ def view(p: Project, sources_only: bool = False) -> dict:
         "tagline": tagline,
         "headline": _first(o.get("headline"), app.get("headline"), tagline, ""),
         "description": _first(o.get("description"), app.get("subtitle"), app.get("description"), ""),
-        "icon": _first(o.get("icon"), app.get("icon"), readme.get("icon"), web.get("icon"), ""),
+        "icon": _first(o.get("icon"), app.get("icon"), readme.get("icon"), tree.get("icon"), web.get("icon"), ""),
         "color": color if HEX_RE.match(color) else surface_color(name),
         "color_dark": color_dark if HEX_RE.match(color_dark) else color,
         "accent": theme.get("light", {}).get("button") or theme.get("light", {}).get("accent") or "",
@@ -161,6 +162,9 @@ def view(p: Project, sources_only: bool = False) -> dict:
         "synced_at": p.synced_at.isoformat() + "Z" if p.synced_at else None, "sync_error": p.sync_error,
         "overrides": o,
     }
+    # An opaque square icon found among the repository's files (an
+    # apple-touch-icon, say) is drawn with rounded corners, as a phone would.
+    out["icon_round"] = bool(out["icon"] and out["icon"] == tree.get("icon") and tree.get("opaque"))
     out["page_url"] = f"/{p.slug}"
     out["href"] = href(p.link_to, p.link_url, out)
     out["external"] = out["href"].startswith(("http://", "https://"))
