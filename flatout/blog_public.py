@@ -13,11 +13,12 @@ from xml.sax.saxutils import escape as xml_escape
 from flask import Blueprint, Response, abort, redirect, render_template, request, url_for
 
 from . import blog, site
-from .models import Author, Post, Tag
+from .models import Author, Post, Tag, db
 
 bp = Blueprint("blog_public", __name__)
 
 PER_PAGE = 12
+TOPIC_POSTS = 7      # one large and six small, as Ghost's home shows
 
 
 @bp.before_request
@@ -65,27 +66,63 @@ def preview(uuid):
     return resp
 
 
-def _paged(query, page: int):
+def _paged(query, page: int, per_page: int = PER_PAGE):
     total = query.count()
-    pages = max(1, -(-total // PER_PAGE))
-    if page > pages:
+    pages = max(1, -(-total // per_page))
+    if not 1 <= page <= pages:
         abort(404)
-    rows = query.offset((page - 1) * PER_PAGE).limit(PER_PAGE).all()
+    rows = query.offset((page - 1) * per_page).limit(per_page).all()
     return [blog.view(p, full=False) for p in rows], {"page": page, "pages": pages, "total": total}
 
 
 @bp.route("/blog")
 @bp.route("/blog/page/<int:page>")
 def index(page: int = 1):
-    posts, paging = _paged(blog.live_query("post"), page)
-    return render_template("site/postlist.html", s=_renderer(), posts=posts, paging=paging, kind="index",
-                           base="/blog")
+    return render_index(site.get("live"), page)
+
+
+def render_index(doc: dict, page: int = 1, preview: bool = False):
+    """The blog's page: the newest posts, then the topics, as a Ghost home
+    has them. Further pages carry on with older posts alone."""
+    from .public import _renderer as make
+    s = make(doc, preview)
+    settings = s.blog_page
+    posts, paging = _paged(blog.live_query("post"), page, settings["count"])
+    return render_template("site/blog_home.html", s=s, settings=settings, posts=posts, paging=paging,
+                           topics=_topics(settings["topics"]) if page == 1 else {"grid": [], "list": []})
+
+
+def _topics(chosen: list[dict]) -> dict:
+    """The tags under the newest posts and their posts: the owner's, or by
+    default the most used, three with pictures and four as lists."""
+    if chosen:
+        picks = []
+        for item in chosen:
+            name = item["tag"].strip()
+            t = Tag.query.filter(db.or_(Tag.slug == name.lower(), db.func.lower(Tag.name) == name.lower())).first()
+            if t is not None and not t.internal:
+                picks.append((t, item["look"]))
+    else:
+        live = {p.id for p in blog.live_query("post")}
+        used = [(sum(p.id in live for p in t.posts), t) for t in Tag.query.all() if not t.internal]
+        used = sorted((u for u in used if u[0]), key=lambda u: (-u[0], u[1].name.lower()))
+        picks = [(t, "grid" if i < 3 else "list") for i, (_, t) in enumerate(used[:7])]
+    out: dict[str, list] = {"grid": [], "list": []}
+    for t, look in picks:
+        rows = blog.live_query("post").filter(Post.tags.any(Tag.id == t.id)).limit(TOPIC_POSTS).all()
+        if rows:
+            out[look].append({"name": t.name, "url": f"/tag/{t.slug}",
+                              "posts": [blog.view(p, full=False) for p in rows]})
+    return out
 
 
 @bp.route("/page/<int:page>")
 def ghost_home_page(page):
-    """Ghost pages its home at /page/<n>/; the Hub's home is its projects."""
-    return redirect(url_for("blog_public.index", page=page) if page > 1 else url_for("blog_public.index"), 301)
+    """Ghost pages its home at /page/<n>/; the Hub's home is its projects,
+    and the blog's page may hold what Ghost spread over several."""
+    per_page = _renderer().blog_page["count"]
+    there = 1 < page <= -(-blog.live_query("post").count() // per_page)
+    return redirect(url_for("blog_public.index", page=page) if there else url_for("blog_public.index"), 302)
 
 
 @bp.route("/tag/<slug>")

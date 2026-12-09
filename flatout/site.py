@@ -211,6 +211,12 @@ class Renderer:
         for key in ("app_tagline",):
             self.values[key] = self._fill(self.values[key])
 
+    @property
+    def blog_page(self) -> dict:
+        """Content > Blog page, with its defaults where the site was saved
+        before it existed."""
+        return {**site_schema.BLOG_PAGE.default_value(), **(self.doc.get("blog_page") or {})}
+
     def has_posts(self) -> bool:
         """Whether the blog has anything published, for the feed link."""
         if not hasattr(self, "_has_posts"):

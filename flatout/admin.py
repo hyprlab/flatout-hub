@@ -147,6 +147,13 @@ def preview_status(state):
     return resp
 
 
+@bp.route("/preview/blog", methods=["GET", "POST"])
+def preview_blog():
+    """The blog's page with the draft, for Content > Blog page."""
+    from . import blog_public
+    return blog_public.render_index(_draft(), preview=True)
+
+
 @bp.route("/preview/<slug>", methods=["GET", "POST"])
 def preview_page(slug):
     """A project's page or one of the owner's pages, with the draft."""

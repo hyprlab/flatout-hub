@@ -271,7 +271,18 @@ when the Hub takes its place: a post or page at `/<address>` (sharing one set
 of addresses with projects and the site's pages; a project or page wins), the
 blog at `/blog`, `/tag/<address>`, `/author/<address>`, RSS at `/rss/` and for
 each tag and author at `…/rss/`, and Ghost's `/page/<n>/` sends visitors to
-`/blog/page/<n>`. A post looks as it did in Ghost's Source theme: the tag, the
+the same page of `/blog`, or to `/blog` when there is none.
+
+`/blog` is the blog's home, laid out as a Ghost home is: the newest posts,
+the first one large and the rest two across, then posts by topic, then short
+lists of titles. **Content > Blog page** sets its title, how many of the
+newest posts it holds (25; older ones follow on further pages) and its
+topics, each a tag shown with pictures or as a list. With none chosen, the
+three most used tags have pictures and the next four are lists. It also
+names the **Blog** link in the header, which appears with the first
+published post; an empty label hides it.
+
+A post looks as it did in Ghost's Source theme: the tag, the
 title, the byline beside it on a wide screen, the feature image, the content,
 and three more posts under the same tag. Each has its sharing tags, Article
 structured data and its code injection, and is listed in the sitemap.

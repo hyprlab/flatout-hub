@@ -94,8 +94,11 @@ def effective_status(p: Post) -> str:
 def text_of(html: str) -> str:
     """The words of some HTML, for excerpts, search and reading time."""
     text = re.sub(r"<(script|style|figcaption)[^>]*>.*?</\1>", " ", html or "", flags=re.S | re.I)
-    text = re.sub(r"<br\s*/?>|</(p|h[1-6]|li|blockquote|pre|div|figure)>", "\n", text, flags=re.I)
-    text = html_lib.unescape(re.sub(r"<[^>]+>", " ", text))
+    # A block starts a new line; a link or bold ends without a gap, so
+    # "<a>Bluesky</a>, the" reads as written.
+    text = re.sub(r"</?(?:p|h[1-6]|li|ul|ol|dl|dt|dd|blockquote|pre|div|figure|section|aside|header|footer|table|tr|td|th"
+                  r"|hr|br|img|iframe|video|audio|button|svg)\b[^>]*>", "\n", text, flags=re.I)
+    text = html_lib.unescape(re.sub(r"<[^>]+>", "", text))
     lines = [re.sub(r"[ \t ]+", " ", line).strip() for line in text.split("\n")]
     return "\n".join(line for line in lines if line)
 

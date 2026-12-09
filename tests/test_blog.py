@@ -139,7 +139,7 @@ def test_archives_feeds_and_the_sitemap(app, client, csrf, admin):
     assert "Feed me" in visitor.get("/tag/servers").get_data(as_text=True)
     author = p["authors"][0]["slug"]
     assert "Feed me" in visitor.get(f"/author/{author}").get_data(as_text=True)
-    assert visitor.get("/page/2").headers["Location"].endswith("/blog/page/2")
+    assert visitor.get("/page/2").headers["Location"].endswith("/blog")          # one page holds them all
     rss = visitor.get("/rss/")
     assert rss.mimetype == "application/rss+xml" and "<title><![CDATA[Feed me]]></title>" in rss.get_data(as_text=True)
     assert "<category><![CDATA[Servers]]></category>" in visitor.get("/tag/servers/rss/").get_data(as_text=True)
@@ -184,3 +184,56 @@ def test_media_takes_video_audio_and_files_for_the_cards(app, client, csrf, admi
     assert got.mimetype == "application/octet-stream" and "attachment" in got.headers["Content-Disposition"]
     assert "sandbox" in got.headers["Content-Security-Policy"]
     assert app.test_client().get(v["url"]).mimetype == "video/mp4"
+
+
+def test_the_blogs_page_has_every_post_then_topics(app, client, csrf, admin):
+    visitor = app.test_client()
+    _go_live(client, csrf)
+    assert ">Blog</a>" not in visitor.get("/").get_data(as_text=True)               # nothing published yet
+    for i in range(9):
+        make(client, csrf, title=f"Post {i}", html="<p>Body</p>", status="published",
+             tags=[["Linux", "#x"], ["Servers"], ["Bluesky"], ["Windows"]][i % 4],
+             published_at=f"2026-01-0{i + 1}T10:00:00Z")
+    make(client, csrf, title="Not yet", tags=["Linux"])
+    home = visitor.get("/").get_data(as_text=True)
+    assert 'href="/blog">Blog</a>' in home
+    page = visitor.get("/blog").get_data(as_text=True)
+    latest, *topics = page.split('<section class="gh-topic ')[1:]
+    assert all(f">Post {i}</h3>" in latest for i in range(9)) and "Not yet" not in page
+    assert latest.index("Post 8<") < latest.index("Post 0<") and latest.count("gh-card large") == 1
+    # By default the three most used tags with pictures, the rest as lists.
+    assert [t.split('<a href="/tag/')[1].split('"')[0] for t in topics] == ["linux", "bluesky", "servers", "windows"]
+    assert topics[3].startswith("gh-topic-minimal") and "gh-topic-grid" in topics[2]
+
+    client.patch("/api/v1/site", json={"blog_page": {"nav_label": "", "title": "News", "count": 4, "topics": [
+        {"tag": "windows", "look": "grid"}, {"tag": "Linux", "look": "list"}, {"tag": "gone"}, {"tag": "#x"}]}},
+        headers=h(csrf))
+    draft = client.get("/admin/preview/blog").get_data(as_text=True)
+    assert ">News</h1>" in draft and "/tag/servers" not in draft and draft.index("/tag/windows") < draft.index("/tag/linux")
+    assert ">News</h1>" not in visitor.get("/blog").get_data(as_text=True)           # until it is published
+    client.post("/api/v1/site/publish", json={}, headers=h(csrf))
+    assert 'href="/blog">Blog</a>' not in visitor.get("/").get_data(as_text=True)
+    assert visitor.get("/page/2").headers["Location"].endswith("/blog/page/2")
+    last = visitor.get("/blog/page/3").get_data(as_text=True)
+    assert "Post 0" in last and "gh-topic-minimal" not in last
+    assert visitor.get("/blog/page/4").status_code == 404
+
+
+def test_a_site_saved_before_the_blogs_page_still_shows_it(app, client, csrf, admin):
+    from flatout.models import SiteDocument, db
+    _go_live(client, csrf)
+    make(client, csrf, title="Older site", html="<p>x</p>", status="published")
+    with app.app_context():
+        row = db.session.get(SiteDocument, "live")
+        doc = json.loads(row.data)
+        doc.pop("blog_page")
+        row.data = json.dumps(doc)
+        db.session.commit()
+    page = app.test_client().get("/blog").get_data(as_text=True)
+    assert "Older site" in page and ">Latest</h1>" in page
+
+
+def test_text_for_excerpts_reads_as_written():
+    from flatout.blog import text_of
+    assert text_of('<p>I use <a href="/x">Bluesky</a>, the <b>app</b>.</p><ul><li>One</li><li>Two</li></ul>') == \
+        "I use Bluesky, the app.\nOne\nTwo"

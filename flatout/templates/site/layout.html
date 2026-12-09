@@ -75,6 +75,10 @@
           {%- endfor %}
         </div>
         {%- endif %}
+        {%- set blog_label = s.fill(s.blog_page.nav_label) if s.has_posts() else '' %}
+        {%- if blog_label %}{% set row.i = row.i + 1 %}
+        <a style="--i: {{ row.i }}" href="/blog"{% if request.path == '/blog' %} aria-current="page"{% endif %}>{{ blog_label }}</a>
+        {%- endif %}
         {%- for link in doc.nav.links if link.label and link.url %}{% set row.i = row.i + 1 %}
         <a style="--i: {{ row.i }}" href="{{ s.link(link.url) }}">{{ s.fill(link.label) }}</a>
         {%- endfor %}

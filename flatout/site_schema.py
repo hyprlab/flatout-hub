@@ -31,7 +31,7 @@ RESERVED_SLUGS = {
     "admin", "api", "login", "logout", "register", "setup", "healthz", "media",
     "static", "mcp", "preview", "download", "account", "settings", "search",
     "robots.txt", "sitemap.xml", "favicon.ico", "items", "docs", "projects", "feed",
-    "hooks", "blog",
+    "hooks", "blog", "rss",
 }
 
 
@@ -735,6 +735,24 @@ THEME = group("Design", {
 
 # ———————————————————————————— The document ————————————————————————————
 
+# The blog's own page, /blog: the newest posts, then topics (tags), as a
+# Ghost home has them. A document from before it existed has no such part;
+# blog_public and the layout read it with these defaults.
+BLOG_PAGE = group("Blog page", {
+    "nav_label": text("Header link", "Blog", max=40,
+                      help="The link to /blog in the header, once a post is published. Leave it empty to hide it."),
+    "title": text("Title", "Latest", max=80, help="Above the newest posts."),
+    "count": integer("Posts on the page", 25, 1, 100, help="The newest ones. Older posts follow on further pages."),
+    "topics": items("Topics", group("Topic", {
+        "tag": text("Tag", max=191, help="Its name or its address, such as Linux or linux."),
+        "look": select("Shown as", [("grid", "Pictures: one large, the rest two across"),
+                                    ("list", "A short list of titles")], "grid"),
+    }), [], max=20, item_label="topic", title_field="tag",
+        help="Posts by tag, under the newest ones. With none here, the three most used tags are shown with "
+             "pictures and the next four as lists."),
+})
+
+
 # How a project's page here is laid out. The content is the project's own,
 # from its Flatout site and its GitHub repository.
 PROJECT_PAGE = group("Project pages", {
@@ -836,6 +854,7 @@ DOCUMENT = group("Site", {
                        help="**Bold** and [links](https://…) work."),
     }),
     "project_page": PROJECT_PAGE,
+    "blog_page": BLOG_PAGE,
     "cookies": COOKIE_NOTICE,
     "not_found": group("Page not found", {
         "title": text("Title", "Page not found", max=120),

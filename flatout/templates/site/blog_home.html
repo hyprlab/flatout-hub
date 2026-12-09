@@ -1,0 +1,72 @@
+{% extends "site/layout.html" %}
+{#- The blog's page (/blog), in the shape of Ghost's home in the theme
+    hyprlab.co used: the newest posts, the first one large and the rest two
+    across; topics the same way; then short lists of titles. Content > Blog
+    page sets it. -#}
+{%- set app_name = s.fill(s.doc.app.name) %}
+{%- set arrow %}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>{% endset %}
+{% macro card(p, large=false) %}
+<article class="gh-card{% if large %} large{% endif %}{% if not p.feature_image %} no-image{% endif %}">
+  <a class="gh-card-link" href="{{ p.url }}">
+    {%- if p.feature_image %}
+    <figure class="gh-card-image"><img src="{{ p.feature_image }}" alt="{{ p.feature_image_alt }}"{% if not large %} loading="lazy"{% endif %}></figure>
+    {%- endif %}
+    <div class="gh-card-wrapper">
+      <h3 class="gh-card-title">{{ p.title or 'Untitled' }}</h3>
+      {%- if large and p.excerpt %}<p class="gh-card-excerpt">{{ p.excerpt }}</p>{% endif %}
+      <footer class="gh-card-footer">
+        {%- if p.primary_author %}<span class="gh-card-author">{{ p.primary_author.name }}</span>{% endif %}
+        {%- if p.published_at %}<time class="gh-card-date" datetime="{{ p.published_at[:10] }}">{{ s.date(p.published_at) }}</time>{% endif %}
+      </footer>
+    </div>
+  </a>
+</article>
+{% endmacro %}
+{% block title %}{{ s.fill(settings.nav_label) or 'Blog' }} - {{ app_name }}{% if paging.page > 1 %} (Page {{ paging.page }}){% endif %}{% endblock %}
+{% block bodyclass %}postlist-page blog-home{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{{ static_url('site/blog.css') }}">
+{% endblock %}
+{% block body %}
+<main id="main" class="postlist">
+  <div class="container">
+    <section class="gh-topic gh-topic-grid">
+      <h1 class="gh-topic-name">{{ s.fill(settings.title) or 'Latest' }}</h1>
+      {%- if posts %}
+      <div class="gh-topic-content">
+        {%- for p in posts %}{{ card(p, loop.first and paging.page == 1) }}{% endfor %}
+      </div>
+      {%- else %}<p class="gh-pagehead-description">Nothing here yet.</p>{% endif %}
+      {%- if paging.pages > 1 %}
+      <nav class="gh-pagination" aria-label="Pages">
+        {%- if paging.page > 1 %}<a href="/blog{% if paging.page > 2 %}/page/{{ paging.page - 1 }}{% endif %}">← Newer posts</a>{% else %}<span></span>{% endif %}
+        <span>Page {{ paging.page }} of {{ paging.pages }}</span>
+        {%- if paging.page < paging.pages %}<a href="/blog/page/{{ paging.page + 1 }}">Older posts →</a>{% else %}<span></span>{% endif %}
+      </nav>
+      {%- endif %}
+    </section>
+    {%- for t in topics.grid %}
+    <section class="gh-topic gh-topic-grid">
+      <h2 class="gh-topic-name"><a href="{{ t.url }}">{{ t.name }}</a></h2>
+      <div class="gh-topic-content">
+        {%- for p in t.posts %}{{ card(p, loop.first) }}{% endfor %}
+      </div>
+      <footer class="gh-topic-footer"><a class="gh-topic-link" href="{{ t.url }}" aria-label="More in {{ t.name }}">Show more {{ arrow }}</a></footer>
+    </section>
+    {%- endfor %}
+    {%- if topics.list %}
+    <div class="gh-topic-list">
+      {%- for t in topics.list %}
+      <section class="gh-topic gh-topic-minimal">
+        <header class="gh-topic-header">
+          <h2 class="gh-topic-name"><a href="{{ t.url }}">{{ t.name }}</a></h2>
+          <a class="gh-topic-link" href="{{ t.url }}" aria-label="More in {{ t.name }}">More {{ arrow }}</a>
+        </header>
+        <ul>{% for p in t.posts %}<li><a href="{{ p.url }}">{{ p.title or 'Untitled' }}</a></li>{% endfor %}</ul>
+      </section>
+      {%- endfor %}
+    </div>
+    {%- endif %}
+  </div>
+</main>
+{% endblock %}
