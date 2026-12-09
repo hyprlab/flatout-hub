@@ -275,7 +275,7 @@
 
 /* Revealed: the surfaces rise and settle a touch larger than they wait. */
 .surface.reveal { translate: 0 60px; scale: .96; }
-.surface.reveal.is-in { scale: 1; transition: opacity 1s cubic-bezier(.16, 1, .3, 1) var(--reveal-delay, 0ms),
+.surface.reveal.is-in { translate: 0 0; scale: 1; transition: opacity 1s cubic-bezier(.16, 1, .3, 1) var(--reveal-delay, 0ms),
   translate 1s cubic-bezier(.16, 1, .3, 1) var(--reveal-delay, 0ms), scale 1s cubic-bezier(.16, 1, .3, 1) var(--reveal-delay, 0ms),
   transform .6s cubic-bezier(.16, 1, .3, 1), box-shadow .4s ease; }
 
