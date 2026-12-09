@@ -121,7 +121,16 @@ def media_file(filename):
     they never change and can be cached for good."""
     if "/" in filename or filename.startswith("."):
         abort(404)
-    resp = send_from_directory(media.media_dir(), filename, max_age=31536000)
+    from .models import Media
+    item = Media.query.filter_by(filename=filename).first()
+    if item is not None and item.kind == "file":
+        # Any type, from a post's file card: a download, never a page of this site.
+        resp = send_from_directory(media.media_dir(), filename, max_age=31536000, as_attachment=True,
+                                   download_name=item.original_name, mimetype="application/octet-stream")
+        resp.headers["Content-Security-Policy"] = "default-src 'none'; sandbox"
+    else:
+        mimetype = item.mime if item is not None else None
+        resp = send_from_directory(media.media_dir(), filename, max_age=31536000, mimetype=mimetype)
     resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
     resp.headers["Access-Control-Allow-Origin"] = "*"   # fonts load cross-origin from a CDN
     if filename.endswith(".svg"):

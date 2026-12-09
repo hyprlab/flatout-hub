@@ -260,7 +260,7 @@ def test_media_refuses_other_files_and_scripted_svg(client, csrf, admin):
 def test_a_media_body_over_the_limit_is_refused_unread(client, csrf, admin, monkeypatch):
     """The 413 comes from the declared length, before the body is decoded."""
     from flatout import media
-    monkeypatch.setattr(media, "MAX_IMAGE", 1024)   # so the test body can stay small
+    monkeypatch.setattr(media, "MAX_ANY", 1024)   # so the test body can stay small
     limit = 1024 * 4 // 3 + 64 * 1024
     big = base64.b64encode(b"x" * (limit + 1)).decode()
     resp = client.post("/api/v1/media", json={"filename": "big.png", "data_base64": big}, headers=h(csrf))

@@ -164,10 +164,11 @@ const fileTypes = {
     file: {mimeTypes: [], extensions: []}
 };
 
-async function uploadOne(file) {
+async function uploadOne(file, type = "image") {
     const form = new FormData();
     form.append("file", file);
-    const resp = await fetch("/api/v1/media", {method: "POST", headers: {"X-CSRF": F.csrf, "Accept": "application/json"},
+    // The file card takes any file; the rest are recognised by their content.
+    const resp = await fetch(`/api/v1/media${type === "file" ? "?kind=file" : ""}`, {method: "POST", headers: {"X-CSRF": F.csrf, "Accept": "application/json"},
                                                body: form});
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) throw new Error(data.error || `The upload failed (${resp.status}).`);
@@ -196,7 +197,7 @@ function useFileUpload(type = "") {
                 continue;
             }
             try {
-                results.push({url: await uploadOne(file), fileName: file.name});
+                results.push({url: await uploadOne(file, type), fileName: file.name});
             } catch (err) {
                 failed.push({fileName: file.name, message: err.message});
             }

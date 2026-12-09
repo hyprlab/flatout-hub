@@ -1,4 +1,5 @@
-"""The media library: uploaded images and fonts.
+"""The media library: uploaded images and fonts, and for the blog's cards
+audio, video and other files.
 
 A file is stored once under DATA_DIR/media, named by the hash of its content,
 so uploading the same file twice gives back the first one, and a cached copy
@@ -22,8 +23,14 @@ IMAGE_TYPES = {
 FONT_TYPES = {
     "woff2": "font/woff2", "woff": "font/woff", "ttf": "font/ttf", "otf": "font/otf",
 }
+VIDEO_TYPES = {"mp4": "video/mp4", "webm": "video/webm", "mov": "video/quicktime", "ogv": "video/ogg"}
+AUDIO_TYPES = {"mp3": "audio/mpeg", "m4a": "audio/mp4", "ogg": "audio/ogg", "wav": "audio/wav", "flac": "audio/flac"}
 MAX_IMAGE = 15 * 1024 * 1024
 MAX_FONT = 5 * 1024 * 1024
+MAX_VIDEO = 100 * 1024 * 1024
+MAX_AUDIO = 50 * 1024 * 1024
+MAX_FILE = 50 * 1024 * 1024
+MAX_ANY = MAX_VIDEO
 
 
 class Rejected(Exception):
@@ -59,6 +66,21 @@ def sniff(data: bytes) -> str | None:
         return "ttf"
     if head[:4] == b"OTTO":
         return "otf"
+    if head[4:8] == b"ftyp":
+        brand = head[8:12]
+        if brand in (b"M4A ", b"M4B ", b"M4P "):
+            return "m4a"
+        return "mov" if brand == b"qt  " else "mp4"
+    if head[:4] == b"\x1a\x45\xdf\xa3":
+        return "webm"
+    if head[:4] == b"OggS":
+        return "ogv" if b"theora" in data[:256].lower() else "ogg"
+    if head[:4] == b"RIFF" and head[8:12] == b"WAVE":
+        return "wav"
+    if head[:4] == b"fLaC":
+        return "flac"
+    if head[:3] == b"ID3" or (len(head) > 1 and head[0] == 0xFF and head[1] & 0xE0 == 0xE0):
+        return "mp3"
     text = data[:2048].lstrip(b"\xef\xbb\xbf \t\r\n").lower()
     if text.startswith(b"<svg") or (text.startswith(b"<?xml") and b"<svg" in text) or b"<svg" in text[:400]:
         return "svg"
@@ -116,9 +138,16 @@ def dimensions(kind: str, data: bytes) -> tuple[int | None, int | None]:
     return None, None
 
 
-def store(data: bytes, original_name: str, alt: str = "") -> Media:
+# A file for the blog's file card: any type, kept under its own extension
+# and always served as a download (see public.media_file), never shown as a
+# page of this site.
+FILE_EXT_RE = re.compile(r"\.([a-z0-9]{1,8})$")
+
+
+def store(data: bytes, original_name: str, alt: str = "", allow_files: bool = False) -> Media:
     """Keep an uploaded file and return its library entry. Raises Rejected
-    with a sentence for the person uploading."""
+    with a sentence for the person uploading. ``allow_files`` takes any file
+    the others don't recognise, for the blog's file card."""
     if not data:
         raise Rejected("The file is empty.")
     ext = sniff(data)
@@ -126,10 +155,20 @@ def store(data: bytes, original_name: str, alt: str = "") -> Media:
         kind, mime, limit = "image", IMAGE_TYPES[ext], MAX_IMAGE
     elif ext in FONT_TYPES:
         kind, mime, limit = "font", FONT_TYPES[ext], MAX_FONT
+    elif ext in VIDEO_TYPES:
+        kind, mime, limit = "video", VIDEO_TYPES[ext], MAX_VIDEO
+    elif ext in AUDIO_TYPES:
+        kind, mime, limit = "audio", AUDIO_TYPES[ext], MAX_AUDIO
+    elif allow_files:
+        m = FILE_EXT_RE.search((original_name or "").lower())
+        ext = m.group(1) if m else "bin"
+        kind, mime, limit = "file", "application/octet-stream", MAX_FILE
     else:
-        raise Rejected("Upload an image (PNG, JPEG, WebP, GIF, SVG, AVIF, ICO) or a font (WOFF2, WOFF, TTF, OTF).")
+        raise Rejected("Upload an image (PNG, JPEG, WebP, GIF, SVG, AVIF, ICO), a font (WOFF2, WOFF, TTF, OTF), "
+                       "a video (MP4, WebM, MOV) or audio (MP3, M4A, OGG, WAV, FLAC).")
     if len(data) > limit:
-        raise Rejected(f"{'Images' if kind == 'image' else 'Fonts'} can be up to {limit // (1024 * 1024)} MB.")
+        what = {"image": "Images", "font": "Fonts", "video": "Videos", "audio": "Audio files"}.get(kind, "Files")
+        raise Rejected(f"{what} can be up to {limit // (1024 * 1024)} MB.")
     if ext == "svg" and re.search(rb"<script|\son\w+\s*=|javascript:", data, re.I):
         raise Rejected("SVG files with scripts in them can't be used.")
 

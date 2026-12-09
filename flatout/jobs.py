@@ -155,7 +155,13 @@ def handle_sync(job: Job, payload: dict, lines: list) -> None:
         sync.sync_all(lines, discover=payload.get("discover", True))
 
 
+def handle_ghost_import(job: Job, payload: dict, lines: list) -> None:
+    from . import ghost_import
+    ghost_import.run(payload, _secrets.pop(job.id, None), lines, who=job.created_by or "import")
+
+
 HANDLERS = {
     "backup": handle_backup,
     "sync": handle_sync,
+    "ghost_import": handle_ghost_import,
 }

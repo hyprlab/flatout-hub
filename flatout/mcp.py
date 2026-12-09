@@ -207,6 +207,10 @@ TOOLS = {
                       "POST", "/authors", "*", False, False),
     "update_author": ("Change an author's profile: name, address (slug), picture, cover, bio, website, location, "
                       "social links.", _obj({"id": I, **AUTHOR_FIELDS}, ["id"]), "PATCH", "/authors/{id}", "*", False, False),
+    "import_ghost": ("Bring a Ghost blog's authors, tags, posts and pages over, with its pictures copied into "
+                     "Media: site is its address, key an Admin API key (Ghost's Settings → Integrations). Runs as "
+                     "a job; see get_job. Running it again updates what it brought over.",
+                     _obj({"site": S, "key": S}, ["site", "key"]), "POST", "/import/ghost", "*", False, False),
     "list_github_repos": ("The GitHub account's repositories, with which are already projects.",
                           _obj({"user": S}), "GET", "/github/repos?user={user}", None, True, False),
     "get_hub_settings": ("The GitHub account, the automatic import, webhooks, the public address and how often "

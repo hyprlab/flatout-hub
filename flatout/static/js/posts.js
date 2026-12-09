@@ -108,4 +108,53 @@
       if (wanted.author) q("#f-author").value = wanted.author;
     })
   ]).catch(function () {}).then(function () { setKind(state.kind); });
+
+  /* ————— Importing from Ghost ————— */
+  var importForm = document.getElementById("import-form");
+  var importLog = document.getElementById("import-log");
+  importForm.addEventListener("change", function (e) {
+    if (e.target.name !== "import-from") return;
+    importForm.querySelectorAll("[data-from]").forEach(function (el) { el.hidden = el.dataset.from !== e.target.value; });
+  });
+  importForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var from = importForm.querySelector('input[name="import-from"]:checked').value;
+    var btn = document.getElementById("import-go");
+    var errEl = document.getElementById("import-error");
+    errEl.hidden = true;
+    var req;
+    if (from === "file") {
+      var file = importForm.elements.file.files[0];
+      if (!file) { errEl.textContent = "Choose the export file first."; errEl.hidden = false; return; }
+      var fd = new FormData();
+      fd.append("file", file);
+      fd.append("site", importForm.elements.site.value.trim());
+      req = F.request("/api/v1/import/ghost", { method: "POST", headers: { "X-CSRF": F.csrf, "Accept": "application/json" }, body: fd });
+    } else {
+      req = F.api("/api/v1/import/ghost", { site: importForm.elements.site.value.trim(), key: importForm.elements.key.value.trim() });
+    }
+    F.setBusy(btn, true);
+    req.then(function (d) {
+      importForm.elements.key.value = "";
+      importLog.hidden = false;
+      importLog.textContent = "Waiting for the import to start…";
+      var poll = function () {
+        F.get("/api/v1/jobs/" + d.job.id).then(function (j) {
+          j = j.job || j;
+          importLog.textContent = j.log || (j.status === "running" ? "Importing…" : "Waiting for the import to start…");
+          if (j.status === "done" || j.status === "failed") {
+            F.setBusy(btn, false);
+            if (j.status === "done") { F.toast("Imported from Ghost."); load(); }
+            return;
+          }
+          setTimeout(poll, 1500);
+        }).catch(function (err) { F.setBusy(btn, false); F.toastError(err); });
+      };
+      poll();
+    }, function (err) {
+      F.setBusy(btn, false);
+      errEl.textContent = err.message;
+      errEl.hidden = false;
+    });
+  });
 })();

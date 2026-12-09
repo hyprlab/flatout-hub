@@ -34,7 +34,8 @@ class FetchError(JobError):
         self.status = status
 
 
-def get(url: str, headers: dict | None = None, etags: dict | None = None, accept: str = "") -> requests.Response:
+def get(url: str, headers: dict | None = None, etags: dict | None = None, accept: str = "",
+        max_bytes: int = MAX_BYTES) -> requests.Response:
     """GET ``url``. With ``etags`` (URL -> ETag), sends the one stored for this
     URL and raises Unchanged on a 304; a new ETag is stored on success.
     Raises FetchError for anything but a 2xx."""
@@ -46,11 +47,11 @@ def get(url: str, headers: dict | None = None, etags: dict | None = None, accept
         sent["If-None-Match"] = etags[url]
     try:
         resp = _session.get(url, headers=sent, timeout=TIMEOUT, stream=True)
-        body = resp.raw.read(MAX_BYTES + 1, decode_content=True)
+        body = resp.raw.read(max_bytes + 1, decode_content=True)
     except requests.RequestException as err:
         raise FetchError(f"{url} could not be reached: {_reason(err)}")
-    if len(body) > MAX_BYTES:
-        raise FetchError(f"{url} answered with more than {MAX_BYTES // (1024 * 1024)} MB.")
+    if len(body) > max_bytes:
+        raise FetchError(f"{url} answered with more than {max_bytes // (1024 * 1024)} MB.")
     resp._content = body
     if resp.status_code == 304:
         raise Unchanged(url)

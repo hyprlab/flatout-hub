@@ -281,8 +281,28 @@ button in the header, or `/` or Ctrl+K, looks through every published post,
 tag and author.
 
 The editor and React are included with the Hub (`static/vendor/`, MIT), so
-nothing is fetched from elsewhere. Pictures upload to Media; audio, video and
-file cards wait for those kinds of uploads.
+nothing is fetched from elsewhere. Uploads go to Media: pictures, video
+(MP4, WebM, MOV, up to 100 MB), audio (MP3, M4A, OGG, WAV, FLAC, up to 50 MB)
+and, for the file card, any file up to 50 MB, which is always served as a
+download rather than shown as a page of the site.
+
+### Importing from Ghost
+
+**Import from Ghost**, on the Posts page, brings a Ghost blog over: its
+authors, tags, posts and pages, with their status, dates, settings and
+history start, and every picture, audio, video and file they use copied into
+Media with the addresses rewritten (Ghost's resized copies all become the
+one original). Give the Ghost site's address and an Admin API key (Ghost's
+Settings → Integrations → Add custom integration), or a Ghost export file
+(Settings → Advanced → Import/Export). The key is kept in memory for the
+import only; delete the integration in Ghost afterwards. A Ghost author
+whose email is an account here becomes that account's byline. A Ghost page
+whose address the Hub already uses (a project, one of the site's pages) is
+skipped, so the Hub's own stays; a post whose address is taken moves to the
+next free one; posts for members only become public. Running the import again
+updates what it brought over, matched by Ghost's ids, so a blog can be
+brought over early and refreshed just before the switch. The log shows
+what happened to each.
 
 ## The API and MCP
 

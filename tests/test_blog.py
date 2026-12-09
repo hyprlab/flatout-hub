@@ -166,3 +166,21 @@ def test_the_html_is_rendered_from_the_document_with_text_inside_cards(client, c
     p = make(client, csrf, title="Callout", lexical=doc, html="<p>stale browser html</p>")
     assert "Watch out" in p["html"] and "kg-callout-card-blue" in p["html"] and "stale" not in p["html"]
     assert p["plaintext"] == "💡\nWatch out" or "Watch out" in p["plaintext"]
+
+
+def test_media_takes_video_audio_and_files_for_the_cards(app, client, csrf, admin):
+    import io
+    mp4 = b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 200
+    mp3 = b"ID3\x04\x00\x00" + b"\x00" * 200
+    up = lambda data, name, q="": client.post(f"/api/v1/media{q}", data={"file": (io.BytesIO(data), name)},
+                                              headers=h(csrf), content_type="multipart/form-data")
+    v = up(mp4, "clip.mp4").get_json()["media"]
+    a = up(mp3, "song.mp3").get_json()["media"]
+    assert v["kind"] == "video" and v["mime"] == "video/mp4" and a["kind"] == "audio"
+    assert up(b"<html><script>x</script></html>", "page.html").status_code == 400      # not without the file card
+    f = up(b"<html><script>x</script></html>", "notes.html", "?kind=file").get_json()["media"]
+    assert f["kind"] == "file" and f["url"].endswith(".html")
+    got = app.test_client().get(f["url"])
+    assert got.mimetype == "application/octet-stream" and "attachment" in got.headers["Content-Disposition"]
+    assert "sandbox" in got.headers["Content-Security-Policy"]
+    assert app.test_client().get(v["url"]).mimetype == "video/mp4"

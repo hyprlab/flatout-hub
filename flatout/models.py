@@ -151,7 +151,7 @@ class Media(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     filename = db.Column(db.String(80), unique=True, nullable=False)   # <sha256[:20]>.<ext>
     original_name = db.Column(db.String(255), nullable=False)
-    kind = db.Column(db.String(10), nullable=False)                     # image | font
+    kind = db.Column(db.String(10), nullable=False)                     # image | font | video | audio | file
     mime = db.Column(db.String(80), nullable=False)
     size = db.Column(db.Integer, nullable=False)
     width = db.Column(db.Integer)

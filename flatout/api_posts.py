@@ -527,3 +527,40 @@ def oembed():
         raise ApiError(422, "There's nothing to embed at that address. Paste it as a link or a bookmark instead.")
     data.setdefault("url", url)
     return jsonify(data)
+
+
+# ———————————————————————————— Importing from Ghost ————————————————————————————
+
+@bp.route("/import/ghost", methods=["POST"])
+@needs("posts")
+def import_ghost():
+    """Bring a Ghost blog over: {"site": "https://…", "key": "<Admin API key>"}
+    reads it from Ghost, or a multipart upload of a Ghost export ("file",
+    and "site" to fetch its pictures from when the export doesn't name it).
+    Runs as a job (see /jobs/<id>); the key is kept in memory only. Running
+    it again updates what it brought over."""
+    import uuid as uuid_lib
+    from pathlib import Path
+
+    from flask import current_app
+    from . import jobs
+    from .api import _job_json
+    if request.files.get("file"):
+        folder = Path(current_app.config["DATA_DIR"]) / "imports"
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / f"ghost-{uuid_lib.uuid4().hex}.json"
+        request.files["file"].save(path)
+        site = (request.form.get("site") or "").strip()
+        job = jobs.enqueue("ghost_import", {"kind": "file", "path": str(path), "site": site}, g.actor)
+    else:
+        data = body()
+        site = str(data.get("site") or "").strip().rstrip("/")
+        key = str(data.get("key") or "").strip()
+        if not re.match(r"^https?://[^\s/]+", site):
+            raise ApiError(422, "Give the Ghost site's address, such as https://example.org.")
+        if not re.match(r"^[0-9a-f]{24}:[0-9a-f]{64}$", key):
+            raise ApiError(422, "That isn't a Ghost Admin API key. It looks like id:secret, from Ghost's "
+                                "Settings → Integrations.")
+        job = jobs.enqueue("ghost_import", {"kind": "api", "site": site}, g.actor, secret=key)
+    return jsonify(job=_job_json(job, with_log=False)), 202
+

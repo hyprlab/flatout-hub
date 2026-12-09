@@ -130,9 +130,11 @@
   };
 
   function mediaCard(item, opts) {
+    var LABELS = { video: "Video", audio: "Audio", file: (item.name.split(".").pop() || "File").toUpperCase() };
     var thumb = item.kind === "image"
       ? el("img", { src: item.url, alt: item.alt || "", loading: "lazy" })
-      : el("span", { class: "media-font", text: "Aa" });
+      : item.kind === "video" ? el("video", { src: item.url, muted: true, preload: "metadata" })
+      : el("span", { class: "media-font", text: item.kind === "font" ? "Aa" : LABELS[item.kind] || "File" });
     if (item.kind === "font") {
       var face = "MediaFont" + item.id;
       if (!document.getElementById("ff-" + item.id)) {
@@ -140,7 +142,8 @@
       }
       thumb.style.fontFamily = '"' + face + '", sans-serif';
     }
-    var meta = [item.width && item.height ? item.width + " × " + item.height : (item.kind === "font" ? "Font" : ""), humanSize(item.size)]
+    var meta = [item.width && item.height ? item.width + " × " + item.height
+                : ({ font: "Font", video: "Video", audio: "Audio", file: "File" }[item.kind] || ""), humanSize(item.size)]
       .filter(Boolean).join(" · ");
     var card = el("div", { class: "media-card" + (opts.pick ? " media-card--pick" : ""), "data-id": item.id }, [
       el("div", { class: "media-thumb" }, [thumb]),

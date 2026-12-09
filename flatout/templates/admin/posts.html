@@ -1,6 +1,7 @@
 {% extends "admin/shell.html" %}
 {% block styles %}<link rel="stylesheet" href="{{ static_url('css/posts.css') }}">{% endblock %}
 {% block actions %}
+<button class="btn btn--ghost btn--xs" type="button" data-open="import-modal">Import from Ghost</button>
 <a class="btn btn--primary btn--xs" id="new-post" href="{{ url_for('admin.post_new') }}">New post</a>
 {% endblock %}
 {% block content %}
@@ -27,5 +28,34 @@
     <div class="posts-more" id="posts-more" hidden><button class="btn btn--ghost btn--xs" type="button" id="load-more">Show more</button></div>
   </section>
 </div>
+
+<dialog class="modal modal--wide" id="import-modal" aria-labelledby="import-title">
+  <div class="modal-head"><h3 id="import-title">Import from Ghost</h3>
+    <button class="iconbtn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="modal-body">
+    <form id="import-form" class="stack" autocomplete="off">
+      <p class="hint">Brings a Ghost blog's authors, tags, posts and pages over, with its pictures, audio, video and
+        files copied into Media. Running it again updates what it brought over. A Ghost page whose address the Hub
+        already uses (a project, one of your pages) is skipped.</p>
+      <div class="seg" role="radiogroup" aria-label="From">
+        <label><input type="radio" name="import-from" value="api" checked><span>From the Ghost site</span></label>
+        <label><input type="radio" name="import-from" value="file"><span>From an export file</span></label>
+      </div>
+      <label class="field"><span class="field-label">Ghost site</span>
+        <input name="site" type="url" placeholder="https://example.org" spellcheck="false"></label>
+      <label class="field" data-from="api"><span class="field-label">Admin API key</span>
+        <input name="key" type="password" placeholder="id:secret" spellcheck="false" autocomplete="off">
+        <span class="hint">In Ghost: Settings → Integrations → Add custom integration. The key is only kept until
+          the import has run. Delete the integration in Ghost afterwards.</span></label>
+      <label class="field" data-from="file" hidden><span class="field-label">Export file</span>
+        <input name="file" type="file" accept=".json,application/json">
+        <span class="hint">In Ghost: Settings → Advanced → Import/Export → Export. The site above is where its
+          pictures are fetched from, when the file doesn't say.</span></label>
+      <p class="form-error" id="import-error" hidden></p>
+      <pre class="import-log" id="import-log" hidden></pre>
+      <div class="row-actions"><button class="btn btn--primary" type="submit" id="import-go"><span class="btn-label">Import</span><span class="btn-busy" hidden>Importing…</span></button></div>
+    </form>
+  </div>
+</dialog>
 {% endblock %}
 {% block scripts %}<script src="{{ static_url('js/posts.js') }}" defer></script>{% endblock %}

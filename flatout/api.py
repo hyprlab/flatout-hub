@@ -380,7 +380,7 @@ def media_upload():
     # Media are small; refuse a bigger body before reading it, so an
     # oversized request can't be used to exhaust memory. The limit leaves
     # room for base64 inflation and multipart framing.
-    limit = media.MAX_IMAGE * 4 // 3 + 64 * 1024
+    limit = media.MAX_ANY * 4 // 3 + 64 * 1024
     if (request.content_length or 0) > limit:
         raise ApiError(413, f"Media can be {media.MAX_IMAGE // (1024 * 1024)} MB at most.")
     if request.files.get("file"):
@@ -394,7 +394,7 @@ def media_upload():
             raise ApiError(400, "data_base64 isn't valid base64.")
         name, alt = str(payload.get("filename") or ""), str(payload.get("alt") or "")
     try:
-        item = media.store(data, name, alt)
+        item = media.store(data, name, alt, allow_files=request.args.get("kind") == "file")
     except media.Rejected as err:
         raise ApiError(400, str(err))
     return jsonify(media=media.as_json(item, site.media_in_use())), 201

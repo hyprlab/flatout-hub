@@ -33,3 +33,5 @@ a.post-status { text-decoration: none; }
 .author-row > span:last-child { display: flex; flex-direction: column; gap: 3px; }
 .author-pic { width: 40px; height: 40px; flex: none; border-radius: 50%; object-fit: cover; display: grid; place-items: center;
   background: var(--field); color: var(--muted); font-weight: 750; }
+.import-log { max-height: 260px; overflow: auto; margin: 0; padding: 10px 12px; border-radius: var(--radius-sm);
+  background: var(--field); font-family: var(--mono); font-size: 12px; white-space: pre-wrap; }
