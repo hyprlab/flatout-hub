@@ -198,3 +198,9 @@ img.p-round { border-radius: 22.5%; }
   .hero--lift .orbit ~ .hero__inner { padding-top: 96px; }   /* room for the row of icons */
 }
 
+/* The site's icon beside its name in the header (nav.show_icon). */
+.nav__brand-icon { width: var(--brand-icon, 40px); height: var(--brand-icon, 40px); object-fit: contain; flex: none; }
+@media (max-width: 760px) {
+  .nav__brand-icon { width: min(var(--brand-icon, 40px), 36px); height: min(var(--brand-icon, 40px), 36px); }
+}
+

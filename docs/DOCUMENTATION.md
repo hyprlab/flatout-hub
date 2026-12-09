@@ -193,7 +193,8 @@ screen**, the whole page widens with a wide screen, taking nine tenths of
 it, up to the widest width set there.
 
 **Content > Header** has the same **Width**, which sets how far apart the
-site's name and the menu sit, and the **Projects menu**, a button that unfolds into a
+site's name and the menu sit; **Show the icon beside the name**, with its
+size, for the icon set under Images; and the **Projects menu**, a button that unfolds into a
 panel of every visible project; on phones the projects are listed in the
 header's menu. **Content > Footer** has the same menu as **More projects**.
 **Content > Project pages** sets what each project's page shows and its
