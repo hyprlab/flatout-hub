@@ -205,7 +205,7 @@ panel of every visible project; on phones the projects are listed in the
 header's menu. **Content > Footer** has the same menu as **More projects**.
 A project's page opens with its icon, its name and, under it, its GitHub
 description (a Tagline set in Edit takes its place), on a flat field of the
-project's color. **Content > Project pages** sets what each project's page shows and its
+project's color; without a screenshot, that field fills the first screen. **Content > Project pages** sets what each project's page shows and its
 wording: the site and source buttons, the facts strip, the features, the
 README, the number of recent releases and the list of other projects.
 
