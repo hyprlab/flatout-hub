@@ -276,27 +276,62 @@
   function syncLinkField() { document.getElementById("ed-link-url-field").hidden = linkSel.value !== "custom"; }
   linkSel.addEventListener("change", syncLinkField);
 
+  // Every field holds its real value as editable text. While it follows the
+  // project's sources (data-follows) it says so; writing in it, or clearing
+  // it, makes the value the owner's own, empty included, and "Follow the
+  // sources" hands it back.
+  function followable(input, labelEl, from, onReset, hideEmptyReset) {
+    var tag = el("span", { class: "follow-tag", text: "Synced" });
+    var reset = el("button", { class: "link hint", type: "button", text: "Follow the sources" });
+    var resetting = false;
+    function show() {
+      var follows = input.dataset.follows === "1";
+      tag.hidden = !follows;
+      reset.hidden = follows || (hideEmptyReset && !from);
+    }
+    reset.addEventListener("click", function () {
+      resetting = true;
+      input.value = from;
+      input.dataset.follows = "1";
+      if (onReset) onReset();
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      resetting = false;
+      show();
+    });
+    input.addEventListener("input", function () {
+      if (resetting) return;
+      input.dataset.follows = "";
+      show();
+    });
+    show();
+    labelEl.appendChild(document.createTextNode(" "));
+    labelEl.appendChild(tag);
+    labelEl.appendChild(reset);
+    return function () { input.dataset.follows = ""; show(); };
+  }
   function overrideField(p, f) {
-    var key = f[0], kind = f[2], value = p.overrides[key] || "", from = p.sources[key] || "";
-    var input = kind === "textarea" ? el("textarea", { rows: 4, "data-key": key, placeholder: from })
-                                    : el("input", { "data-key": key, placeholder: from, spellcheck: "false" });
-    input.value = value;
-    var parts = [input];
+    var key = f[0], kind = f[2], from = p.sources[key] || "";
+    var has = Object.prototype.hasOwnProperty.call(p.overrides, key);
+    var input = kind === "textarea" ? el("textarea", { rows: 4, "data-key": key, placeholder: "Empty" })
+                                    : el("input", { "data-key": key, placeholder: "Empty", spellcheck: "false" });
+    input.value = has ? (p.overrides[key] || "") : from;
+    input.dataset.follows = has ? "" : "1";
+    var labelEl = el("span", { class: "field-label" }, [f[1]]);
+    var parts = [input], showThumb = null, picker = null;
     if (kind === "color") {
-      var picker = el("input", { type: "color", class: "color-swatch", "aria-label": f[1] });
-      picker.value = /^#[0-9a-f]{6}$/i.test(value || from) ? (value || from) : "#2f5bea";
-      picker.addEventListener("input", function () { input.value = picker.value; });
-      input.addEventListener("input", function () { if (/^#[0-9a-f]{6}$/i.test(input.value)) picker.value = input.value; });
+      picker = el("input", { type: "color", class: "color-swatch", "aria-label": f[1] });
+      var syncPicker = function () { if (/^#[0-9a-f]{6}$/i.test(input.value)) picker.value = input.value; };
+      picker.value = /^#[0-9a-f]{6}$/i.test(input.value) ? input.value : "#2f5bea";
+      input.addEventListener("input", syncPicker);
       parts = [el("span", { class: "color-row" }, [picker, input])];
     }
     if (kind === "image") {
       var thumb = el("button", { class: "image-thumb" + (key === "icon" ? " image-thumb--icon" : ""), type: "button",
                                  title: "Choose from the repository", "aria-label": "Choose the " + f[1].toLowerCase() });
-      var showThumb = function () {
-        var url = input.value.trim() || from;
+      showThumb = function () {
+        var url = input.value.trim();
         thumb.textContent = "";
         thumb.classList.toggle("is-empty", !url);
-        thumb.classList.toggle("is-following", !input.value.trim());
         if (url) thumb.appendChild(el("img", { src: url, alt: "" }));
       };
       thumb.addEventListener("click", function () { openChooser(p, f, input); });
@@ -307,15 +342,13 @@
         el("button", { class: "btn btn--ghost btn--xs", type: "button", text: "Choose…",
                        onclick: function () { openChooser(p, f, input); } })])];
     }
-    var reset = el("button", { class: "link hint", type: "button", text: "Follow the sources",
-                               onclick: function () {
-                                 input.value = ""; reset.hidden = true;
-                                 input.dispatchEvent(new Event("input", { bubbles: true }));
-                               } });
-    reset.hidden = !value;
-    input.addEventListener("input", function () { reset.hidden = !input.value; });
-    return el("label", { class: "field" + (f[3] ? " settings-grid__wide" : "") },
-              [el("span", { class: "field-label" }, [f[1] + " ", reset])].concat(parts));
+    var own = followable(input, labelEl, from);
+    if (picker) picker.addEventListener("input", function () {
+      input.value = picker.value;
+      own();
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    return el("label", { class: "field" + (f[3] ? " settings-grid__wide" : "") }, [labelEl].concat(parts));
   }
   function openEdit(p) {
     state.editing = p;
@@ -323,11 +356,8 @@
     document.getElementById("ed-slug").value = p.slug;
     linkSel.value = p.link_to;
     document.getElementById("ed-link-url").value = p.link_url || "";
-    var repo = document.getElementById("ed-repo");
-    repo.value = p.repo_setting || "";
-    repo.placeholder = p.github_repo && !p.repo_setting ? p.github_repo + " (from its site)" : "owner/name";
-    document.getElementById("ed-site").value = p.site_setting || "";
-    document.getElementById("ed-site").placeholder = p.site_url && !p.site_setting ? p.site_url + " (from GitHub)" : "https://";
+    linkField("ed-repo", p.repo_setting, p.github_repo, p.sources.github_repo || "");
+    linkField("ed-site", p.site_setting, p.site_url, p.sources.site_url || "");
     document.getElementById("ed-view").href = p.page_url;
     var box = document.getElementById("ed-overrides");
     box.textContent = "";
@@ -340,6 +370,27 @@
     if (!editModal.open) F.openDialog("edit-modal");
   }
 
+  // The repository and the site work the same way: the value in use, as
+  // text; cleared, the project has none ("none"); following, whatever its
+  // other source names.
+  function linkField(id, setting, current, from) {
+    var input = document.getElementById(id);
+    var labelEl = input.closest(".field").querySelector(".field-label");
+    labelEl.querySelectorAll(".follow-tag, .link").forEach(function (n) { n.remove(); });
+    var fresh = input.cloneNode(true);          // drop the last project's listeners
+    input.parentNode.replaceChild(fresh, input);
+    fresh.value = setting === "none" ? "" : current;
+    fresh.placeholder = "None";
+    fresh.dataset.follows = setting ? "" : "1";
+    // Nothing else names one: following would leave it with none, so there
+    // is nothing to hand back to.
+    followable(fresh, labelEl, from, null, true);
+  }
+  function linkValue(id) {
+    var input = document.getElementById(id);
+    return input.dataset.follows === "1" ? "" : (input.value.trim() || "none");
+  }
+
   /* ————— Saving it: a bar that appears with the first change ————— */
   // Every field's value, to tell an edited form from the one opened. Closing
   // the dialog with changes in it keeps it open and points at the bar instead,
@@ -350,9 +401,12 @@
   var editSaved = "";
   function editState() {
     var values = ["ed-slug", "ed-link", "ed-link-url", "ed-repo", "ed-site"].map(function (id) {
-      return document.getElementById(id).value.trim();
+      var input = document.getElementById(id);
+      return input.value.trim() + (input.dataset.follows === "1" ? "\u0001" : "");
     });
-    editForm.querySelectorAll("[data-key]").forEach(function (input) { values.push(input.value.trim()); });
+    editForm.querySelectorAll("[data-key]").forEach(function (input) {
+      values.push(input.value.trim() + (input.dataset.follows === "1" ? "\u0001" : ""));
+    });
     return JSON.stringify(values);
   }
   function isDirty() { return editModal.open && editState() !== editSaved; }
@@ -493,13 +547,17 @@
     e.preventDefault();
     var p = state.editing, overrides = {}, btn = document.getElementById("ed-save");
     F.setBusy(btn, true);
-    editForm.querySelectorAll("[data-key]").forEach(function (input) { overrides[input.getAttribute("data-key")] = input.value.trim(); });
+    editForm.querySelectorAll("[data-key]").forEach(function (input) {
+      var key = input.getAttribute("data-key");
+      overrides[key] = input.dataset.follows === "1" ? null
+        : (input.tagName === "TEXTAREA" ? input.value : input.value.trim());
+    });
     call("PATCH", "/api/v1/projects/" + p.id, {
       slug: document.getElementById("ed-slug").value.trim(),
       link_to: linkSel.value,
       link_url: document.getElementById("ed-link-url").value.trim(),
-      github_repo: document.getElementById("ed-repo").value.trim(),
-      site_url: document.getElementById("ed-site").value.trim(),
+      github_repo: linkValue("ed-repo"),
+      site_url: linkValue("ed-site"),
       overrides: overrides
     }).then(function (data) {
       F.setBusy(btn, false);

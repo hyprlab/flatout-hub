@@ -99,8 +99,15 @@ def surface_color(name: str) -> str:
     return SURFACES[int(hashlib.sha1((name or "").encode()).hexdigest(), 16) % len(SURFACES)]
 
 
+# A site or repository set to NONE is turned off by hand: the project has
+# none, whatever its other source says.
+NONE = "none"
+
+
 def site_url(p: Project, gh: dict | None = None) -> str:
     """The project's own site: set by hand, else its repository's homepage."""
+    if p.flatout_url == NONE:
+        return ""
     gh = gh if gh is not None else loads(p.synced).get("github", {})
     url = (p.flatout_url or gh.get("homepage") or "").strip().rstrip("/")
     return url if url.startswith(("https://", "http://")) else ""
@@ -109,14 +116,31 @@ def site_url(p: Project, gh: dict | None = None) -> str:
 def github_repo(p: Project, site: dict | None = None) -> str:
     """owner/name: set by hand, else the one the project's site links to."""
     from .github import repo_from_url
+    if p.github_repo == NONE:
+        return ""
     site = site if site is not None else loads(p.synced).get("site", {})
     return p.github_repo or repo_from_url(site.get("source_url", ""))
+
+
+def link_sources(p: Project) -> dict:
+    """The site and repository the project's sources name, set by hand or not."""
+    from .github import repo_from_url
+    synced = loads(p.synced)
+    home = (synced.get("github", {}).get("homepage") or "").strip().rstrip("/")
+    return {"site_url": home if home.startswith(("https://", "http://")) else "",
+            "github_repo": repo_from_url(synced.get("site", {}).get("source_url", ""))}
 
 
 def view(p: Project, sources_only: bool = False) -> dict:
     """Everything a template or the API shows about a project. With
     ``sources_only``, what it would show with nothing set by hand."""
     o, synced = ({} if sources_only else loads(p.overrides)), loads(p.synced)
+
+    def own(key, *sources):
+        """The owner's value when they set one, even an empty one; else the
+        first source that has it."""
+        return o[key] if key in o else _first(*sources)
+
     gh, site = synced.get("github", {}), synced.get("site", {})
     # A Flatout site describes its app on purpose; any other page's head
     # describes the page, which may be a blog or a list of apps, so it
@@ -126,7 +150,7 @@ def view(p: Project, sources_only: bool = False) -> dict:
     readme = synced.get("readme", {})
     tree = synced.get("tree", {})
     theme = site.get("theme", {})
-    name = _first(o.get("name"), app.get("name"), _pretty(gh.get("name", "")), web.get("name"), p.slug)
+    name = own("name", app.get("name"), _pretty(gh.get("name", "")), web.get("name"), p.slug) or p.slug
     color = _first(o.get("color"), theme.get("light", {}).get("hero"), surface_color(name))
     color_dark = _first(o.get("color_dark"), theme.get("dark", {}).get("hero"), color)
     stable = app.get("stable") or {}
@@ -135,24 +159,24 @@ def view(p: Project, sources_only: bool = False) -> dict:
     releases = app.get("recent") or gh_releases
     home = site_url(p, gh)
     source = f"https://github.com/{github_repo(p, site)}" if github_repo(p, site) else ""
-    tagline = _first(o.get("tagline"), app.get("tagline"), gh.get("description"), web.get("tagline"), "")
+    tagline = own("tagline", app.get("tagline"), gh.get("description"), web.get("tagline"), "")
     out = {
         "id": p.id, "slug": p.slug, "visible": p.visible, "featured": p.featured, "position": p.position,
         "origin": p.origin, "link_to": p.link_to, "link_url": p.link_url,
         "github_repo": github_repo(p, site), "repo_setting": p.github_repo, "site_setting": p.flatout_url,
         "name": name,
         "tagline": tagline,
-        "headline": _first(o.get("headline"), app.get("headline"), tagline, ""),
-        "description": _first(o.get("description"), app.get("subtitle"), app.get("description"), ""),
+        "headline": own("headline", app.get("headline"), tagline, ""),
+        "description": own("description", app.get("subtitle"), app.get("description"), ""),
         # The line under the name on the project's page: its GitHub
         # description, unless the owner wrote a tagline of their own.
-        "summary": _first(o.get("tagline"), gh.get("description"), tagline, ""),
-        "icon": _first(o.get("icon"), app.get("icon"), readme.get("icon"), tree.get("icon"), web.get("icon"), ""),
+        "summary": own("tagline", gh.get("description"), tagline, ""),
+        "icon": own("icon", app.get("icon"), readme.get("icon"), tree.get("icon"), web.get("icon"), ""),
         "color": color if HEX_RE.match(color) else surface_color(name),
         "color_dark": color_dark if HEX_RE.match(color_dark) else color,
         "accent": theme.get("light", {}).get("button") or theme.get("light", {}).get("accent") or "",
-        "screenshot": _first(o.get("screenshot"), app.get("screenshot"), readme.get("screenshot"), ""),
-        "screenshot_dark": _first(o.get("screenshot_dark"), app.get("screenshot_dark"), ""),
+        "screenshot": own("screenshot", app.get("screenshot"), readme.get("screenshot"), ""),
+        "screenshot_dark": own("screenshot_dark", app.get("screenshot_dark"), ""),
         "site_url": home, "site_kind": site.get("kind", ""), "source_url": source,
         "version": _first(stable.get("version"), gh_stable.get("version"), ""),
         "released_at": _first(stable.get("published_at"), gh_stable.get("published_at"), ""),
@@ -185,16 +209,20 @@ def public_views() -> list[dict]:
 
 
 def clean_overrides(data: dict) -> tuple[dict, list[dict]]:
-    """Hand-set values checked against EDITABLE. An empty value removes the
-    override, so the field follows its sources again."""
+    """Hand-set values checked against EDITABLE. An empty string is kept: the
+    field is empty on purpose. None removes the override, so the field
+    follows its sources again."""
     out, errors = {}, []
     for key, value in data.items():
         if key not in EDITABLE:
             errors.append({"path": f"$.overrides.{key}", "message": "not a field a project has"})
             continue
-        if value in (None, ""):
+        if value is None:
             continue
         kind, limit = EDITABLE[key]
+        if value == "":
+            out[key] = ""
+            continue
         if not isinstance(value, str):
             errors.append({"path": f"$.overrides.{key}", "message": "expected text"})
         elif len(value) > limit:

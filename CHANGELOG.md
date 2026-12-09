@@ -37,6 +37,7 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ### Fixed
 
+- A project's Edit window shows every value as text you can edit or clear, marked Synced while it follows the project's sources. A cleared field stays empty, and a site or repository a source names (such as a repository's homepage) can be removed.
 - A project's Edit window no longer drops changes when it's closed: a bar at its bottom appears with the first change, with Discard and Save, and the window stays open until one is chosen.
 
 ### Removed

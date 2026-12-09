@@ -86,8 +86,14 @@ the project's row says why.
 
 **Edit** opens every value the project shows: its name, tagline, headline,
 description (Markdown), icon, colors for light and dark, and screenshots. Each
-field shows what the sources say in grey; writing in it overrides them, and
-**Follow the sources** hands it back. The icon and screenshot fields have
+field holds its value as text you can edit. One marked **Synced** follows the
+project's sources and updates with them; editing it, or clearing it to leave
+it empty, keeps your value instead, and **Follow the sources** hands it back.
+The repository and the site work the same way: cleared, the project has none,
+even if its repository names a homepage or its site names a repository. In
+the API, an override of `""` leaves a field empty and `null` hands it back;
+`site_url` or `github_repo` set to `"none"` turns one off, and `""` follows
+the sources again. The icon and screenshot fields have
 **Choose…**, which shows what the sources offer and every picture in the
 project's repository, the likeliest first, with a filter by name and an
 upload; `GET /api/v1/projects/{id}/images?for=icon` (or `screenshot`,

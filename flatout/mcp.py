@@ -33,7 +33,8 @@ Projects are rows that change at once: list_projects, add_project (a GitHub repo
 or a site address; a sync fills in the rest), update_project, remove_project,
 reorder_projects. A project's name, tagline, headline, description, icon, colors and
 screenshot come from its sources; update_project's "overrides" sets any of them by
-hand, and an empty string hands the field back to its sources. link_to says where the
+hand: a value, an empty string to leave it empty, or null to hand it back to its sources.
+site_url or github_repo "none" turns off a site or repository a source names; "" follows the sources. link_to says where the
 project's buttons go: its page here, its site, GitHub, or a custom address.
 sync_projects asks GitHub and every site again; get_job shows how it went.
 
@@ -128,8 +129,9 @@ TOOLS = {
     "update_project": ("Change a project: its address here (slug), whether it is shown (visible) and gets a big "
                        "surface (featured), its repository, its site, where its buttons go (link_to: page, site, "
                        "github or custom, with link_url), and overrides: name, tagline, headline, description "
-                       "(Markdown), icon, color, color_dark, screenshot, screenshot_dark. An empty override hands "
-                       "the field back to the project's sources.",
+                       "(Markdown), icon, color, color_dark, screenshot, screenshot_dark. An override of \"\" leaves "
+                       "the field empty; null hands it back to the project's sources. site_url or github_repo "
+                       "\"none\" turns off what a source names; \"\" follows the sources.",
                        _obj({"id": I, "slug": S, "visible": B, "featured": B, "github_repo": S, "site_url": S,
                              "link_to": {"type": "string", "enum": ["page", "site", "github", "custom"]},
                              "link_url": S, "overrides": {"type": "object"}}, ["id"]),

@@ -23,7 +23,7 @@ def _page_slugs() -> set[str]:
 def _project_json(p: Project) -> dict:
     out = projects.view(p)
     bare = projects.view(p, sources_only=True)
-    out["sources"] = {k: bare[k] for k in projects.EDITABLE}
+    out["sources"] = {k: bare[k] for k in projects.EDITABLE} | projects.link_sources(p)
     job = Job.query.filter_by(project_id=p.id).order_by(Job.id.desc()).first()
     out["job"] = _job_json(job, with_log=False) if job else None
     return out
@@ -75,11 +75,11 @@ def _apply(p: Project, data: dict) -> None:
         if key in data and not isinstance(data[key], bool):
             errors.append({"path": f"$.{key}", "message": "expected true or false"})
     repo = str(data.get("github_repo", p.github_repo) or "").strip()
-    repo = github.repo_from_url(repo) or repo
-    if repo and not github.REPO_RE.match(repo):
+    repo = repo if repo == projects.NONE else github.repo_from_url(repo) or repo
+    if repo and repo != projects.NONE and not github.REPO_RE.match(repo):
         errors.append({"path": "$.github_repo", "message": "owner/name, or the repository's github.com address"})
     url = str(data.get("site_url", p.flatout_url) or "").strip().rstrip("/")
-    if url and not re.match(r"^https?://[^\s/]+(/\S*)?$", url):
+    if url and url != projects.NONE and not re.match(r"^https?://[^\s/]+(/\S*)?$", url):
         errors.append({"path": "$.site_url", "message": "an address starting with https://"})
     link_to = data.get("link_to", p.link_to)
     if link_to not in projects.LINK_TO:
@@ -119,7 +119,8 @@ def projects_create():
         or re.sub(r"^https?://(www\.)?|\..*$", "", str(data.get("site_url") or ""))
     p = Project(slug=projects.free_slug(wanted, _page_slugs()), position=projects.next_position())
     _apply(p, {k: v for k, v in data.items() if k != "slug"})
-    if p.github_repo and Project.query.filter(db.func.lower(Project.github_repo) == p.github_repo.lower()).first():
+    if p.github_repo and p.github_repo != projects.NONE and \
+            Project.query.filter(db.func.lower(Project.github_repo) == p.github_repo.lower()).first():
         raise ApiError(409, f"{p.github_repo} is already a project.")
     db.session.add(p)
     db.session.commit()

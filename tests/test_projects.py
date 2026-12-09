@@ -76,7 +76,7 @@ def test_values_come_from_the_card_then_the_repository_then_by_hand(app, client,
                         headers=h(csrf))
     v = resp.get_json()["project"]
     assert v["name"] == "Garage Pro" and v["color"] == "#ff0000" and v["sources"]["name"] == "Garage"
-    v = client.patch(f"/api/v1/projects/{p['id']}", json={"overrides": {"name": ""}},
+    v = client.patch(f"/api/v1/projects/{p['id']}", json={"overrides": {"name": None}},       # null hands it back
                      headers=h(csrf)).get_json()["project"]
     assert v["name"] == "Garage" and v["color"] == "#ff0000"
 
@@ -302,3 +302,28 @@ def test_code_boxes_take_their_colors_from_the_theme(app, client, csrf, admin, n
     assert "--code-line: #dddddd" in page and "--tok-keyword: #aa00aa" in page
     assert client.patch("/api/v1/site", json={"theme": {"dark": {"code_comment": "grey"}}},
                         headers=h(csrf)).status_code == 422
+
+
+def test_a_field_can_be_emptied_or_handed_back(app, client, csrf, admin, no_sync):
+    p = add(client, csrf, github_repo="me/garage-logbook")
+    give(app, p["id"], github=GH, site=CARD)
+    url = f"/api/v1/projects/{p['id']}"
+    v = client.patch(url, json={"overrides": {"tagline": "", "icon": "", "name": ""}}, headers=h(csrf)).get_json()["project"]
+    assert v["tagline"] == "" and v["icon"] == "" and v["overrides"]["tagline"] == ""
+    assert v["name"] == "garage-logbook"                     # a name can't be empty: the address stands in
+    v = client.patch(url, json={"overrides": {"tagline": None, "icon": None, "name": None}}, headers=h(csrf)).get_json()["project"]
+    assert v["tagline"] == CARD["tagline"] and v["icon"] == CARD["icon"] and "tagline" not in v["overrides"]
+
+
+def test_a_site_or_repository_a_source_names_can_be_turned_off(app, client, csrf, admin, no_sync):
+    p = add(client, csrf, github_repo="me/garage-logbook")
+    give(app, p["id"], github=dict(GH, homepage="https://studio.example.org"))
+    url = f"/api/v1/projects/{p['id']}"
+    v = client.get(url).get_json()["project"]
+    assert v["site_url"] == "https://studio.example.org" and v["sources"]["site_url"] == "https://studio.example.org"
+    v = client.patch(url, json={"site_url": "none"}, headers=h(csrf)).get_json()["project"]
+    assert v["site_url"] == "" and v["site_setting"] == "none"
+    v = client.patch(url, json={"site_url": ""}, headers=h(csrf)).get_json()["project"]
+    assert v["site_url"] == "https://studio.example.org"         # following GitHub again
+    v = client.patch(url, json={"github_repo": "none"}, headers=h(csrf)).get_json()["project"]
+    assert v["github_repo"] == "" and v["source_url"] == ""

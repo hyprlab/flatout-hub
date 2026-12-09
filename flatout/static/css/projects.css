@@ -161,3 +161,11 @@
   60% { transform: translateX(-4px); } 80% { transform: translateX(3px); }
 }
 @media (prefers-reduced-motion: reduce) { .save-bar, .save-bar.is-nudged { animation: none; } }
+
+/* A project field that follows its sources says so beside its label. */
+.follow-tag {
+  margin-left: 4px; padding: 1px 6px; border-radius: 999px;
+  background: var(--tint); color: var(--muted);
+  font-size: 10.5px; font-weight: 650; letter-spacing: 0; text-transform: none;
+}
+.follow-tag[hidden] { display: none; }
