@@ -8,12 +8,12 @@
       scopes you give it. It is shown once, when it is made.</p>
     <form id="token-form" class="token-form" autocomplete="off">
       <label class="field"><span class="field-label">Name</span>
-        <input id="token-name" maxlength="80" placeholder="Release workflow, Claude, …" required></label>
+        <input id="token-name" maxlength="80" placeholder="Deploy workflow, an agent, …" required></label>
       <fieldset class="field token-scopes">
         <legend class="field-label">It may</legend>
         <label class="check"><input type="checkbox" checked disabled><span>Read everything</span></label>
         <label class="check"><input type="checkbox" name="scope" value="site"><span>Change and publish the site</span></label>
-        <label class="check"><input type="checkbox" name="scope" value="releases"><span>Publish and manage releases</span></label>
+        <label class="check"><input type="checkbox" name="scope" value="projects"><span>Add, change and sync projects</span></label>
       </fieldset>
       <label class="field field--narrow"><span class="field-label">Expires after (days)</span>
         <input id="token-days" type="number" min="1" max="3650" placeholder="Never"></label>
@@ -29,17 +29,17 @@
 
   <section class="panel">
     <h3 class="panel-title">For AI agents: the MCP server</h3>
-    <p class="hint">Agents that speak the Model Context Protocol can edit the site and publish releases through
-      tools, with a token in the Authorization header.</p>
+    <p class="hint">Agents that speak the Model Context Protocol can edit the site and manage the projects
+      through tools, with a token in the Authorization header.</p>
     <dl class="addresses">
       <dt>Server address</dt><dd><code>{{ base_url }}/mcp</code></dd>
     </dl>
     <p class="setting-label">Claude Code</p>
-    <pre class="snippet"><code>claude mcp add --transport http flatout {{ base_url }}/mcp --header "Authorization: Bearer YOUR_TOKEN"</code></pre>
+    <pre class="snippet"><code>claude mcp add --transport http flatout-hub {{ base_url }}/mcp --header "Authorization: Bearer YOUR_TOKEN"</code></pre>
     <p class="setting-label">Clients configured with JSON</p>
     <pre class="snippet"><code>{
   "mcpServers": {
-    "flatout": {
+    "flatout-hub": {
       "type": "http",
       "url": "{{ base_url }}/mcp",
       "headers": { "Authorization": "Bearer YOUR_TOKEN" }
@@ -55,17 +55,17 @@
       <dt>OpenAPI description</dt><dd><a class="link" href="{{ url_for('api.openapi') }}" target="_blank" rel="noopener"><code>{{ base_url }}/api/v1/openapi.json</code></a></dd>
       <dt>Reference</dt><dd><a class="link" href="{{ url_for('admin.api_reference') }}">Every endpoint, with its parameters</a></dd>
     </dl>
-    <p class="setting-label">Publish a release from CI</p>
-    <pre class="snippet"><code>curl -fsS -H "Authorization: Bearer $FLATOUT_TOKEN" \
-  -F file=@app-x86_64.flatpak -F channel=stable -F notes="$(cat NOTES.md)" \
-  {{ base_url }}/api/v1/releases</code></pre>
-    <p class="setting-label">Promote the beta to stable</p>
-    <pre class="snippet"><code>curl -fsS -H "Authorization: Bearer $FLATOUT_TOKEN" -H "Content-Type: application/json" \
-  -d '{"from": "beta", "to": "stable"}' {{ base_url }}/api/v1/releases/promote</code></pre>
+    <p class="setting-label">Sync every project now, from CI after a release</p>
+    <pre class="snippet"><code>curl -fsS -X POST -H "Authorization: Bearer $HUB_TOKEN" {{ base_url }}/api/v1/sync</code></pre>
+    <p class="setting-label">Add a project</p>
+    <pre class="snippet"><code>curl -fsS -H "Authorization: Bearer $HUB_TOKEN" -H "Content-Type: application/json" \
+  -d '{"github_repo": "owner/app", "site_url": "https://app.example.org"}' {{ base_url }}/api/v1/projects</code></pre>
+    <p class="setting-label">The projects, for another site (no token needed)</p>
+    <pre class="snippet"><code>curl -fsS {{ base_url }}/api/v1/public/projects</code></pre>
     <p class="setting-label">Change the headline and publish</p>
-    <pre class="snippet"><code>curl -fsS -X PATCH -H "Authorization: Bearer $FLATOUT_TOKEN" -H "Content-Type: application/json" \
+    <pre class="snippet"><code>curl -fsS -X PATCH -H "Authorization: Bearer $HUB_TOKEN" -H "Content-Type: application/json" \
   -d '{"title": "A new headline"}' {{ base_url }}/api/v1/site/sections/top
-curl -fsS -X POST -H "Authorization: Bearer $FLATOUT_TOKEN" {{ base_url }}/api/v1/site/publish</code></pre>
+curl -fsS -X POST -H "Authorization: Bearer $HUB_TOKEN" {{ base_url }}/api/v1/site/publish</code></pre>
   </section>
 </div>
 {% endblock %}

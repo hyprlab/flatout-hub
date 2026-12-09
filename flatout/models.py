@@ -18,8 +18,8 @@ db = SQLAlchemy()
 # start writing once another connection has written since; SQLite refuses at
 # once ("database is locked") instead of waiting. So the job thread takes the
 # write lock as its transactions begin (BEGIN IMMEDIATE), and ends them before
-# every long command (repo.run, downloads), so it never holds the lock while
-# flatpak works and never writes from a snapshot that went stale meanwhile.
+# every long wait (a fetch from GitHub or a project's site), so it never holds
+# the lock while the network works and never writes from a stale snapshot.
 worker = threading.local()
 
 
@@ -85,7 +85,7 @@ class Setting(db.Model):
     __tablename__ = "settings"
 
     key = db.Column(db.String(50), primary_key=True)
-    value = db.Column(db.String(500), nullable=False)
+    value = db.Column(db.Text, nullable=False)
 
 
 def get_setting(key: str) -> str | None:
@@ -164,93 +164,14 @@ class Media(db.Model):
         return f"/media/{self.filename}"
 
 
-class Release(db.Model):
-    """One uploaded bundle, for one architecture and one channel.
-
-    A release is ``queued`` when its bundle is stored, ``processing`` while the
-    job imports and signs it, then ``live`` as the newest build of its
-    channel and architecture. The build it replaced becomes ``superseded``; it
-    stays in the repository's history, so a rollback can bring it back. Taken
-    out by hand it is ``withdrawn``: the build before it goes live again, and
-    it can't be brought back.
-    """
-    __tablename__ = "releases"
-    __table_args__ = (db.Index("ix_releases_head", "channel", "arch", "status"),)
-
-    id = db.Column(db.Integer, primary_key=True)
-    app_id = db.Column(db.String(255), nullable=False, index=True)
-    arch = db.Column(db.String(20), nullable=False)          # x86_64 | aarch64 | ...
-    channel = db.Column(db.String(20), nullable=False)       # stable | beta
-    version = db.Column(db.String(60), default="", nullable=False)
-    notes = db.Column(db.Text, default="", nullable=False)   # Markdown
-    status = db.Column(db.String(12), default="queued", nullable=False, index=True)
-    commit = db.Column(db.String(64))                        # the OSTree commit it became
-    source_ref = db.Column(db.String(255))                   # the ref inside the bundle
-    runtime = db.Column(db.String(255))
-    bundle_file = db.Column(db.String(120))                  # under DATA_DIR/bundles
-    bundle_size = db.Column(db.BigInteger)
-    bundle_sha256 = db.Column(db.String(64))
-    origin = db.Column(db.String(20), default="upload", nullable=False)   # upload | promote | rollback
-    origin_release_id = db.Column(db.Integer)
-    error = db.Column(db.Text, default="", nullable=False)
-    created_by = db.Column(db.String(120))
-    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
-    published_at = db.Column(db.DateTime)
-    # An end-of-life build that moves installs to another app ID (a renamed
-    # app): that app ID, from the commit's ostree.endoflife-rebase.
-    rebase_to = db.Column(db.String(255), default="", nullable=False)
-
-
-class Package(db.Model):
-    """One uploaded package or file, on one channel (packages.py).
-
-    An RPM goes into the channel's dnf repository and a Debian package into
-    its apt repository; a Mac app is offered in the Sparkle appcast; any
-    other file (an AppImage, a tarball) is offered as a download. A package is ``queued``, then ``processing`` while the job
-    reads, signs and indexes it, then ``live`` if it is the newest version of
-    its name and architecture on the channel, or ``superseded`` if a newer
-    one is there: still in the repository, for a downgrade. Past the number
-    kept it is ``pruned``; taken out by hand it is ``withdrawn``. Both delete
-    the file.
-    """
-    __tablename__ = "packages"
-    __table_args__ = (db.Index("ix_packages_head", "format", "channel", "status"),)
-
-    id = db.Column(db.Integer, primary_key=True)
-    format = db.Column(db.String(8), default="", nullable=False)       # rpm | deb | appimage | macos | windows | file
-    channel = db.Column(db.String(20), nullable=False)                  # stable | beta
-    name = db.Column(db.String(255), default="", nullable=False)        # the package's name, or a file's download name
-    version = db.Column(db.String(120), default="", nullable=False)     # shown on the site: 1.4.0
-    evr = db.Column(db.String(255), default="", nullable=False)         # compared: [epoch:]version-release; a Mac app's CFBundleVersion
-    arch = db.Column(db.String(20), default="", nullable=False)         # x86_64, noarch, amd64, all; universal, arm64 on a Mac; may be empty for a file
-    min_os = db.Column(db.String(20), default="", nullable=False)       # a Mac app's LSMinimumSystemVersion
-    signature = db.Column(db.String(120), default="", nullable=False)   # a Mac or Windows build's (Win)Sparkle EdDSA signature
-    summary = db.Column(db.String(500), default="", nullable=False)
-    control = db.Column(db.Text, default="", nullable=False)            # a Debian package's control paragraph, for the index;
-                                                                        # "package" for a Mac installer Sparkle runs;
-                                                                        # exe or msi for a Windows app
-    notes = db.Column(db.Text, default="", nullable=False)              # Markdown
-    status = db.Column(db.String(12), default="queued", nullable=False, index=True)
-    path = db.Column(db.String(400))                                    # under DATA_DIR/packages
-    size = db.Column(db.BigInteger)
-    sha256 = db.Column(db.String(64))                                   # of the file as served, after signing
-    origin = db.Column(db.String(20), default="upload", nullable=False)  # upload | promote
-    origin_package_id = db.Column(db.Integer)
-    error = db.Column(db.Text, default="", nullable=False)
-    created_by = db.Column(db.String(120))
-    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
-    published_at = db.Column(db.DateTime)
-
-
 class Job(db.Model):
-    """Work on the repository, done one at a time by the job thread (jobs.py):
-    the repository can only take one writer."""
+    """Background work, done one at a time by the job thread (jobs.py):
+    a sync with GitHub and the projects' sites, or a backup."""
     __tablename__ = "jobs"
 
     id = db.Column(db.Integer, primary_key=True)
-    kind = db.Column(db.String(20), nullable=False)          # import | promote | rollback | ...
-    release_id = db.Column(db.Integer, db.ForeignKey("releases.id", ondelete="SET NULL"))
-    package_id = db.Column(db.Integer, db.ForeignKey("packages.id", ondelete="SET NULL"))
+    kind = db.Column(db.String(20), nullable=False)          # sync | backup
+    project_id = db.Column(db.Integer, db.ForeignKey("projects.id", ondelete="SET NULL"))
     payload = db.Column(db.Text, default="{}", nullable=False)
     status = db.Column(db.String(10), default="queued", nullable=False, index=True)
     log = db.Column(db.Text, default="", nullable=False)
@@ -258,6 +179,46 @@ class Job(db.Model):
     created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
     started_at = db.Column(db.DateTime)
     finished_at = db.Column(db.DateTime)
+
+
+class Project(db.Model):
+    """One app on the Hub.
+
+    What a project shows comes from three places, in this order: what the
+    owner set by hand (``overrides``), what its Flatout site says about it,
+    and what its GitHub repository says (``synced``, refreshed by sync.py).
+    projects.py merges them. A project found on GitHub by the automatic
+    import remembers that (``origin``), so removing it hides it instead of
+    letting the next sync add it again.
+    """
+    __tablename__ = "projects"
+
+    id = db.Column(db.Integer, primary_key=True)
+    slug = db.Column(db.String(48), unique=True, nullable=False)       # its page: /<slug>
+    position = db.Column(db.Integer, default=0, nullable=False, index=True)
+    visible = db.Column(db.Boolean, default=True, nullable=False)
+    featured = db.Column(db.Boolean, default=True, nullable=False)     # a big surface on the homepage
+    github_repo = db.Column(db.String(200), default="", nullable=False)   # owner/name
+    flatout_url = db.Column(db.String(500), default="", nullable=False)   # its Flatout site, or any homepage
+    link_to = db.Column(db.String(10), default="page", nullable=False)    # page | site | github | custom
+    link_url = db.Column(db.String(500), default="", nullable=False)
+    overrides = db.Column(db.Text, default="{}", nullable=False)       # JSON: field -> value set by hand
+    synced = db.Column(db.Text, default="{}", nullable=False)          # JSON: {"github": {...}, "site": {...}}
+    etags = db.Column(db.Text, default="{}", nullable=False)           # JSON: URL -> ETag, for cheap re-checks
+    origin = db.Column(db.String(10), default="manual", nullable=False)   # manual | github
+    removed = db.Column(db.Boolean, default=False, nullable=False)     # taken off by hand: the import leaves it be
+    synced_at = db.Column(db.DateTime)
+    sync_error = db.Column(db.Text, default="", nullable=False)
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+    updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+
+    def __init__(self, **kwargs):
+        # The column defaults only apply on insert; a new project is read
+        # (projects.view, the API's checks) before that.
+        defaults = {"github_repo": "", "flatout_url": "", "link_to": "page", "link_url": "", "overrides": "{}",
+                    "synced": "{}", "etags": "{}", "origin": "manual", "removed": False, "visible": True,
+                    "featured": True, "sync_error": "", "position": 0}
+        super().__init__(**{**defaults, **kwargs})
 
 
 class ApiToken(db.Model):
@@ -285,30 +246,3 @@ class ApiToken(db.Model):
     @property
     def scope_set(self) -> set[str]:
         return set(self.scopes.split())
-
-
-class StatDay(db.Model):
-    """Counts per day: ``check`` for update checks (the repository summary),
-    ``pull`` for a commit's download (its .commitmeta), keyed by commit.
-    ``pkgcheck`` and ``pkgpull`` are the same for the dnf and apt
-    repositories: their index, keyed by "rpm-stable" and the like, and a
-    package's download, keyed by its id."""
-    __tablename__ = "stat_days"
-
-    day = db.Column(db.String(10), primary_key=True)        # YYYY-MM-DD, UTC
-    metric = db.Column(db.String(10), primary_key=True)     # check | pull | pkgcheck | pkgpull
-    target = db.Column(db.String(64), primary_key=True)     # "summary" | <commit> | "rpm-stable" | <package id>
-    uniques = db.Column(db.Integer, default=0, nullable=False)
-    hits = db.Column(db.Integer, default=0, nullable=False)
-
-
-class StatSeen(db.Model):
-    """Who was already counted today, as a salted hash that changes every
-    day, so nobody can be followed from one day to the next. Pruned after
-    stats.SEEN_DAYS."""
-    __tablename__ = "stat_seen"
-
-    day = db.Column(db.String(10), primary_key=True)
-    metric = db.Column(db.String(10), primary_key=True)
-    target = db.Column(db.String(64), primary_key=True)
-    visitor = db.Column(db.String(16), primary_key=True)

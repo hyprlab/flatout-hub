@@ -1,0 +1,27 @@
+{% from "site/macros.html" import head %}
+{%- set posts = s.posts(sec) %}
+<section id="{{ sec.id }}" class="section blog{% if sec.tinted %} section--tint{% endif %}" data-section="{{ sec.id }}">
+  <div class="container">
+    {{ head(s, sec) }}
+    <ul class="posts posts--{{ [posts|length, 3]|min }}">
+      {%- for post in posts %}
+      <li class="post reveal-me">
+        <a class="post__link" href="{{ s.link(post.url) or '#' }}" target="_blank" rel="noopener">
+          {%- if sec.show_images and post.image %}
+          <span class="post__media"><img class="post__img" src="{{ post.image }}" alt="" loading="lazy" decoding="async"></span>
+          {%- endif %}
+          <span class="post__text">
+            {%- if s.date(post.date) %}<time class="post__date">{{ s.date(post.date) }}</time>{% endif %}
+            <span class="post__title">{{ post.title }}</span>
+            {%- if post.summary %}<span class="post__summary">{{ post.summary }}</span>{% endif %}
+          </span>
+        </a>
+      </li>
+      {%- endfor %}
+    </ul>
+    {%- set blog = s.blog_link(sec) %}
+    {%- if sec.button_label and blog %}
+    <div class="actions actions--center"><a class="btn btn--ghost" href="{{ blog }}" target="_blank" rel="noopener">{{ s.fill(sec.button_label) }}</a></div>
+    {%- endif %}
+  </div>
+</section>

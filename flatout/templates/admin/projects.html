@@ -1,0 +1,123 @@
+{% extends "admin/shell.html" %}
+{% block styles %}<link rel="stylesheet" href="{{ static_url('css/projects.css') }}">{% endblock %}
+{% block actions %}
+<button class="btn btn--ghost btn--xs" type="button" data-sync-all><span class="btn-label">Sync now</span><span class="btn-busy" hidden>Syncing…</span></button>
+<button class="btn btn--primary btn--xs" type="button" data-open="add-modal">Add a project</button>
+{% endblock %}
+{% block content %}
+<div class="page-body" id="projects-page" data-base="{{ base_url }}">
+  <section class="panel">
+    <div class="panel-head">
+      <h3 class="panel-title">Projects</h3>
+      <span class="hint" id="sync-state"></span>
+    </div>
+    <p class="hint">Shown on the site in this order: drag to change it. Each one keeps itself up to date from its
+      GitHub repository and its own site; change any of it by hand under Edit.</p>
+    <ul class="project-rows" id="project-rows"><li class="hint">Loading…</li></ul>
+    <details class="removed" id="removed" hidden>
+      <summary class="hint">Removed projects</summary>
+      <ul class="manage-list" id="removed-rows"></ul>
+    </details>
+  </section>
+
+  <section class="panel">
+    <h3 class="panel-title">GitHub and syncing</h3>
+    <form id="hub-settings" class="settings-grid" autocomplete="off">
+      <label class="field"><span class="field-label">GitHub account</span>
+        <input id="gh-user" maxlength="39" spellcheck="false" placeholder="a user or an organization"></label>
+      <label class="field"><span class="field-label">Token <span class="hint" id="gh-token-state"></span></span>
+        <input id="gh-token" type="password" spellcheck="false" placeholder="Optional: github_pat_…"></label>
+      <label class="field"><span class="field-label">List new repositories by themselves</span>
+        <select id="gh-auto">
+          <option value="topic">Those with a topic</option>
+          <option value="all">Every public repository that isn't a fork</option>
+          <option value="off">None: I add them here</option>
+        </select></label>
+      <label class="field" id="gh-topic-field"><span class="field-label">Topic</span>
+        <input id="gh-topic" maxlength="50" spellcheck="false" placeholder="flatout-hub"></label>
+      <label class="field"><span class="field-label">Sync every (minutes)</span>
+        <input id="gh-minutes" type="number" min="0" max="1440"></label>
+      <label class="field"><span class="field-label">The Hub's public address</span>
+        <input id="hub-url" type="url" spellcheck="false" placeholder=""></label>
+      <label class="check settings-grid__wide"><input type="checkbox" class="switch" id="gh-webhooks">
+        <span>Add the Hub's webhook to each repository, so a push shows here within seconds. Needs a token that
+          may manage the repositories' webhooks, and the public address.</span></label>
+      <p class="form-error settings-grid__wide" id="hub-settings-error" hidden></p>
+      <div class="settings-grid__wide"><button class="btn btn--primary btn--xs" type="submit">Save</button></div>
+    </form>
+    <p class="hint">Without a token GitHub answers 60 requests an hour, enough for a few projects; a fine-grained
+      token with read access to public repositories raises it to 5,000.</p>
+    <dl class="addresses">
+      <dt>GitHub webhook</dt><dd><code id="hook-github"></code></dd>
+      <dt>Its secret</dt><dd><code id="hook-secret" class="secret">••••••••</code>
+        <button class="link hint" type="button" id="hook-secret-show">Show</button></dd>
+      <dt>Flatout sites</dt><dd><code id="hook-flatout"></code> <span class="hint">Set it as the Hub under each
+        Flatout site's Settings, and it tells the Hub when it publishes.</span></dd>
+      <dt>The projects, for other sites</dt><dd><code>{{ base_url }}/api/v1/public/projects</code></dd>
+    </dl>
+  </section>
+</div>
+{% endblock %}
+{% block dialogs %}
+<dialog class="modal" id="add-modal" aria-labelledby="add-title">
+  <div class="modal-head">
+    <h3 id="add-title">Add a project</h3>
+    <button class="iconbtn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="modal-body">
+    <form id="add-form" class="stack" autocomplete="off">
+      <label class="field"><span class="field-label">GitHub repository</span>
+        <input id="add-repo" spellcheck="false" placeholder="owner/name, or its github.com address"></label>
+      <label class="field"><span class="field-label">Its site</span>
+        <input id="add-site" type="url" spellcheck="false" placeholder="Optional when the repository names it"></label>
+      <p class="hint">Either is enough. A Flatout site gives the project its icon, colors, screenshot, features and
+        releases.</p>
+      <p class="form-error" id="add-error" hidden></p>
+      <button class="btn btn--primary" type="submit">Add</button>
+    </form>
+    <div class="repo-pick">
+      <p class="setting-label">Or choose from <span id="pick-owner">GitHub</span></p>
+      <ul class="manage-list repo-list" id="repo-list"><li class="hint">Set the GitHub account to list its repositories.</li></ul>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="modal modal--wide" id="edit-modal" aria-labelledby="edit-title">
+  <div class="modal-head">
+    <h3 id="edit-title">Edit</h3>
+    <button class="iconbtn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="modal-body">
+    <form id="edit-form" class="stack" autocomplete="off">
+      <div class="settings-grid">
+        <label class="field"><span class="field-label">Address on this site</span>
+          <span class="prefixed"><span class="hint">/</span><input id="ed-slug" maxlength="48" spellcheck="false"></span></label>
+        <label class="field"><span class="field-label">Buttons go to</span>
+          <select id="ed-link">
+            <option value="page">Its page on this site</option>
+            <option value="site">Its own site</option>
+            <option value="github">Its GitHub repository</option>
+            <option value="custom">Another address</option>
+          </select></label>
+        <label class="field settings-grid__wide" id="ed-link-url-field"><span class="field-label">Address</span>
+          <input id="ed-link-url" spellcheck="false" placeholder="https://"></label>
+        <label class="field"><span class="field-label">GitHub repository</span>
+          <input id="ed-repo" spellcheck="false" placeholder="owner/name"></label>
+        <label class="field"><span class="field-label">Its site</span>
+          <input id="ed-site" type="url" spellcheck="false"></label>
+      </div>
+      <p class="setting-label">What it shows</p>
+      <p class="hint">Each field follows the project's sources until you write in it; clear it to hand it back.
+        The grey text is what the sources say now.</p>
+      <div class="settings-grid" id="ed-overrides"></div>
+      <p class="form-error" id="edit-error" hidden></p>
+      <div class="row-actions">
+        <button class="btn btn--primary" type="submit">Save</button>
+        <a class="btn btn--ghost" id="ed-view" href="#" target="_blank" rel="noopener">View its page</a>
+      </div>
+    </form>
+    <details class="sync-log"><summary class="hint">Last sync</summary><pre id="ed-log"></pre></details>
+  </div>
+</dialog>
+{% endblock %}
+{% block scripts %}<script src="{{ static_url('js/projects.js') }}" defer></script>{% endblock %}

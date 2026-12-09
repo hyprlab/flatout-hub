@@ -22,8 +22,6 @@ from .models import Media, SiteDocument, SiteRevision, db, get_setting, utcnow
 from .sanitize import sanitize_html, url_is_safe
 
 REVISIONS_KEPT = 100
-# What packages.public_info lists by channel, beside the Flatpak builds.
-PACKAGE_FORMATS = ("rpm", "deb", "appimage", "macos", "windows", "files")
 
 
 # ———————————————————————————— Storage ————————————————————————————
@@ -35,7 +33,7 @@ def _row(name: str) -> SiteDocument:
         data = json.dumps(site_schema.default_document())
         for n in ("draft", "live"):
             if db.session.get(SiteDocument, n) is None:
-                db.session.add(SiteDocument(name=n, data=data, updated_by="Flatout"))
+                db.session.add(SiteDocument(name=n, data=data, updated_by="Flatout Hub"))
         db.session.commit()
         row = db.session.get(SiteDocument, name)
     return row
@@ -126,23 +124,6 @@ def restore_revision(revision_id: int, who: str) -> dict | None:
     if rev is None:
         return None
     doc = json.loads(rev.data)
-    # A revision from before the app ID became a repository setting carries
-    # it; the setting stays as it is now.
-    site_schema.take_moved(doc)
-    # And one from before the install dialog's formats shared their fields.
-    site_schema.upgrade_install(doc)
-    # And one from before the chosen install option had a color: the one it showed.
-    site_schema.add_chosen_color(doc)
-    # And one from before hover had a color: its panels color, as it showed.
-    site_schema.add_hover_color(doc)
-    # And one from before the card hover border had a color: the one it showed.
-    site_schema.add_card_hover_color(doc)
-    # And one from before buttons and the hero's pill had settings.
-    site_schema.add_button_controls(doc)
-    # And one from before the badge icon had colors: the accent's.
-    site_schema.add_badge_colors(doc)
-    # And one from before the hero's pill had text and border colors: the hero's.
-    site_schema.add_pill_colors(doc)
     # Validated on the way in: the revision may name files deleted since.
     return save_draft(doc, who)
 
@@ -168,8 +149,8 @@ def media_in_use() -> set[str]:
 
 def base_url() -> str:
     """The site's public address, without a trailing slash. The admin can pin
-    it (Repository settings); otherwise it is the address this request came
-    in on, which is right whenever the proxy passes the Host header through."""
+    it (Settings > Hub); otherwise it is the address this request came in on,
+    which is right whenever the proxy passes the Host header through."""
     pinned = (get_setting("public_url") or "").strip().rstrip("/")
     if pinned:
         return pinned
@@ -189,44 +170,35 @@ class Renderer:
     """
 
     def __init__(self, doc: dict, preview: bool = False):
-        from . import releases
+        from . import projects
 
         self.doc = doc
         self.preview = preview
         self.visitor_status = None   # set by public._renderer for signed-in people
         self.visitor_redirect = ""
         self.base = base_url()
-        self.repo = releases.public_info(doc, self.base)
+        self.project = None          # set on a project's page (set_project)
+        # Hidden projects show in the admin's preview, marked, so a page can be checked first.
+        self.all_projects = [projects.view(p) for p in projects.ordered(visible_only=not preview)]
         app = doc["app"]
-        pk = self.repo["packages"]
-        newest_package = pk["rpm"]["stable"] or pk["deb"]["stable"] or (pk["macos"]["stable"] or pk["windows"]["stable"] or [{}])[0]
-        newest_beta = pk["rpm"]["beta"] or pk["deb"]["beta"] or (pk["appimage"]["beta"] or pk["macos"]["beta"]
-                                                                  or pk["windows"]["beta"] or pk["files"]["beta"] or [{}])[0]
         self.values = {
             "app_name": app["name"],
             "app_tagline": app["tagline"],
-            "app_id": self.repo["app_id"],
-            # An app published only as packages still has a version to show.
-            "version": (self.repo["stable"] or newest_package).get("version", ""),
-            "beta_version": (self.repo["beta"] or newest_beta).get("version", ""),
+            "project_count": str(len(self.all_projects)),
             "site_url": self.base,
             "site_host": re.sub(r"^https?://", "", self.base),
-            "repo_url": self.repo["repo_url"],
-            "remote_name": self.repo["remote_name"],
-            "flatpakref_url": self.repo["flatpakref_url"],
-            "beta_flatpakref_url": self.repo["beta_flatpakref_url"],
-            "flatpakrepo_url": self.repo["flatpakrepo_url"],
-            "package_name": newest_package.get("name", ""),
-            "rpm_repo_file_url": pk["rpm"]["repo_file_url"],
-            "deb_sources_url": pk["deb"]["sources_url"],
             "source_url": app["source_url"],
             "issues_url": app["issues_url"],
+            "project_name": "",
             "year": str(datetime.now(timezone.utc).year),
-            "flatpak_setup_url": doc.get("install", {}).get("flatpak_setup_url") or "https://flatpak.org/setup/",
         }
         # Two passes, so a tagline may itself use {app_name}.
         for key in ("app_tagline",):
             self.values[key] = self._fill(self.values[key])
+
+    def set_project(self, view: dict) -> None:
+        self.project = view
+        self.values["project_name"] = view["name"]
 
     def _fill(self, text: str) -> str:
         if not text or "{" not in text:
@@ -271,8 +243,8 @@ class Renderer:
         return Markup(str(self.md(text))).striptags()
 
     def link(self, url: str) -> str:
-        """A button or link target, with placeholders filled. #install is the
-        install dialog's anchor. The scheme is checked *after* filling: a
+        """A button or link target, with placeholders filled. The scheme is
+        checked *after* filling: a
         placeholder must not be able to smuggle in a javascript: address."""
         filled = self._fill(url or "").strip()
         return filled if url_is_safe(filled) else ""
@@ -282,59 +254,12 @@ class Renderer:
             return Markup(f'<img class="ico ico--img {escape(css_class)}" src="{escape(value)}" alt="">')
         return Markup(icon_svg(value, css_class))
 
-    def install_settings(self, channel: str = "stable") -> str:
-        """Which settings a channel's install dialog uses: "install_beta" for
-        the beta's once it has settings of its own, otherwise "install"."""
-        own = channel == "beta" and self.doc.get("install_beta", {}).get("own")
-        return "install_beta" if own else "install"
-
-    def install_conf(self, channel: str = "stable") -> dict:
-        return self.doc.get(self.install_settings(channel), {})
-
-    def install_texts(self, channel: str = "stable"):
-        """install_text for one channel's dialog, as the template calls it."""
-        return lambda key: self.install_text(key, channel)
-
-    def install_text(self, key: str, channel: str = "stable"):
-        """A channel's install dialog wording (or switch) for ``key``: the
-        owner's, or the built-in one for a site saved before the field
-        existed."""
-        name = self.install_settings(channel)
-        conf = self.doc.get(name, {})
-        if key in conf:
-            return conf[key]
-        return site_schema.DOCUMENT.fields[name].fields[key].default
-
     def section_value(self, sec: dict, key: str):
         """A section's field: the owner's value, or the built-in one for a
         site saved before the field existed."""
         if key in sec:
             return sec[key]
         return site_schema.SECTION_TYPES[sec["type"]].fields[key].default_value()
-
-    def releases_section(self) -> dict:
-        """The first What's new section, shown or not: the release notes page
-        starts on the channel it shows."""
-        return next((x for x in self.doc["sections"] if x["type"] == "releases"),
-                    {"type": "releases", "id": "whats-new", "channel": "stable"})
-
-    def release_notes_url(self) -> str:
-        """The address of the first published release notes page (under
-        Pages), or "" when there is none."""
-        page = next((p for p in self.doc["pages"] if p.get("kind") == "releases" and p["published"]), None)
-        if page is None:
-            return ""
-        if self.preview:
-            return url_for("admin.preview_page", slug=page["slug"])
-        return url_for("public.page", slug=page["slug"])
-
-    @staticmethod
-    def arch_spans(html: Markup, arch: str, name: str) -> Markup:
-        """{arch} and {arch_name} in the full download's text, as spans the
-        dialog's script rewrites when the visitor picks another machine."""
-        return Markup(str(html)
-                      .replace("{arch_name}", f'<span class="dl-arch-name">{escape(name)}</span>')
-                      .replace("{arch}", f'<span class="dl-arch">{escape(arch)}</span>'))
 
     def image_size(self, url: str) -> tuple[int, int] | None:
         """Width and height of an uploaded image, so a page can keep its room
@@ -354,84 +279,82 @@ class Renderer:
         return size[0] / size[1] if size else None
 
     def sections(self) -> list[dict]:
-        """The sections to draw, in order. A beta section only appears while a
-        beta exists, and not while the install guide offers that beta as the
-        only build there is; switched to, not once the release has caught up
-        with it either. The release list only once there is a release."""
+        """The sections to draw, in order. A section that shows projects or
+        posts is left out while it has none to show."""
         out = []
-        guide_offers_beta = self.install_channel() == "beta" and any(
-            x["enabled"] and x["type"] == "install" for x in self.doc["sections"])
         for section in self.doc["sections"]:
             if not section["enabled"]:
                 continue
-            if section["type"] == "beta" and (not self.has_builds("beta") or guide_offers_beta
-                                              or (section.get("hide_after_release") and not self.beta_is_ahead())):
+            if section["type"] in ("showcase", "projects") and not self.projects_for(section):
                 continue
-            if section["type"] == "releases" and not self.repo["history"]:
+            if section["type"] == "blog" and not self.posts(section):
                 continue
             out.append(section)
         return out
 
-    def has_builds(self, channel: str) -> bool:
-        """Whether a channel has anything to install: a Flatpak build or any
-        package, so an app shipped only as an AppImage or a Windows
-        installer has a beta too."""
-        pk = self.repo["packages"]
-        return bool(self.repo[channel]) or any(pk[f][channel] for f in PACKAGE_FORMATS)
+    def projects_for(self, sec: dict) -> list[dict]:
+        """The projects a showcase or grid section shows."""
+        which = sec.get("which", "all")
+        if which == "featured":
+            return [p for p in self.all_projects if p["featured"]]
+        if which == "others":
+            return [p for p in self.all_projects if not p["featured"]]
+        return list(self.all_projects)
 
-    def beta_dialog(self) -> dict | None:
-        """The beta section whose button opens the beta's install dialog, if
-        it is on the page: with its chooser on, or always when there is no
-        Flatpak beta, whose install file is all the button could download
-        otherwise."""
-        sec = next((x for x in self.sections() if x["type"] == "beta"), None)
-        return sec if sec and (sec.get("chooser", True) or not self.repo["beta"]) else None
+    def menu_projects(self) -> list[dict]:
+        """The projects in the header's and footer's menus."""
+        return self.all_projects
 
-    def install_channel(self) -> str:
-        """The dialog the Download and Install buttons and /#install open:
-        the release's, or the beta's while there is only a beta, so they
-        never open a dialog with nothing in it. Whether a beta section is on
-        the page has no say: an app can start out as a beta and move on to
-        its first release with nothing to change."""
-        return "beta" if not self.has_builds("stable") and self.has_builds("beta") else "stable"
+    def other_projects(self) -> list[dict]:
+        """On a project's page: every project but this one."""
+        own = self.project["id"] if self.project else None
+        return [p for p in self.all_projects if p["id"] != own]
 
-    def newest_version(self, channel: str) -> str:
-        """The newest version a channel has in any format, or ""."""
-        from .releases import release_key
-        pk = self.repo["packages"]
-        found = [(self.repo[channel] or {}).get("version", "")]
-        found += [(pk[f][channel] or {}).get("version", "") for f in ("rpm", "deb")]
-        found += [x.get("version", "") for f in ("appimage", "macos", "windows", "files") for x in pk[f][channel]]
-        found = [v for v in found if v]
-        return max(found, key=release_key) if found else ""
+    def posts(self, sec: dict) -> list[dict]:
+        from . import feeds
+        return feeds.cached(sec.get("feed_url", "")).get("posts", [])[:sec.get("count", 3)]
 
-    def beta_is_ahead(self) -> bool:
-        """Whether the beta is newer than the release: always while there is
-        no release."""
-        from .releases import release_key
-        stable, beta = self.newest_version("stable"), self.newest_version("beta")
-        return bool(beta) and (not stable or release_key(beta) > release_key(stable))
+    def blog_link(self, sec: dict) -> str:
+        from . import feeds
+        return self.link(sec.get("button_url")) or feeds.cached(sec.get("feed_url", "")).get("link", "")
 
-    def install_open(self) -> Markup:
-        """The attribute those buttons carry (site.js)."""
-        return Markup('data-install-open="beta"' if self.install_channel() == "beta" else "data-install-open")
+    def project_href(self, p: dict) -> str:
+        """Where a project's buttons go; its page in the preview stays in the preview."""
+        if self.preview and p["href"] == p["page_url"]:
+            return url_for("admin.preview_page", slug=p["slug"])
+        return p["href"]
+
+    def page_href(self, p: dict) -> str:
+        if self.preview:
+            return url_for("admin.preview_page", slug=p["slug"])
+        return p["page_url"]
+
+    @staticmethod
+    def ink(hex_color: str) -> str:
+        return _ink_for(hex_color) if site_schema.HEX_RE.match(hex_color or "") else "#ffffff"
+
+    @staticmethod
+    def year(iso: str) -> str:
+        return (iso or "")[:4]
+
+    @staticmethod
+    def date(iso: str) -> str:
+        """2026-12-08T… as Dec 8, 2026."""
+        try:
+            return datetime.fromisoformat((iso or "").replace("Z", "+00:00")).strftime("%b %-d, %Y")
+        except ValueError:
+            try:
+                from email.utils import parsedate_to_datetime
+                return parsedate_to_datetime(iso).strftime("%b %-d, %Y")
+            except (TypeError, ValueError):
+                return ""
+
+    @staticmethod
+    def compact(n: int) -> str:
+        return f"{n / 1000:.1f}k".replace(".0k", "k") if n >= 1000 else str(n)
 
     def pages(self, where: str) -> list[dict]:
         return [p for p in self.doc["pages"] if p["published"] and p.get(where)]
-
-    def projects(self) -> list[dict]:
-        """The footer's other projects that have a name and a safe link,
-        with the link filled."""
-        out = []
-        for p in self.doc["footer"].get("projects", {}).get("items", []):
-            href = self.link(p.get("url", ""))
-            if p.get("name") and href:
-                out.append({**p, "href": href})
-        return out
-
-    def docs_link(self, where: str) -> dict | None:
-        from .docs import nav_link
-        return nav_link(self, where)
 
     @property
     def icon_url(self) -> str:
@@ -587,8 +510,7 @@ def theme_css(theme: dict) -> str:
 # ———————————————————————————— Who sees the site ————————————————————————————
 # Separate from publishing: Publish puts the draft's changes live; the status
 # says whether visitors get the site at all. It is a setting, so a change
-# applies at once, and the repository keeps serving whatever it is, so
-# installed copies go on updating during maintenance.
+# applies at once. The API and the webhooks keep working whatever it is.
 
 STATUSES = ("published", "maintenance", "unpublished", "off")
 STATUS_LABELS = {"published": "Live", "maintenance": "Maintenance", "unpublished": "Unpublished", "off": "Off"}
@@ -598,20 +520,16 @@ STATUS_PAGE_DEFAULTS = {
         "title": "Back soon",
         "message": "{app_name} is getting some care and will be back shortly.",
         "until": "",
-        "updates_note": True,
     },
     "unpublished": {
         "title": "Coming soon",
         "message": "{app_name} is getting ready. Check back soon.",
-        "updates_note": False,
     },
-    # No website at all, for a repository-only install: a short page saying
-    # what this address is, or a redirect to the project's own page.
+    # No website for now: a short page, or a redirect somewhere else.
     "off": {
         "title": "{app_name}",
-        "message": "This address hosts the Flatpak repository for {app_name}.",
+        "message": "This site is closed for now.",
         "redirect": "",
-        "install_note": True,
     },
 }
 STATUS_LIMITS = {"title": 80, "message": 600, "redirect": 500}
@@ -660,11 +578,6 @@ def set_status(new_status: str | None = None, pages: dict | None = None) -> dict
             path = f"$.pages.{name}.{key}"
             if key not in current[name]:
                 errors.append({"path": path, "message": "not a field here"})
-            elif key in ("updates_note", "install_note"):
-                if not isinstance(value, bool):
-                    errors.append({"path": path, "message": "expected true or false"})
-                else:
-                    current[name][key] = value
             elif key == "until":
                 value = str(value or "").strip()
                 if value and not re.match(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:\d{2})$", value):

@@ -1,8 +1,10 @@
 # Architecture
 
-One Flask process, SQLite and a Flatpak repository in one volume,
-server-rendered HTML, and plain JavaScript with no build step. This page is
-how the pieces fit and why.
+One Flask process, SQLite in one volume, server-rendered HTML, and plain
+JavaScript with no build step. This page is how the pieces fit and why.
+Flatout Hub is a fork of Flatout and keeps its site editor, admin, API and
+MCP server; what it adds is the projects and the sync that keeps them
+current.
 
 ## Layout
 
@@ -12,30 +14,26 @@ flatout/
                    headers, error pages, template globals, migrations, threads
   config.py        every environment variable, each with a working default
   models.py        the models, and the runtime settings helpers
+  projects.py      a project as the site shows it: the merge of hand-set
+                   values over what its sources say
+  sync.py          keeping the projects current: GitHub, the projects' sites,
+                   new repositories, webhooks, blog feeds
+  github.py        what GitHub says about a repository, and its README
+  sitecard.py      what a project's site says: a Flatout app card, or a page head
+  fetch.py         every outgoing request: timeouts, size limit, ETags
+  feeds.py         RSS and Atom feeds for the Blog section
+  hooks.py         the webhooks GitHub and Flatout sites send
   site_schema.py   the public site as data: every field, section type, default
   site.py          the site document: draft, live, publishing, rendering helpers
-  public.py        the homepage, pages, uploaded media
-  docs.py          the documentation at /docs: guides from the site document,
-                   their anchors and outline, and the search index
+  public.py        the homepage, project pages, pages, uploaded media
   media.py         storing uploaded images and fonts
   icons.py         the icon set the editor offers
-  releases.py      what the site reads about releases
-  repo.py          the repository on disk and the flatpak/ostree/gpg commands
-  packages.py      the dnf and apt repositories, AppImages and other downloads:
-                   on disk, rpm/createrepo_c/dpkg-deb, and which version is live
-  appimage.py      an AppImage's update information, and its zsync file
-  sparkle.py       Mac apps: reading their Info.plist, the Sparkle key and
-                   signatures, the appcast
-  windows.py       Windows apps: reading an .exe's version resource and an
-                   .msi's properties, the WinSparkle appcast
-  jobs.py          the thread that runs repository work, one job at a time
+  jobs.py          the thread that runs syncs and backups, one at a time
   backup.py        encrypted backups of everything, and restoring one
   chunks.py        large files sent in pieces, for proxies that cap bodies
-  serve.py         what clients fetch: /repo, install files, bundles, packages,
-                   AppImages and their zsync files, the Sparkle and
-                   WinSparkle appcasts
-  stats.py         install numbers from repository traffic
   api.py           the JSON API under /api/v1, and its tokens
+  api_projects.py  the API's project, sync and GitHub endpoints, and the
+                   public projects feed
   openapi.py       the API's OpenAPI description, built from the code
   mcp.py           the MCP server at /mcp, a wrapper over the API
   admin.py         the admin pages
@@ -44,16 +42,58 @@ flatout/
   main.py          health, the account, and account administration
   cli.py           flask commands: create-user, reset-password, backup,
                    restore-backup
-  worker.py        periodic housekeeping
+  worker.py        the schedule: a sync every few minutes, and tidying up
   about_docs.py    parses CHANGELOG.md for the About section
   sanitize.py      allowlist HTML sanitizer, stdlib only
-  static/          css, js (app.js, editor.js, admin.js), fonts, the site's assets
+  static/          css, js (app.js, editor.js, admin.js, projects.js), fonts,
+                   the site's assets (site.css, surfaces.css, hub.css, site.js,
+                   hub.js)
   templates/       the admin shell and pages, the public site, auth, setup
-tools/             release and repository tooling
+tools/             release tooling
 tests/             pytest
 ```
 
 ## Decisions
+
+**Projects are rows, not part of the site document.** The site document has
+a draft and a live copy because a person edits it and checks it before it
+goes public. Projects change on their own, whenever a repository or a site
+does, and a draft of them would only be in the way: a change made to one by
+hand shows at once. The document says how projects are shown (the showcase
+and grid sections, the menus, the project pages); the rows say what each is.
+
+**Hand-set values sit over synced ones.** A project keeps what its sources
+said (`synced`, one part per source) apart from what the owner set
+(`overrides`), and `projects.view()` merges them on every read: the override,
+then a Flatout site's card, then the repository, then a plain site's head.
+A sync never touches an override, and clearing one hands the field back.
+A plain site comes after the repository because its page head describes the
+page (a blog, a list of apps), where a Flatout card describes its app on
+purpose.
+
+**A source that fails keeps its last answer.** Each source is fetched with
+the ETag of its last answer and stored on its own, so a 304 or an error
+leaves that part as it was; the error goes on the project, for the admin.
+GitHub doesn't count a 304 against its rate limit, which is what lets a
+handful of projects sync every half hour without a token.
+
+**Syncs run in the job thread, and never hold the write lock across a
+fetch.** A sync takes seconds of network time. It runs as a job (one at a
+time, with a log), reads what it needs, commits, fetches with no transaction
+open (`fetch.get` ends the job thread's transaction itself), then writes in
+a short transaction of its own. Requests that change something take the
+write lock as they begin (`BEGIN IMMEDIATE`), so they wait for the job
+thread's short writes instead of failing.
+
+**Webhooks only ever ask for a sync.** GitHub's webhook is checked against
+the Hub's secret; a Flatout site's ping needs none, because it can only
+queue a sync of a project whose site has that host, and a sync only reads
+addresses the projects already name. A burst of deliveries queues one sync.
+
+**The Flatout app card is the contract between the two.** A Flatout site
+publishes `/api/v1/public/app` and pings the Hub after it publishes; the Hub
+publishes `/api/v1/public/projects`, which a Flatout site reads for its
+footer's More projects menu. Neither needs a token from the other.
 
 **The site is one JSON document, declared once.** `site_schema.py` declares
 every field (its type, label, limit and default) and every section type. The
@@ -61,14 +101,6 @@ same declaration fills in a new install, validates every change, builds the
 editor's forms (the editor reads it as JSON), and becomes the API's JSON
 Schema. A new field is one line there and one use in a template; nothing else
 needs to learn about it.
-
-**The documentation is part of the site document.** Guides could have been
-files on disk, but then the admin, the API and the MCP server couldn't write
-them, and they would have no draft or history. As one more part of the
-document they get all of that for nothing. Their headings get anchors after
-sanitizing, from ids `docs.py` makes itself, so the ids always pass the
-sanitizer's rule and the outline matches the page. Search runs in the
-browser over a small JSON index: a few dozen guides need no search engine.
 
 **A draft and a live copy.** Editing never touches what visitors see. The
 editor saves the whole draft a moment after each change; publishing validates
@@ -104,84 +136,7 @@ the field whose text it shows, by comparing the clicked element's text with
 the draft's. On the Design page it is matched by the site's classes instead
 (`DESIGN_PICKS` in `editor.js`), to the color that paints the part.
 
-**Repository work runs in its own thread.** Importing a bundle and writing
-static deltas take seconds to minutes, and an OSTree repository takes one
-writer at a time. A request only queues a `Job` and answers; `jobs.py` runs
-them in order and records each one's log. A job interrupted by a restart is
-marked failed, not rerun: its release may be half imported.
-
-**Flatpak's own tools do the repository work.** `flatpak build-import-bundle`
-unpacks a bundle into a staging repository, `flatpak build-commit-from` signs
-it into the served one under its channel's ref, and `flatpak build-update-repo`
-signs the summary, writes static deltas and prunes. Promotion and rollback are
-`build-commit-from` again from a different source. Every commit is stamped
-with the current time, because Flatpak refuses an update older than what is
-installed, which a rollback would otherwise be. Withdrawing a live build is a
-rollback to the build before it; with none, the ref is deleted and the next
-summary prunes its commits.
-
-**Packages are what dnf and apt say they are.** An RPM or a Debian package
-carries its own name, version and architecture, and the package manager
-installs the highest version by its own rules, whatever order they were
-uploaded in. So the live package is computed with rpm's and dpkg's version
-comparisons (ported to Python, packages.py), not taken from the latest
-upload, and the site never names a version the repository wouldn't install.
-Since neither dnf nor apt downgrades on its own, there is no rollback for
-packages; withdrawing is the only way back, and the admin says what it
-does and doesn't do. dnf's index comes from `createrepo_c`, which knows the
-format's details; apt's `Packages` and `Release` are plain text, written
-from the control paragraph stored at upload, so indexing needs no tool and
-the index is served by hash, which keeps a client between two updates
-consistent. Every RPM is signed with the repository's key on the way in, so
-one key in the `.repo` file covers packages and index alike. Package jobs go
-through the same job thread as Flatpak ones: one writer, one log.
-
-**AppImages are told where to update from.** An AppImage names its update
-source in its own runtime, a 1024-byte ELF section, as `zsync|<address>`;
-Gear Lever, AppImageLauncher and AppImageUpdate read it. Flatout writes that
-line into each upload, pointing at an address that always serves the newest
-zsync file of the AppImage's name and channel, and only then makes the zsync
-file (`zsyncmake`), so its SHA-1 is the file's as served. The section is
-plain text made for this, so nothing else in the file moves. That zsync's URL
-is rewritten on each request to the exact version, under `/appimage/<id>/`,
-which never changes, so a client between two releases fetches the blocks its
-checksums describe. A promoted AppImage is copied, not linked, and pointed at
-its new channel. A signed AppImage is left alone: the signature covers the
-section.
-
-**Mac apps are signed here, and the appcast is written per request.**
-Sparkle checks every update against an Ed25519 key whose public half is in
-the app, so Flatout keeps the private half (`DATA_DIR/sparkle/`, the 32-byte
-seed in base64, the form Sparkle's `generate_keys -x` exports) and signs each
-upload once, storing the signature with the package. The appcast holds
-nothing that isn't in the database, so it is written on each request, like
-the install files. Sparkle compares `CFBundleVersion`, so that is what is
-read from the upload and what ranks a Mac app's builds (Sparkle's comparator,
-ported); a disk image's file system needs 7-Zip to read, the rest is
-Python's own zip, tar, plist and XML modules. The stable feed has no beta
-items at all rather than items tagged with `<sparkle:channel>`, which
-Sparkle 1 ignores; the beta feed has both channels, so testers move on to
-the release, unless the beta is an app of its own: Sparkle only installs an
-app with the running one's name or bundle identifier, so that beta's feed
-leaves out the stable app's builds.
-
-**Windows apps share the Mac apps' key and feed.** WinSparkle reads Sparkle's
-appcast format and checks the same Ed25519 signature over the whole file, so a
-Windows upload is signed once with the Sparkle key, stored with the package,
-and listed in a feed of its own (`/winsparkle/`) written per request by the
-same code as the Mac one; one key to keep, and a key change signs both again.
-WinSparkle compares the app's own version with the item's, so the version read
-from the upload, or given with it, is the one that ranks the builds
-(Sparkle's comparator again). An `.exe` is read here: its PE header gives the
-machine and its VERSIONINFO resource the version, walked through the section
-table in Python, with nothing to run. An `.msi` is a compound file whose
-tables need a real reader, so `msiinfo` (msitools) gives its `Property` table
-and summary information. Each item names the Windows it is for in
-`sparkle:os`, which is the app's processor, not the installer's: the usual
-installers are 32-bit programs whatever they install, so a file name that
-says x64 or arm64 wins over a 32-bit installer's own header.
-
-**One gunicorn worker, eight threads.** The job thread and the housekeeping
+**One gunicorn worker, eight threads.** The job thread and the schedule's
 thread must each exist exactly once, and SQLite is happiest with one writing
 process. Threads carry the concurrency.
 
@@ -207,8 +162,9 @@ New tables come from `create_all`.
 
 **Server-rendered HTML, plain JavaScript.** Jinja renders every page. `app.js`
 is the admin shell (dialogs, settings, toasts); `editor.js` builds the site
-editor and the media library from the schema; `admin.js` runs the release,
-signing, installs and API pages. The public site has its own small `site.js`.
+editor and the media library from the schema; `projects.js` runs the Projects
+page and `admin.js` the API page. The public site has its own small `site.js`,
+and `hub.js` moves the project surfaces with the pointer and the scroll.
 Nothing is compiled.
 
 **Uploads are named by their content.** A media file is stored under a hash
@@ -217,23 +173,17 @@ Its type comes from its first bytes, not its name; an SVG with script in it
 is refused, and SVGs are served with a sandboxing policy in case one is
 opened directly.
 
-**Install numbers without telemetry.** Every installed copy fetches the
-repository summary on each update check, and a commit's `.commitmeta` once
-per download. Counting distinct requesters per day, by a salted hash that
-changes daily, gives the installs in use and each release's uptake.
-
-**JSON errors for the API, pages for people.** Requests under `/api/` and
-`/mcp`, or that sent `X-CSRF` or JSON, get `{"error": "..."}`; anything else
+**JSON errors for the API, pages for people.** Requests under `/api/`,
+`/hooks/` and `/mcp`, or that sent `X-CSRF` or JSON, get `{"error": "..."}`; anything else
 gets a page: the site's own 404 in its theme for public addresses, the admin's
 error page elsewhere.
 
 **Two kinds of setting.** Environment variables are fresh-install defaults.
-Anything changed while Flatout runs is a row in `settings`, and the stored
-value wins: the app ID, the remote name, the public address, the runtime
-repository, the prune depth, the signing key's fingerprint. What the
-repository needs lives there rather than in the site document, so it takes
-effect at once instead of on the next publish, and the site document only
-describes the website.
+Anything changed while the Hub runs is a row in `settings`, and the stored
+value wins: the public address, the GitHub account and token, the import
+mode and topic, the sync cadence, the webhook secret, and the blog feeds as
+last read. They live there rather than in the site document, so they take
+effect at once instead of on the next publish.
 
 **The first account is the admin.** No seeded account, no default password.
 While there are no accounts every page goes to `/setup`, and the API and MCP
@@ -244,12 +194,13 @@ answer 503.
 1. `ProxyFix` rewrites the client address, scheme and host, if `TRUST_PROXY`
    is set.
 2. `steer_to_setup` sends everything to `/setup` while there are no users.
-   Static files, `/healthz` and the repository are exempt.
+   Static files and `/healthz` are exempt.
 3. `check_csrf` rejects a mutating request authenticated by the session
-   without its token. Bearer-token and MCP requests are exempt: no browser
-   sends those on its own.
+   without its token. Bearer-token, MCP and webhook requests are exempt: no
+   browser sends those on its own, and a webhook carries its own signature.
 4. The route runs. Admin pages need a session; API routes take a session or a
-   token (`api.needs`); the public site and the repository are open.
+   token (`api.needs`); the public site, the projects feed and the webhooks
+   are open.
 5. `headers` adds `no-store` to HTML and the security headers. Frames are
    refused, except the editor's own preview of the draft.
 
@@ -257,20 +208,12 @@ answer 503.
 
 | | |
 | --- | --- |
-| `DATA_DIR/flatout.db` | Accounts, settings, the site document and its revisions, media, release and package records, jobs, tokens, install counts |
+| `DATA_DIR/hub.db` | Accounts, settings, the site document and its revisions, media, projects and what their sources said, jobs, tokens |
 | `DATA_DIR/media/` | Uploaded images and fonts |
-| `DATA_DIR/repo/` | The OSTree repository clients pull from |
-| `DATA_DIR/staging/` | Scratch space for unpacking bundles |
-| `DATA_DIR/gnupg/` | The signing key |
-| `DATA_DIR/bundles/` | Uploaded bundles, for the download button |
-| `DATA_DIR/packages/` | The dnf repository (`rpm/`), the apt archive (`deb/`), AppImages and their zsync files (`appimage/`), Mac apps (`macos/`), other downloads (`files/`), and uploads waiting for their job (`incoming/`) |
-| `DATA_DIR/sparkle/` | The Sparkle key Mac builds are signed with |
-| `DATA_DIR/.secret_key`, `.stats_salt` | Generated secrets |
+| `DATA_DIR/.secret_key` | The generated session key |
 | `DATA_DIR/backups/` | The newest backup made in Settings, waiting to be downloaded |
-| `DATA_DIR/uploads/` | Bundles arriving in pieces, until their release is made |
 | `DATA_DIR/restore/` | A backup arriving in the setup wizard, and what it unpacks to |
 
 `DATA_DIR` is `/data` in Docker and `./var` locally. A backup (Settings >
-Backup) is that directory, less `staging/`, `uploads/`, `backups/` and
-`restore/`, with a consistent copy of the database (see
+Backup) is that directory, less `backups/` and `restore/`, with a consistent copy of the database (see
 [DOCUMENTATION.md](DOCUMENTATION.md#backups)).

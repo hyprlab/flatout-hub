@@ -87,7 +87,7 @@ def test_a_backup_is_encrypted_and_only_for_admins(app, client, csrf, source, se
     other, token = second_user
     assert other.get("/api/v1/backup").status_code == 403
     assert client.post("/api/v1/backup", json={"passphrase": "short"}, headers=h(csrf)).status_code == 400
-    reader = client.post("/api/v1/tokens", json={"name": "r", "scopes": ["releases", "site"]},
+    reader = client.post("/api/v1/tokens", json={"name": "r", "scopes": ["projects", "site"]},
                          headers=h(csrf)).get_json()["token"]
     assert app.test_client().get("/api/v1/backup/download",
                                  headers={"Authorization": f"Bearer {reader}"}).status_code == 403
@@ -98,9 +98,6 @@ def test_a_backup_is_encrypted_and_only_for_admins(app, client, csrf, source, se
 
 
 def test_a_fresh_install_restores_it_in_pieces(app, client, csrf, source, fresh, monkeypatch):
-    from flatout import repo
-    with app.app_context():
-        fingerprint = repo.generate_key("Test", "")
     data, _ = make_backup(app, client, csrf)
     new_app, new_client, new_csrf = fresh()
     from flatout import chunks
@@ -135,8 +132,6 @@ def test_a_fresh_install_restores_it_in_pieces(app, client, csrf, source, fresh,
     assert resp.status_code == 302 and "/setup" not in resp.headers["Location"]
     assert "Restored App" in signin.get("/").data.decode()
     assert signin.get(source).data == PNG
-    with new_app.app_context():
-        assert repo.key_fingerprint() == fingerprint      # the signing key came with it
     jobs = signin.get("/api/v1/jobs").get_json()["jobs"]
     assert jobs[0]["kind"] == "backup" and jobs[0]["status"] == "done"
     assert new_client.post("/setup/restore", json={"size": 10}, headers=h(new_csrf)).status_code == 409
@@ -199,9 +194,9 @@ def _made_backup_tar_gpg(tmp_path, members, passphrase):
     import tempfile
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w", format=tarfile.PAX_FORMAT) as tar:
-        manifest = json.dumps({"format": 1, "version": "0.0.1", "created_at": "2026-01-01T00:00:00Z",
+        manifest = json.dumps({"format": 1, "version": "0.0.0", "created_at": "2026-01-01T00:00:00Z",
                                "public_url": ""}).encode()
-        info = tarfile.TarInfo("flatout-backup.json")
+        info = tarfile.TarInfo("hub-backup.json")
         info.size = len(manifest)
         tar.addfile(info, io.BytesIO(manifest))
         for member, data in members:
@@ -233,7 +228,7 @@ def test_a_backup_full_of_zeros_doesnt_fill_the_disk(fresh, tmp_path, monkeypatc
     """The decompressed size is checked while unpacking, against the actual
     free space — here shrunk so a small file proves the gate works."""
     new_app, _, _ = fresh()
-    packed = _made_backup_tar_gpg(tmp_path, [("flatout.db", b"0" * 3000)], PASSPHRASE)
+    packed = _made_backup_tar_gpg(tmp_path, [("hub.db", b"0" * 3000)], PASSPHRASE)
     real_usage = shutil.disk_usage
     monkeypatch.setattr(shutil, "disk_usage",
                         lambda p: type(real_usage(p))(total=0, used=0, free=5000))
@@ -247,7 +242,7 @@ def test_a_backup_with_a_link_inside_is_refused(fresh, tmp_path):
     link = tarfile.TarInfo("media/evil")
     link.type = tarfile.SYMTYPE
     link.linkname = "/etc/passwd"
-    packed = _made_backup_tar_gpg(tmp_path, [(link, None), ("flatout.db", b"...")], PASSPHRASE)
+    packed = _made_backup_tar_gpg(tmp_path, [(link, None), ("hub.db", b"...")], PASSPHRASE)
     new_app, _, _ = fresh()
     import flatout.backup as backup
     with pytest.raises(backup.BackupError, match="wasn't restored"):

@@ -2,18 +2,17 @@
 back on a fresh install.
 
 A backup is a tar archive encrypted with OpenPGP under a passphrase the owner
-chooses (``gpg --symmetric``, AES-256), so it opens without Flatout too:
+chooses (``gpg --symmetric``, AES-256), so it opens without the Hub too:
 
     gpg --decrypt flatout-backup-2026-10-07-1612.tar.gpg | tar -x
 
 Inside: ``flatout-backup.json`` first (what made it), ``flatout.db`` (a
 consistent copy taken with SQLite's backup API while the site runs), and the
-rest of DATA_DIR: repo/, gnupg/ (the signing key), media/, bundles/ and the
-generated secret files. Left out: scratch space, earlier backups and restores
+rest of DATA_DIR: media/ and the generated secret files. Left out: scratch space, earlier backups and restores
 in progress.
 
 Making one is a job (jobs.HANDLERS["backup"]), so it never runs alongside a
-change to the repository. The passphrase never touches the disk: it waits in
+sync. The passphrase never touches the disk: it waits in
 memory for its job (jobs.enqueue's ``secret``).
 
 Restoring happens in the setup wizard of a fresh install. The file arrives in
@@ -43,11 +42,11 @@ from flask import Flask, current_app
 
 from . import chunks
 from .models import db, end_worker_transaction, utcnow
-from .repo import RepoError
+from .jobs import JobError
 
 FORMAT = 1
-MANIFEST = "flatout-backup.json"
-DATABASE = "flatout.db"
+MANIFEST = "hub-backup.json"
+DATABASE = "hub.db"
 SUFFIX = ".tar.gpg"
 MIN_PASSPHRASE = 12
 
@@ -55,8 +54,8 @@ MIN_PASSPHRASE = 12
 SKIP = {"staging", "backups", "restore", "uploads", DATABASE, f"{DATABASE}-wal", f"{DATABASE}-shm", f"{DATABASE}-journal"}
 
 
-class BackupError(RepoError):
-    """Something the person backing up or restoring can act on. A RepoError,
+class BackupError(JobError):
+    """Something the person backing up or restoring can act on. A JobError,
     so a backup job's log shows it as written."""
 
 
@@ -101,7 +100,7 @@ def version_core(version: str) -> tuple[int, ...]:
 # ———————————————————————————— gpg ————————————————————————————
 
 class _Gpg:
-    """gpg in a throwaway home of its own (the repository's keyring stays
+    """gpg in a throwaway home of its own (any keyring in the data stays
     out of it), with the passphrase handed over on a pipe, never in argv or
     on disk."""
 
@@ -197,7 +196,7 @@ def _snapshot(dest: Path, job_id: int | None) -> None:
 def create(passphrase: str, lines: list, job_id: int | None = None) -> Path:
     """Write a new backup into backups/, replacing the previous one."""
     if not gpg_available():
-        raise BackupError("gpg isn't installed here. Run Flatout from its Docker image.")
+        raise BackupError("gpg isn't installed here. Run the Hub from its Docker image.")
     contents = _contents()
     estimate = _size_of(contents) + database_path().stat().st_size
     free = shutil.disk_usage(backups_dir()).free
@@ -282,7 +281,7 @@ def _upload_dir(upload_id: str) -> Path:
 
 def start_upload(size: int) -> dict:
     if not gpg_available():
-        raise BackupError("gpg isn't installed here. Run Flatout from its Docker image.")
+        raise BackupError("gpg isn't installed here. Run the Hub from its Docker image.")
     if size <= 0:
         raise BackupError("The backup file is empty.")
     # Room for the file and for what it unpacks to.
@@ -317,16 +316,16 @@ def _read_manifest(tar: tarfile.TarFile) -> dict:
         raise BackupError("This file isn't a Flatout backup.")
     from . import __version__
     if manifest.get("format") != FORMAT:
-        raise BackupError("This backup was made by a version of Flatout this one can't read.")
+        raise BackupError("This backup was made by a version of Flatout Hub this one can't read.")
     if version_core(str(manifest.get("version", ""))) > version_core(__version__):
-        raise BackupError(f"This backup is from Flatout {manifest.get('version')}, newer than this install "
+        raise BackupError(f"This backup is from Flatout Hub {manifest.get('version')}, newer than this install "
                           f"({__version__}). Update this install first.")
     return manifest
 
 
 def check(upload_id: str, passphrase: str) -> dict:
     """Open what has arrived so far: right passphrase, a Flatout backup, not
-    from a newer Flatout. Answers with the manifest."""
+    from a newer Hub. Answers with the manifest."""
     part = _upload_dir(upload_id) / "part"
     if not part.stat().st_size:
         raise BackupError("Nothing has arrived yet.")
@@ -448,7 +447,7 @@ def restore_file(app: Flask, backup: Path, passphrase: str, work: Path | None = 
 
 def _swap_in(app: Flask, unpacked: Path, replaced: Path) -> None:
     """Replace this install's data with the unpacked backup's."""
-    from . import _guard_db_permissions, _migrate, setup, stats
+    from . import _guard_db_permissions, _migrate, setup
     live = data_dir()
     database = database_path()
     replaced.mkdir(parents=True, exist_ok=True)
@@ -468,8 +467,6 @@ def _swap_in(app: Flask, unpacked: Path, replaced: Path) -> None:
     keyfile = live / ".secret_key"
     if not os.environ.get("SECRET_KEY") and keyfile.exists():
         app.secret_key = app.config["SECRET_KEY"] = keyfile.read_text().strip()
-    with stats._salt_lock:
-        stats._salt = None
     setup._completed["done"] = False
     db.create_all()
     _migrate(app)

@@ -130,7 +130,7 @@ def spec() -> dict:
     return {
         "openapi": "3.1.0",
         "info": {
-            "title": "Flatout API", "version": __version__,
+            "title": "Flatout Hub API", "version": __version__,
             "description": ("Edit and publish the site, manage media, upload and promote Flatpak releases, "
                             "publish RPM and Debian packages and other downloads, "
                             "and read install numbers. Send `Authorization: Bearer <token>`; tokens are made "

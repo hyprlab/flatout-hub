@@ -1,4 +1,4 @@
-/* Flatout's admin client. No dependencies, no build step.
+/* The Hub's admin client. No dependencies, no build step.
  *
  * Sections, in order: API, toasts, theme, mobile sidebar, dialogs, settings,
  * admin, Turnstile, menus, dialogs that survive a reload, the About hero.
@@ -11,7 +11,7 @@
 
   var CSRF = (document.querySelector('meta[name="csrf"]') || {}).content || "";
   var root = document.documentElement;
-  var sheet = null;   // the template's detail sheet; Flatout has none
+  var sheet = null;   // the template's detail sheet; the Hub has none
 
   /* ————— API ————— */
   // Every call goes through here, so the CSRF header and the {"error": "..."}
@@ -633,7 +633,7 @@
     published: "The site is live",
     maintenance: "Maintenance is on: visitors see the back-soon page",
     unpublished: "The site is unpublished: visitors see the coming-soon page",
-    off: "The site is off: visitors see the repository page"
+    off: "The site is off: visitors see the off page"
   };
   function statusToast(data) {
     var redirect = data.status === "off" && data.pages.off.redirect;
@@ -687,19 +687,16 @@
             maintenance: {
               title: document.getElementById("mt-title").value,
               message: document.getElementById("mt-message").value,
-              until: until.value ? new Date(until.value).toISOString().replace(/\.\d+Z$/, "Z") : "",
-              updates_note: document.getElementById("mt-note").checked
+              until: until.value ? new Date(until.value).toISOString().replace(/\.\d+Z$/, "Z") : ""
             },
             unpublished: {
               title: document.getElementById("un-title").value,
-              message: document.getElementById("un-message").value,
-              updates_note: document.getElementById("un-note").checked
+              message: document.getElementById("un-message").value
             },
             off: {
               title: document.getElementById("off-title").value,
               message: document.getElementById("off-message").value,
-              redirect: document.getElementById("off-redirect").value,
-              install_note: document.getElementById("off-install").checked
+              redirect: document.getElementById("off-redirect").value
             }
           }
         })
@@ -748,13 +745,13 @@
       var busy = job && (job.status === "queued" || job.status === "running");
       setBusy(document.getElementById("backup-make"), !!busy);
       var state = document.getElementById("backup-state");
-      if (busy) state.textContent = "Backing up. This can take a while for a large repository; the window can be closed meanwhile.";
+      if (busy) state.textContent = "Backing up. The window can be closed meanwhile.";
       else if (job && job.status === "failed") state.textContent = "The last backup failed: " + ((job.log || "").split("FAILED: ")[1] || "").split("\n")[0];
       else state.textContent = file ? "Making a new one replaces this one." : "";
       clearTimeout(backupTimer);
       if (busy) backupTimer = setTimeout(loadBackup, 2000);
       if (!data.available) {
-        state.textContent = "gpg isn't installed here, so backups can't be made. Run Flatout from its Docker image.";
+        state.textContent = "gpg isn't installed here, so backups can't be made. Run the Hub from its Docker image.";
         document.getElementById("backup-make").disabled = true;
       }
     };

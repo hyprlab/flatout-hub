@@ -10,10 +10,8 @@ import json
 from flask import Blueprint, abort, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
-from . import checklist, docs, public, site, site_schema
-from . import stats as install_stats
-from . import releases as releases_info
-from .models import User
+from . import projects, public, site, site_schema
+from .models import Job, User
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
 
@@ -42,13 +40,16 @@ def _page(template, section, title, **kw):
 
 @bp.route("")
 def home():
-    live = site.get("live")
-    revisions = site.revisions(5)
+    views = [projects.view(p) for p in projects.ordered(visible_only=False)]
+    last_sync = Job.query.filter_by(kind="sync", project_id=None).order_by(Job.id.desc()).first()
     return _page("admin/home.html", "home", "Overview",
-                 draft_meta=site.meta("draft"), revisions=revisions,
-                 checklist=checklist.state(),
-                 repo=releases_info.public_info(live, site.base_url()),
-                 installs_today=install_stats.installs_today())
+                 draft_meta=site.meta("draft"), revisions=site.revisions(5), projects=views,
+                 last_sync=last_sync)
+
+
+@bp.route("/projects")
+def projects_page():
+    return _page("admin/projects.html", "projects", "Projects", base_url=site.base_url())
 
 
 def _editor(scope, section, title):
@@ -78,11 +79,6 @@ def theme_redirect():
 @bp.route("/pages")
 def pages():
     return _editor("pages", "pages", "Pages")
-
-
-@bp.route("/docs")
-def docs_editor():
-    return _editor("docs", "docs", "Docs")
 
 
 @bp.route("/media", endpoint="media")
@@ -122,57 +118,14 @@ def preview_status(state):
     return resp
 
 
-@bp.route("/preview/docs", methods=["GET", "POST"])
-def preview_docs():
-    """The draft documentation's index, published or not."""
-    return docs.render_index(_draft(), preview=True)
-
-
-@bp.route("/preview/docs/search.json")
-def preview_docs_search():
-    return docs.search_index(site.get("draft"), preview=True)
-
-
-@bp.route("/preview/docs/<slug>", methods=["GET", "POST"])
-def preview_guide(slug):
-    resp = docs.render_guide(_draft(), slug, preview=True)
-    if resp is None:
-        abort(404)
-    return resp
-
-
 @bp.route("/preview/<slug>", methods=["GET", "POST"])
 def preview_page(slug):
-    resp = public.render_page(_draft(), slug, preview=True)
+    """A project's page or one of the owner's pages, with the draft."""
+    doc = _draft()
+    resp = public.render_project(doc, slug, preview=True) or public.render_page(doc, slug, preview=True)
     if resp is None:
         abort(404)
     return resp
-
-
-@bp.route("/app", endpoint="app")
-def app_settings():
-    return _page("admin/app.html", "app", "App")
-
-
-@bp.route("/releases")
-def releases():
-    return _page("admin/releases.html", "releases", "Releases")
-
-
-@bp.route("/packages")
-def packages_redirect():
-    # Packages and files are releases too now, on the one page.
-    return redirect(url_for("admin.releases"), 301)
-
-
-@bp.route("/repository")
-def repository():
-    return _page("admin/repository.html", "repository", "Signing and addresses")
-
-
-@bp.route("/stats")
-def stats():
-    return _page("admin/stats.html", "stats", "Installs")
 
 
 @bp.route("/api")

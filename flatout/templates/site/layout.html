@@ -1,5 +1,6 @@
 {#- The public site's frame. Every value comes from the site document through
     the Renderer `s` (site.py): s.fill() for plain text, s.md() for Markdown. -#}
+{%- from "site/macros.html" import projects_menu, project_icon -%}
 {%- set doc = s.doc -%}
 {%- set app_name = s.fill(doc.app.name) -%}
 <!DOCTYPE html>
@@ -19,7 +20,7 @@
   <meta name="twitter:card" content="summary">
   {%- endif %}
 </head>
-<body{% if s.preview %} class="is-preview"{% endif %}>
+<body class="{% block bodyclass %}{% endblock %}{% if s.preview %} is-preview{% endif %}">
   {%- if s.preview %}
   <div class="preview-flag" role="note">Preview of the unpublished draft</div>
   {%- endif %}
@@ -28,14 +29,18 @@
     {%- if s.visitor_redirect %}
     The site is off and visitors are sent to {{ s.visitor_redirect }}; you see the site
     {%- else %}
-    Visitors see the {{ {'maintenance': 'maintenance', 'unpublished': 'coming-soon', 'off': 'repository'}[s.visitor_status] }} page; you see the site
+    Visitors see the {{ {'maintenance': 'maintenance', 'unpublished': 'coming-soon', 'off': 'off'}[s.visitor_status] }} page; you see the site
     {%- endif %}
     because you're signed in. <a href="{{ url_for('admin.home') }}#site-status">Change</a>
   </div>
   {%- endif %}
 
+  {%- if project_page|default(false) %}
+  {%- set hero_first, hero_bg = true, 'glow' %}
+  {%- else %}
   {%- set hero_first = (s.sections()|first or {}).get('type') == 'hero' and hero_page|default(false) %}
   {%- set hero_bg = (s.sections()|first or {}).get('background', 'flat') if hero_first else 'flat' %}
+  {%- endif %}
   <header class="nav{% if hero_first %} nav--hero{% endif %}{% if hero_bg != 'flat' %} nav--clear{% endif %}">
     <div class="container nav__inner">
       <a class="brand nav__brand" href="{{ url_for('public.home') }}" aria-label="{{ app_name }} home">
@@ -48,15 +53,23 @@
       </a>
       {#- The links, once: in the bar on wide screens, and in the menu the
           burger opens on tablets and phones. #}
+      {%- set menu_projects = s.menu_projects() if doc.nav.projects.show else [] %}
       {%- set menu_links %}
+        {%- if menu_projects %}
+        {{ projects_menu(s, menu_projects, s.fill(doc.nav.projects.label) or 'Projects', doc.nav.projects.layout, 'nav-projects', down=true) }}
+        <div class="nav__menu-projects" aria-label="{{ s.fill(doc.nav.projects.label) or 'Projects' }}">
+          <p class="nav__menu-heading">{{ s.fill(doc.nav.projects.label) or 'Projects' }}</p>
+          {%- for p in menu_projects %}
+          <a href="{{ s.project_href(p) }}"{% if p.external %} target="_blank" rel="noopener"{% endif %}>{{ project_icon(s, p, 'nav__menu-icon') }}{{ p.name }}</a>
+          {%- endfor %}
+        </div>
+        {%- endif %}
         {%- for link in doc.nav.links if link.label and link.url %}
         <a href="{{ s.link(link.url) }}">{{ s.fill(link.label) }}</a>
         {%- endfor %}
         {%- for page in s.pages('in_nav') %}
         <a href="{{ url_for('public.page', slug=page.slug) }}">{{ s.fill(page.title) }}</a>
         {%- endfor %}
-        {%- set docs_link = s.docs_link('in_nav') %}
-        {%- if docs_link %}<a href="{{ docs_link.url }}"{% if docs_link.active %} aria-current="page"{% endif %}>{{ docs_link.label }}</a>{% endif %}
         {%- for link in doc.nav.icon_links if link.url and s.link(link.url) %}
         <a class="nav__icon" href="{{ s.link(link.url) }}" target="_blank" rel="noopener" aria-label="{{ s.fill(link.label) }}" title="{{ s.fill(link.label) }}">{{ s.icon(link.icon) }}<span class="nav__icon-label" aria-hidden="true">{{ s.fill(link.label) }}</span></a>
         {%- endfor %}
@@ -79,8 +92,8 @@
           <svg class="theme-toggle__moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 2.5a1 1 0 0 1 .9 1.4A8 8 0 0 0 20.1 15a1 1 0 0 1 1.4 1.1A10 10 0 1 1 13.5 2.6a1 1 0 0 1 1-.1Z"/></svg>
         </button>
         {%- endif %}
-        {%- if doc.nav.cta_label %}
-        <button class="btn btn--primary btn--sm" type="button" {{ s.install_open() }}>{{ s.fill(doc.nav.cta_label) }}</button>
+        {%- if doc.nav.cta_label and s.link(doc.nav.cta_url) %}
+        <a class="btn btn--primary btn--sm" href="{{ s.link(doc.nav.cta_url) }}">{{ s.fill(doc.nav.cta_label) }}</a>
         {%- endif %}
         {%- if has_menu %}
         <button class="nav__burger" type="button" data-nav-toggle aria-expanded="false" aria-controls="nav-menu" aria-label="Menu">
@@ -109,12 +122,9 @@
         {%- if doc.footer.tagline %}<p class="footer__tag">{{ s.fill(doc.footer.tagline) }}</p>{% endif %}
       </div>
       <nav class="footer__links" aria-label="Footer">
-        {%- if doc.footer.show_install_link %}<a href="#install" {{ s.install_open() }}>Install</a>{% endif %}
         {%- for link in doc.footer.links if link.label and s.link(link.url) %}
         <a href="{{ s.link(link.url) }}">{{ s.fill(link.label) }}</a>
         {%- endfor %}
-        {%- set docs_footer = s.docs_link('in_footer') %}
-        {%- if docs_footer %}<a href="{{ docs_footer.url }}">{{ docs_footer.label }}</a>{% endif %}
         {%- for page in s.pages('in_footer') %}
         <a href="{{ url_for('public.page', slug=page.slug) }}">{{ s.fill(page.title) }}</a>
         {%- endfor %}
@@ -123,7 +133,7 @@
     </div>
     {%- set made = doc.footer.made_by %}
     {%- set footer_buttons = doc.footer.buttons|selectattr('url')|list %}
-    {%- set projects = s.projects() %}
+    {%- set projects = s.menu_projects() if doc.footer.projects.show else [] %}
     {%- if made.name or made.logo or footer_buttons or projects %}
     <div class="container footer__coffee">
       <div class="footer__made">
@@ -141,36 +151,7 @@
       </div>
       <div class="footer__corner">
         {%- if projects %}
-        {%- set plabel = s.fill(doc.footer.projects.label) or 'More projects' %}
-        <div class="projects" data-projects>
-          <button class="projects__toggle" type="button" aria-expanded="false" aria-controls="footer-projects">
-            <svg class="projects__glyph" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="1.5" width="5" height="5" rx="1.6"/><rect x="9.5" y="1.5" width="5" height="5" rx="1.6"/><rect x="1.5" y="9.5" width="5" height="5" rx="1.6"/><rect x="9.5" y="9.5" width="5" height="5" rx="1.6"/></svg>
-            <span>{{ plabel }}</span>
-            <svg class="projects__chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10l4-4 4 4"/></svg>
-          </button>
-          <div class="projects__panel" id="footer-projects">
-            <div class="projects__sheet">
-              {%- set beside = doc.footer.projects.get('layout') == 'beside' %}
-              <ul class="projects__grid{% if beside %} projects__grid--beside{% endif %}" style="--cols: {{ [projects|length, 2 if beside else 3]|min }}" aria-label="{{ plabel }}">
-                {%- for p in projects %}
-                <li style="--i: {{ loop.index0 }}">
-                  <a class="project" href="{{ p.href }}" target="_blank" rel="noopener">
-                    {%- if p.icon %}
-                    <img class="project__icon" src="{{ p.icon }}" alt="" width="48" height="48" loading="lazy">
-                    {%- else %}
-                    <span class="project__icon project__icon--letter" aria-hidden="true">{{ s.fill(p.name)[:1]|upper }}</span>
-                    {%- endif %}
-                    <span class="project__text">
-                      <span class="project__name">{{ s.fill(p.name) }}</span>
-                      {%- if p.description %}<span class="project__desc">{{ s.fill(p.description) }}</span>{% endif %}
-                    </span>
-                  </a>
-                </li>
-                {%- endfor %}
-              </ul>
-            </div>
-          </div>
-        </div>
+        {{ projects_menu(s, projects, s.fill(doc.footer.projects.label) or 'More projects', doc.footer.projects.layout, 'footer-projects') }}
         {%- endif %}
         {%- for b in footer_buttons if s.link(b.url) %}
         <a class="btn btn--{{ b.style }} btn--sm" href="{{ s.link(b.url) }}"{% if s.link(b.url).startswith('http') %} target="_blank" rel="noopener"{% endif %}>{{ s.icon(b.icon, 'btn__icon') }}{{ s.fill(b.label) }}</a>
@@ -182,19 +163,6 @@
       <p>{{ s.md_inline(doc.footer.legal) }}{% if doc.app.license %} · {{ doc.app.license }}{% endif %}</p>
     </div>
   </footer>
-
-  {% with channel = 'stable' %}{% include "site/install_dialog.html" %}{% endwith %}
-  {#- The beta section's own chooser, while the section is on the page (it is
-      only while a beta exists) with its chooser switched on, or with no
-      Flatpak beta to download instead (Renderer.beta_dialog). While there is
-      only a beta, the install guide's buttons open the beta's dialog whether
-      or not a beta section is on the page (Renderer.install_channel). #}
-  {%- set beta_sec = s.beta_dialog() %}
-  {%- if beta_sec %}
-  {% with channel = 'beta', title = beta_sec.title, icon = beta_sec.icon %}{% include "site/install_dialog.html" %}{% endwith %}
-  {%- elif s.install_channel() == 'beta' %}
-  {% with channel = 'beta', title = '', icon = '' %}{% include "site/install_dialog.html" %}{% endwith %}
-  {%- endif %}
 
   <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot" tabindex="-1" hidden>
     <div class="lightbox__backdrop" data-lightbox-close></div>
@@ -212,5 +180,6 @@
   </div>
 
   <script src="{{ static_url('site/site.js') }}" defer></script>
+  <script src="{{ static_url('site/hub.js') }}" defer></script>
 </body>
 </html>

@@ -23,10 +23,10 @@ from .models import User, db, utcnow
 #: The single source of truth for the version. tools/bump-version.sh edits this
 #: line; the About section, /healthz, the release scripts and the Docker tags all
 #: read it from here.
-__version__ = "2.23.0"
+__version__ = "0.0.0"
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-log = logging.getLogger("flatout")
+log = logging.getLogger("hub")
 
 _worker_lock = threading.Lock()
 _worker_running = False
@@ -53,9 +53,18 @@ def _sqlite_pragmas(dbapi_conn, _record):
 
 @event.listens_for(Engine, "begin")
 def _sqlite_begin(conn):
+    """The job thread and any request that changes something take the write
+    lock as their transaction begins. In WAL mode a transaction that read
+    first can't start writing once another connection has written since:
+    SQLite refuses at once instead of waiting. Taken up front, the lock is
+    waited for (busy_timeout) instead, and the job thread never holds it for
+    long (it commits before every fetch, sync.py)."""
     if conn.dialect.name == "sqlite":
+        from flask import has_request_context, request as req
         from .models import worker
-        conn.exec_driver_sql("BEGIN IMMEDIATE" if getattr(worker, "active", False) else "BEGIN")
+        writing = getattr(worker, "active", False) or (
+            has_request_context() and req.method not in ("GET", "HEAD", "OPTIONS"))
+        conn.exec_driver_sql("BEGIN IMMEDIATE" if writing else "BEGIN")
 
 
 def create_app(config_class=Config) -> Flask:
@@ -90,27 +99,27 @@ def create_app(config_class=Config) -> Flask:
             return jsonify(error="You are signed out. Reload the page to sign in again."), 401
         return redirect(url_for("auth.login", next=request.full_path.rstrip("?")))
 
-    from . import admin, api, auth, cli, docs, main, mcp, public, serve, setup
+    from . import admin, api, auth, cli, hooks, main, mcp, public, setup
     app.register_blueprint(auth.bp)
     app.register_blueprint(main.bp)
     app.register_blueprint(setup.bp)
     app.register_blueprint(admin.bp)
     app.register_blueprint(api.bp)
-    app.register_blueprint(public.bp)
-    app.register_blueprint(docs.bp)
-    app.register_blueprint(serve.bp)
+    app.register_blueprint(hooks.bp)
     app.register_blueprint(mcp.bp)
+    # Last: its /<slug> pages must not shadow anything above.
+    app.register_blueprint(public.bp)
     cli.register(app)
 
     @app.before_request
     def steer_to_setup():
         """A fresh install (zero users) goes to the wizard, nowhere else."""
         if request.endpoint in ("static", "main.healthz") \
-                or (request.endpoint or "").startswith(("serve.", "setup.")):
+                or (request.endpoint or "").startswith("setup."):
             return None
         if setup.needs_setup():
             if _is_machine_path():
-                return jsonify(error="Flatout isn't set up yet. Open it in a browser to create the first account."), 503
+                return jsonify(error="The Hub isn't set up yet. Open it in a browser to create the first account."), 503
             return redirect(url_for("setup.wizard"))
         return None
 
@@ -132,7 +141,7 @@ def create_app(config_class=Config) -> Flask:
         # which says what to send, rather than a confusing CSRF error.
         if _is_machine_path() and (
                 request.headers.get("Authorization", "")[:7].lower() == "bearer "
-                or request.path.startswith("/mcp")
+                or request.path.startswith(("/mcp", "/hooks/"))
                 or not current_user.is_authenticated):
             return None
         sent = request.headers.get("X-CSRF") or request.form.get("_csrf") or ""
@@ -242,8 +251,8 @@ def create_app(config_class=Config) -> Flask:
             "app_tagline": app.config["APP_TAGLINE"],
             "source_url": app.config["SOURCE_URL"],
             "app_version": __version__,
-            # The package name, which is also the container name in compose.
-            "app_package": app.import_name,
+            # The container's name in the compose file, for commands the admin shows.
+            "app_package": "flatout-hub",
         }
 
     from . import about_docs
@@ -290,7 +299,7 @@ _ERROR_TEXT = {
 
 
 def _is_machine_path() -> bool:
-    return request.path.startswith(("/api/", "/mcp"))
+    return request.path.startswith(("/api/", "/mcp", "/hooks/"))
 
 
 def _wants_json() -> bool:
@@ -331,7 +340,7 @@ def _migrate(app: Flask) -> None:
     the database unreadable to the previous version is a MAJOR release
     (docs/RELEASING.md).
     """
-    from sqlalchemy import inspect, text
+    from sqlalchemy import inspect, text  # noqa: F401 (text is for the steps to come)
 
     inspector = inspect(db.engine)
 
@@ -344,214 +353,6 @@ def _migrate(app: Flask) -> None:
     #     db.session.execute(text("ALTER TABLE users ADD COLUMN new_column ..."))
     #     db.session.commit()
     #     app.logger.info("migrated: added users.new_column")
-
-    # The Flatpak app ID and the remote name left the site document for
-    # repository settings. Values saved in a document move across once; the
-    # live document's win over the draft's.
-    import json
-    from .models import SiteDocument, get_setting, set_setting
-    from .site_schema import take_moved, upgrade_install
-    for name in ("live", "draft"):
-        row = db.session.get(SiteDocument, name)
-        if row is None:
-            continue
-        doc = json.loads(row.data)
-        # The install dialog's formats took the same fields each (1.15.0):
-        # the text a site had moves to where it showed.
-        if upgrade_install(doc):
-            row.data = json.dumps(doc)
-            db.session.commit()
-            app.logger.info("migrated: the %s site's install dialog took the fields every format shares", name)
-        moved = take_moved(doc)
-        if not moved:
-            continue
-        for key, value in moved.items():
-            if value and not get_setting(key):
-                set_setting(key, value)
-        row.data = json.dumps(doc)
-        db.session.commit()
-        app.logger.info("migrated: the %s site's %s became repository settings", name, ", ".join(moved))
-
-    # Packages (RPM, Debian, other files) have jobs of their own. The table
-    # itself comes from create_all; the jobs table only needs the link.
-    if "package_id" not in columns("jobs"):
-        db.session.execute(text("ALTER TABLE jobs ADD COLUMN package_id INTEGER "
-                                "REFERENCES packages(id) ON DELETE SET NULL"))
-        db.session.commit()
-        app.logger.info("migrated: added jobs.package_id")
-
-    # Mac apps (2.3.0): the Sparkle appcast needs each build's lowest macOS
-    # and its signature. Before any step below that reads packages: the
-    # model already has the columns.
-    for column, kind in (("min_os", "VARCHAR(20)"), ("signature", "VARCHAR(120)")):
-        if column not in columns("packages"):
-            db.session.execute(text(f"ALTER TABLE packages ADD COLUMN {column} {kind} NOT NULL DEFAULT ''"))
-            db.session.commit()
-            app.logger.info("migrated: added packages.%s", column)
-
-    # AppImages were plain files until they could update from here. The ones
-    # still published become AppImages, so a new upload of one supersedes it.
-    # Each file's first bytes are the guard: a second run finds none to move.
-    from .packages import adopt_appimages
-    moved = adopt_appimages()
-    if moved:
-        app.logger.info("migrated: %d published file%s became AppImages", moved, "s" if moved != 1 else "")
-
-    # Pages can be release notes (2.2.0). A site made before that gets its
-    # release notes page once, live and in the draft alike; the setting is the
-    # guard, so a page the owner deletes stays deleted.
-    from .site_schema import add_release_notes_page
-    if not get_setting("release_notes_page_added"):
-        for name in ("live", "draft"):
-            row = db.session.get(SiteDocument, name)
-            if row is None:
-                continue
-            doc = json.loads(row.data)
-            if add_release_notes_page(doc):
-                row.data = json.dumps(doc)
-                app.logger.info("migrated: the %s site got a release notes page", name)
-        set_setting("release_notes_page_added", "1")
-        db.session.commit()
-
-    # The chosen install option has a color of its own (2.5.0). A site made
-    # before gets the one it showed, mixed from its accent and surface; a
-    # document that has the color is left alone, so this runs once.
-    from .site_schema import add_chosen_color
-    for name in ("live", "draft"):
-        row = db.session.get(SiteDocument, name)
-        if row is None:
-            continue
-        doc = json.loads(row.data)
-        if add_chosen_color(doc):
-            row.data = json.dumps(doc)
-            db.session.commit()
-            app.logger.info("migrated: the %s site's chosen install option took a color of its own", name)
-
-    # Hover has a color of its own, apart from panels (2.6.0). A site made
-    # before gets its panels color, the one its hovers showed; a document
-    # that has the color is left alone, so this runs once.
-    from .site_schema import add_hover_color
-    for name in ("live", "draft"):
-        row = db.session.get(SiteDocument, name)
-        if row is None:
-            continue
-        doc = json.loads(row.data)
-        if add_hover_color(doc):
-            row.data = json.dumps(doc)
-            db.session.commit()
-            app.logger.info("migrated: the %s site's hover took a color of its own", name)
-
-    # The border of a card under the pointer has a color of its own (2.7.0).
-    # A site made before gets the one it showed, 22% of its accent over its
-    # borders; a document that has the color is left alone, so this runs once.
-    from .site_schema import add_card_hover_color
-    for name in ("live", "draft"):
-        row = db.session.get(SiteDocument, name)
-        if row is None:
-            continue
-        doc = json.loads(row.data)
-        if add_card_hover_color(doc):
-            row.data = json.dumps(doc)
-            db.session.commit()
-            app.logger.info("migrated: the %s site's card hover border took a color of its own", name)
-
-    # Secondary buttons, the hero's buttons and its announcement pill have
-    # settings (2.14.0). A site made before gets the look it showed, from its
-    # own colors; a document that has them is left alone, so this runs once.
-    from .site_schema import add_button_controls
-    for name in ("live", "draft"):
-        row = db.session.get(SiteDocument, name)
-        if row is None:
-            continue
-        doc = json.loads(row.data)
-        if add_button_controls(doc):
-            row.data = json.dumps(doc)
-            db.session.commit()
-            app.logger.info("migrated: the %s site's buttons and hero pill took settings of their own", name)
-
-    # The hero's announcement pill has a text and a border color of its own
-    # (2.15.0). A site made before gets the hero text color it showed; a
-    # document that has them is left alone, so this runs once.
-    from .site_schema import add_pill_colors
-    for name in ("live", "draft"):
-        row = db.session.get(SiteDocument, name)
-        if row is None:
-            continue
-        doc = json.loads(row.data)
-        if add_pill_colors(doc):
-            row.data = json.dumps(doc)
-            db.session.commit()
-            app.logger.info("migrated: the %s site's announcement pill took text and border colors of its own", name)
-
-    # The badge icon above a text or call-to-action section's title has
-    # colors of its own (2.17.0). A site made before gets the ones it
-    # showed, its accent's; a document that has them is left alone.
-    from .site_schema import add_badge_colors
-    for name in ("live", "draft"):
-        row = db.session.get(SiteDocument, name)
-        if row is None:
-            continue
-        doc = json.loads(row.data)
-        if add_badge_colors(doc):
-            row.data = json.dumps(doc)
-            db.session.commit()
-            app.logger.info("migrated: the %s site's badge icon took colors of its own", name)
-
-    # Sites can have documentation (2.8.0). A site made before gets the
-    # empty, unpublished docs part; a document that has one is left alone.
-    from .site_schema import add_docs
-    for name in ("live", "draft"):
-        row = db.session.get(SiteDocument, name)
-        if row is None:
-            continue
-        doc = json.loads(row.data)
-        if add_docs(doc):
-            row.data = json.dumps(doc)
-            db.session.commit()
-            app.logger.info("migrated: the %s site got an empty documentation part", name)
-
-    # The beta's install dialog can have settings of its own (2.12.0). A site
-    # made before gets them switched off, so it keeps using the release's; a
-    # document that has them is left alone.
-    from .site_schema import add_install_beta
-    for name in ("live", "draft"):
-        row = db.session.get(SiteDocument, name)
-        if row is None:
-            continue
-        doc = json.loads(row.data)
-        if add_install_beta(doc):
-            row.data = json.dumps(doc)
-            db.session.commit()
-            app.logger.info("migrated: the %s site's beta install dialog got settings of its own, off", name)
-
-    # The footer can list the maker's other projects (2.13.0). A site made
-    # before gets the empty list; a document that has one is left alone.
-    from .site_schema import add_footer_projects
-    for name in ("live", "draft"):
-        row = db.session.get(SiteDocument, name)
-        if row is None:
-            continue
-        doc = json.loads(row.data)
-        if add_footer_projects(doc):
-            row.data = json.dumps(doc)
-            db.session.commit()
-            app.logger.info("migrated: the %s site's footer got an empty list of other projects", name)
-
-    # End-of-life builds that move installs to a renamed app (2.13.5) are not
-    # a stray app. The column is the guard; live builds already published
-    # read theirs from the repository once.
-    if "rebase_to" not in columns("releases"):
-        db.session.execute(text("ALTER TABLE releases ADD COLUMN rebase_to VARCHAR(255) NOT NULL DEFAULT ''"))
-        db.session.commit()
-        app.logger.info("migrated: added releases.rebase_to")
-        from . import repo
-        from .models import Release
-        if repo.tools()["ostree"] and repo.repo_dir().exists():
-            for rel in Release.query.filter_by(status="live").filter(Release.commit.isnot(None)):
-                rel.rebase_to = repo.rebase_target(rel.commit)
-                if rel.rebase_to:
-                    app.logger.info("migrated: release %d moves installs to %s", rel.id, rel.rebase_to)
-            db.session.commit()
 
 
 def _start_worker(app: Flask) -> None:
@@ -587,4 +388,4 @@ def _start_worker(app: Flask) -> None:
                     log.exception("background work failed")
             time.sleep(max(minutes, 1) * 60)
 
-    threading.Thread(target=loop, daemon=True, name="flatout-worker").start()
+    threading.Thread(target=loop, daemon=True, name="hub-worker").start()

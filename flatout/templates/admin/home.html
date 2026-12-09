@@ -1,100 +1,61 @@
 {% extends "admin/shell.html" %}
 {% block content %}
 <div class="page-body">
-  {%- if repo.unmatched_app_ids %}
-  {%- set beta_only = repo.unmatched_app_ids|reject('in', repo.unmatched_beta_app_ids)|list|length == 0 %}
-  {%- set field = 'beta app ID' if beta_only else 'app ID' %}
-  {%- set current = repo.beta_app_id if beta_only else repo.app_id %}
-  <div class="banner banner--warn" role="alert">
-    <p><strong>The site doesn't show your live releases.</strong> They are for
-      {{ repo.unmatched_app_ids|join(', ') }}, but the site's {{ field }} is {{ current }}.
-      <a class="link" href="{{ url_for('admin.app') }}">Set the {{ field }} under Repository &gt; App</a>,
-      or upload a bundle for {{ current }}.</p>
-  </div>
-  {%- endif %}
-  {#- Each step is detected, and can be ticked or unticked by hand, which
-      wins; admin.js saves through /api/v1/setup-checklist. -#}
-  <section class="panel checklist" id="checklist"{% if checklist.hidden %} hidden{% endif %}>
-    <div class="panel-head">
-      <h3 class="panel-title">Getting started</h3>
-      <button class="btn btn--ghost btn--xs" type="button" data-checklist-hide>Hide this list</button>
-    </div>
-    <p class="hint checklist-done" {% if not checklist.all_done %}hidden{% endif %}>All done. Hide the list, or keep it as a reminder.</p>
-    <ol class="checklist-steps">
-      {%- for step in checklist.steps %}
-      <li class="{{ 'is-done' if step.done }}" data-step="{{ step.id }}" data-detects="{{ step.detects }}">
-        <label class="step-check" title="Tick or untick by hand">
-          <input type="checkbox"{% if step.done %} checked{% endif %} aria-label="Done: {{ step.title }}">
-          <span class="step-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span class="step-num">{{ loop.index }}</span>
-          </span>
-        </label>
-        <div class="step-text">
-          <a href="{{ step.url }}"><strong>{{ step.title }}</strong></a>
-          <span class="hint">{{ step.hint }}</span>
-          <span class="hint step-how">
-            {%- if step.override is not none %}Marked by hand.{% else %}Ticks itself when {{ step.detects[:1]|lower }}{{ step.detects[1:] }}{% endif -%}
-          </span>
-        </div>
-      </li>
-      {%- endfor %}
+  {%- if not projects %}
+  <section class="panel">
+    <div class="panel-head"><h3 class="panel-title">Getting started</h3></div>
+    <ol class="steps-plain">
+      <li><a class="link" href="{{ url_for('admin.projects_page') }}">Connect your GitHub account</a> under Projects.
+        Repositories with the topic you choose are listed by themselves, or pick them from the list.</li>
+      <li>Give each repository its site's address in its homepage field on GitHub, or here. A Flatout site
+        lends its project its icon, colors, screenshot and releases.</li>
+      <li><a class="link" href="{{ url_for('admin.site') }}">Write the homepage</a>, then publish it.</li>
     </ol>
   </section>
-  <p class="checklist-show" id="checklist-show"{% if not checklist.hidden %} hidden{% endif %}>
-    <button class="link hint" type="button" data-checklist-show>Show the getting-started list</button>
-  </p>
+  {%- endif %}
 
   <div class="tiles">
     <section class="panel tile">
       {%- set st = site_status.status %}
       <p class="tile-label">Site <span class="status-chip status-chip--{{ st }}">{{ status_labels[st] }}</span></p>
-      {%- if st == 'off' %}
-      {%- set redirect = site_status.pages.off.redirect %}
-      <p class="tile-big">Repository only</p>
-      <p class="hint">{% if redirect %}Visitors to the site's address go to {{ redirect }}.{% else %}Visitors see a short page about the repository.{% endif %} Installs and updates work as usual.</p>
-      <div class="tile-actions">
-        <button class="btn btn--primary btn--xs" type="button" data-open="site-status-modal">Status</button>
-        <a class="btn btn--ghost btn--xs" href="{{ url_for('admin.preview_status', state='off') }}" target="_blank" rel="noopener">See the page</a>
-      </div>
-      {%- else %}
       {%- if site_has_changes %}
       <p class="tile-big">Unpublished changes</p>
       <p class="hint">Draft saved by {{ draft_meta.updated_by }}. Visitors see the last published version.</p>
       {%- else %}
       <p class="tile-big">Up to date</p>
-      <p class="hint">{% if st == 'maintenance' %}Visitors see the maintenance page.{% elif st == 'unpublished' %}Visitors see a coming-soon page{% if not revisions %} until the first publish{% endif %}.{% else %}Published by {{ revisions[0].published_by if revisions else 'nobody yet' }}.{% endif %}</p>
+      <p class="hint">{% if st == 'maintenance' %}Visitors see the maintenance page.{% elif st == 'unpublished' %}Visitors see a coming-soon page{% if not revisions %} until the first publish{% endif %}.{% elif st == 'off' %}The site is off.{% else %}Published by {{ revisions[0].published_by if revisions else 'nobody yet' }}.{% endif %}</p>
       {%- endif %}
       <div class="tile-actions">
         <a class="btn btn--primary btn--xs" href="{{ url_for('admin.site') }}">Edit the site</a>
         <a class="btn btn--ghost btn--xs" href="{{ url_for('public.home') }}" target="_blank" rel="noopener">View it</a>
         <button class="btn btn--ghost btn--xs" type="button" data-open="site-status-modal">Status</button>
       </div>
-      {%- endif %}
     </section>
     <section class="panel tile">
-      <p class="tile-label">Stable</p>
-      <p class="tile-big">{{ repo.stable.version if repo.stable else 'No release yet' }}</p>
-      <p class="hint">{% if repo.stable %}{{ repo.stable.arches|join(', ') }}{% else %}Upload a .flatpak bundle to publish the first version.{% endif %}</p>
-      {%- if repo.stable and repo.stable.behind %}
-      <p class="hint tile-warn">{% for a in repo.stable.behind %}{{ a }} is still on {{ repo.stable.builds[a].version }}{% if not loop.last %}; {% endif %}{% endfor %}</p>
-      {%- endif %}
-      <div class="tile-actions"><a class="btn btn--ghost btn--xs" href="{{ url_for('admin.releases') }}">Releases</a></div>
+      <p class="tile-label">Projects</p>
+      {%- set shown = projects|selectattr('visible')|list %}
+      <p class="tile-big">{{ shown|length }} shown</p>
+      <p class="hint">{{ shown|selectattr('featured')|list|length }} featured{% if projects|length > shown|length %}, {{ projects|length - shown|length }} hidden{% endif %}.</p>
+      <div class="tile-actions"><a class="btn btn--ghost btn--xs" href="{{ url_for('admin.projects_page') }}">Projects</a></div>
     </section>
     <section class="panel tile">
-      <p class="tile-label">Beta</p>
-      <p class="tile-big">{{ repo.beta.version if repo.beta else 'None' }}</p>
-      <p class="hint">{% if repo.beta %}{{ repo.beta.arches|join(', ') }}{% else %}The beta section of the site appears once a beta exists.{% endif %}</p>
-      {%- if repo.beta and repo.beta.behind %}
-      <p class="hint tile-warn">{% for a in repo.beta.behind %}{{ a }} is still on {{ repo.beta.builds[a].version }}{% if not loop.last %}; {% endif %}{% endfor %}</p>
+      <p class="tile-label">Last sync</p>
+      {%- if last_sync %}
+      <p class="tile-big">{{ last_sync.finished_at|ago if last_sync.finished_at else 'Running' }}</p>
+      <p class="hint">{% if last_sync.status == 'failed' %}It failed; the Projects page has its log.{% else %}Started by {{ last_sync.created_by or 'the schedule' }}.{% endif %}</p>
+      {%- else %}
+      <p class="tile-big">Not yet</p>
+      <p class="hint">The Hub checks GitHub and each project's site on a schedule, and at once on a webhook.</p>
       {%- endif %}
+      <div class="tile-actions"><button class="btn btn--ghost btn--xs" type="button" data-sync-all>Sync now</button></div>
     </section>
+    {%- set errors = projects|selectattr('sync_error')|list %}
     <section class="panel tile">
-      <p class="tile-label">Update checks today</p>
-      <p class="tile-big">{{ installs_today }}</p>
-      <p class="hint">Distinct installs that checked this repository for updates.</p>
-      <div class="tile-actions"><a class="btn btn--ghost btn--xs" href="{{ url_for('admin.stats') }}">Installs</a></div>
+      <p class="tile-label">Sources</p>
+      <p class="tile-big">{{ 'All reachable' if not errors else errors|length ~ ' with problems' }}</p>
+      <p class="hint">{% if errors %}{{ errors[0].name }}: {{ errors[0].sync_error }}{% else %}Every project's repository and site answered at the last sync.{% endif %}</p>
     </section>
   </div>
 </div>
 {% endblock %}
-{% block scripts %}<script src="{{ static_url('js/admin.js') }}" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ static_url('js/projects.js') }}" defer></script>{% endblock %}

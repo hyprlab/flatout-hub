@@ -1,0 +1,126 @@
+{% extends "site/layout.html" %}
+{% from "site/macros.html" import project_icon, project_vars, picture %}
+{#- A project's own page: its color, its icon and headline, the facts, its
+    screenshot, features and releases from its Flatout site, and its
+    description or README. Everything here is the project's own, kept up to
+    date by the sync; Content > Project pages only sets the wording around it. -#}
+{%- set pp = s.doc.project_page %}
+{% block title %}{{ p.name }}{% if p.tagline %}: {{ p.tagline }}{% endif %} · {{ s.fill(s.doc.app.name) }}{% endblock %}
+{% block description %}{{ p.tagline or p.headline }}{% endblock %}
+{% block bodyclass %}project-page{% endblock %}
+{% block body %}
+{#- The page wears the project's colors: its hero and header take them,
+    and its buttons take its own button color. -#}
+<style nonce="{{ csp_nonce() }}">
+  :root { --hero-bg: {{ p.color }}; --hero-ink: {{ s.ink(p.color) }};
+    {%- if p.accent %} --hero-primary: {{ p.accent }}; --hero-primary-ink: {{ s.ink(p.accent) }};{% else %} --hero-primary: {{ s.ink(p.color) }}; --hero-primary-ink: {{ p.color }};{% endif %} }
+  :root[data-theme="dark"] { --hero-bg: {{ p.color_dark }}; --hero-ink: {{ s.ink(p.color_dark) }}; }
+</style>
+<main id="main" style="{{ project_vars(s, p) }}">
+  <section class="hero hero--glow hero--project{% if pp.show_screenshot and p.screenshot %} hero--shot hero--fade{% endif %}">
+    <div class="container hero__inner">
+      <div class="hero__art">{{ project_icon(s, p, 'hero__icon hero__icon--project', 200, 'eager') }}</div>
+      {%- if not p.visible %}<p class="hero__pill"><span>Hidden: only you see this page</span></p>{% endif %}
+      <p class="hero__eyebrow">{{ p.name }}</p>
+      <h1 class="hero__title">{{ p.headline or p.name }}</h1>
+      {%- set sub = p.description if p.description and p.description|length < 320 else p.tagline %}
+      {%- if sub and sub != p.headline %}<p class="hero__sub">{{ s.md_inline(sub) }}</p>{% endif %}
+      <div class="hero__actions">
+        {%- if p.site_url %}<a class="btn btn--primary" href="{{ p.site_url }}" target="_blank" rel="noopener">{{ s.fill(pp.site_label) or 'Visit site' }}<svg class="btn__arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>{% endif %}
+        {%- if p.source_url %}<a class="btn btn--ghost" href="{{ p.source_url }}" target="_blank" rel="noopener">{{ s.icon('github', 'btn__icon') }}{{ s.fill(pp.source_label) or 'View on GitHub' }}</a>{% endif %}
+      </div>
+      {%- if pp.show_facts %}
+      {%- set facts = [] %}
+      {%- if p.version %}{% set _ = facts.append(('Version', p.version)) %}{% endif %}
+      {%- if s.date(p.released_at) %}{% set _ = facts.append(('Released', s.date(p.released_at))) %}{% endif %}
+      {%- if p.beta %}{% set _ = facts.append(('Beta', p.beta)) %}{% endif %}
+      {%- if p.language %}{% set _ = facts.append(('Language', p.language)) %}{% endif %}
+      {%- if p.license %}{% set _ = facts.append(('License', p.license)) %}{% endif %}
+      {%- if p.stars %}{% set _ = facts.append(('Stars', s.compact(p.stars))) %}{% endif %}
+      {%- if facts %}
+      <dl class="facts">
+        {%- for label, value in facts %}<div class="facts__item"><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+      </dl>
+      {%- endif %}
+      {%- endif %}
+    </div>
+    {%- if pp.show_screenshot and p.screenshot %}
+    <figure class="shot">
+      <div class="shot__stage" data-tilt>
+        {{ picture(p.screenshot, p.screenshot_dark, p.name ~ ' screenshot', 'shot__img', 'data-zoom', 'eager') }}
+      </div>
+    </figure>
+    {%- endif %}
+  </section>
+
+  {%- if p.features %}
+  <section class="section">
+    <div class="container">
+      {%- if pp.features_title %}<div class="section__head"><h2 class="section__title">{{ s.fill(pp.features_title) }}</h2></div>{% endif %}
+      <div class="grid grid--{{ 3 if p.features|length is divisibleby 3 and p.features|length < 12 else 4 }}">
+        {%- for f in p.features %}
+        <article class="card reveal-me">
+          {%- if f.icon %}<div class="card__icon" style="--c: var(--c-{{ f.color }}, var(--p)); --ci: var(--c-{{ f.color }}-ink, var(--p-ink))">{{ s.icon(f.icon) }}</div>{% endif %}
+          <h3>{{ f.title }}</h3>
+          <div class="card__body">{{ s.md(f.body_md) }}</div>
+        </article>
+        {%- endfor %}
+      </div>
+    </div>
+  </section>
+  {%- endif %}
+
+  {%- set about = p.description if p.description and p.description|length >= 320 else '' %}
+  {%- set readme = p.readme_html if pp.show_readme and not about else '' %}
+  {%- if about or readme %}
+  <section class="section section--tint">
+    <div class="container narrow">
+      {%- if pp.about_title %}<h2 class="section__title about__title reveal-me">{{ s.fill(pp.about_title) }}</h2>{% endif %}
+      <div class="prose about reveal-me">{% if about %}{{ s.md(about) }}{% else %}{{ readme|safe }}{% endif %}</div>
+    </div>
+  </section>
+  {%- endif %}
+
+  {%- set rels = p.releases[:pp.releases_count] if pp.releases_count else [] %}
+  {%- if rels %}
+  <section class="section">
+    <div class="container narrow">
+      {%- if pp.releases_title %}<h2 class="section__title about__title reveal-me">{{ s.fill(pp.releases_title) }}</h2>{% endif %}
+      <ol class="releases">
+        {%- for r in rels %}
+        <li class="release reveal-me">
+          <div class="release__head">
+            <h3 class="release__version">{{ r.version or r.name }}</h3>
+            {%- if r.channel == 'beta' %}<span class="release__chip">beta</span>{% endif %}
+            {%- if s.date(r.published_at) %}<time class="release__date" datetime="{{ r.published_at }}">{{ s.date(r.published_at) }}</time>{% endif %}
+          </div>
+          {%- if r.notes_md %}<div class="prose release__notes">{{ s.md(r.notes_md) }}</div>{% endif %}
+        </li>
+        {%- endfor %}
+      </ol>
+    </div>
+  </section>
+  {%- endif %}
+
+  {%- set others = s.other_projects() %}
+  {%- if pp.more_title and others %}
+  <section class="section section--tint project-grid">
+    <div class="container">
+      <div class="section__head"><h2 class="section__title">{{ s.fill(pp.more_title) }}</h2></div>
+      <ul class="tiles tiles--3">
+        {%- for o in others %}
+        <li class="tile reveal-me" style="{{ project_vars(s, o) }}">
+          <a class="tile__link" href="{{ s.project_href(o) }}"{% if o.external %} target="_blank" rel="noopener"{% endif %}>
+            {{ project_icon(s, o, 'tile__icon', 64) }}
+            <span class="tile__text"><span class="tile__name">{{ o.name }}</span>
+              {%- if o.tagline %}<span class="tile__desc">{{ o.tagline }}</span>{% endif %}</span>
+            <svg class="tile__arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>
+          </a>
+        </li>
+        {%- endfor %}
+      </ul>
+    </div>
+  </section>
+  {%- endif %}
+</main>
+{% endblock %}

@@ -35,12 +35,13 @@ def test_every_problem_is_reported_with_its_path():
     doc["theme"]["light"]["accent"] = "blue"
     doc["sections"][0]["title"] = "two\nlines"
     doc["sections"].append(dict(doc["sections"][0]))
+    copy_at = len(doc["sections"]) - 1
     doc["pages"][0]["slug"] = "admin"
     doc["nav"]["unknown"] = 1
     with pytest.raises(site_schema.Invalid) as err:
         site_schema.validate(doc)
     paths = {e["path"] for e in err.value.errors}
-    assert {"$.theme.light.accent", "$.sections[0].title", "$.sections[10].id", "$.pages[0].slug",
+    assert {"$.theme.light.accent", "$.sections[0].title", f"$.sections[{copy_at}].id", "$.pages[0].slug",
             "$.nav.unknown"} <= paths
 
 
@@ -55,7 +56,7 @@ def test_the_feature_cards_introduction_has_no_length_limit():
 def test_a_partial_document_takes_defaults():
     doc = site_schema.validate({"app": {"name": "Hello"}})
     assert doc["app"]["name"] == "Hello" and doc["theme"]["font_size"] == 16
-    assert [s["type"] for s in doc["sections"]][:2] == ["hero", "features"]
+    assert [s["type"] for s in doc["sections"]][:3] == ["hero", "showcase", "projects"]
 
 
 def test_changes_go_to_the_draft_until_published(client, csrf, admin):
@@ -157,7 +158,7 @@ def test_a_feature_card_link_sits_at_its_foot(client, csrf, admin):
         {"icon": "bolt", "color": "blue", "title": "C", "body": "z", "link_label": "", "link_url": "https://example.org"},
     ]}, headers=h(csrf))
     body = client.get("/admin/preview").data.decode()
-    assert '<a class="card__link" href="#install" data-install-open>Get it&nbsp;→</a>' in body
+    assert '<a class="card__link" href="#install">Get it&nbsp;→</a>' in body
     assert '<a class="card__link" href="https://example.org" target="_blank" rel="noopener">Docs&nbsp;→</a>' in body
     assert body.count('class="card__link"') == 2
 
@@ -273,10 +274,6 @@ def test_uploaded_svg_is_served_sandboxed(client, csrf, admin):
     assert "sandbox" in resp.headers["Content-Security-Policy"]
 
 
-def test_install_dialog_without_a_release(client, admin):
-    assert b"has no release yet" in client.get("/").data
-
-
 def test_schema_endpoint_describes_every_section_type(client, admin):
     schema = client.get("/api/v1/site/schema").get_json()
     assert set(schema["section_types"]) == set(site_schema.SECTION_TYPES)
@@ -293,7 +290,7 @@ def test_the_hero_can_fade_into_the_page(client, csrf, admin):
     resp = client.patch("/api/v1/site/sections/top", json={"fade": True, "fade_length": 300}, headers=h(csrf))
     assert resp.status_code == 200, resp.get_json()
     page = client.get("/admin/preview").data.decode()
-    assert 'class="hero hero--fade"' in page and 'style="--hero-fade-len: 300px"' in page
+    assert 'hero--fade' in page and 'style="--hero-fade-len: 300px"' in page
 
     too_long = client.patch("/api/v1/site/sections/top", json={"fade_length": 5000}, headers=h(csrf))
     assert too_long.status_code == 422

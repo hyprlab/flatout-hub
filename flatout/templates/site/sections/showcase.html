@@ -1,0 +1,50 @@
+{% from "site/macros.html" import head, project_icon, project_vars, project_meta, picture %}
+{#- Each project on a surface of its own color. "mixed" sets the first one
+    wide and the rest in pairs, "pairs" every one in pairs, "wide" every one
+    wide; a project left without a partner at the end goes wide. -#}
+{%- set shown = s.projects_for(sec) %}
+{%- set layout = sec.layout or 'mixed' %}
+<section id="{{ sec.id }}" class="section showcase{% if sec.tinted %} section--tint{% endif %}" data-section="{{ sec.id }}">
+  <div class="container">
+    {{ head(s, sec) }}
+    <div class="surfaces">
+      {%- for p in shown %}
+      {%- set i, n = loop.index0, shown|length %}
+      {%- if layout == 'wide' %}{% set wide = true %}
+      {%- elif layout == 'pairs' %}{% set wide = i == n - 1 and n is odd %}
+      {%- else %}{% set wide = i == 0 or (i == n - 1 and (n - 1) is odd) %}{% endif %}
+      {%- set shot = p.screenshot if wide and sec.show_screenshot else '' %}
+      <article class="surface{% if wide %} surface--wide{% endif %}{% if shot %} surface--shot{% endif %}{% if not p.visible %} is-hidden-project{% endif %} reveal-me"
+               style="{{ project_vars(s, p) }}" data-surface>
+        <div class="surface__light" aria-hidden="true"></div>
+        <div class="surface__body">
+          <a class="surface__icon-link" href="{{ s.project_href(p) }}"{% if p.external %} target="_blank" rel="noopener"{% endif %} tabindex="-1" aria-hidden="true">
+            {{ project_icon(s, p, 'surface__icon', 112) }}
+          </a>
+          <h3 class="surface__name"><a href="{{ s.project_href(p) }}"{% if p.external %} target="_blank" rel="noopener"{% endif %}>{{ p.name }}</a></h3>
+          {%- set line = p.headline or p.tagline %}
+          {%- if line %}<p class="surface__headline">{{ line }}</p>{% endif %}
+          {%- if p.tagline and p.tagline != line %}<p class="surface__tagline">{{ p.tagline }}</p>{% endif %}
+          <div class="surface__actions">
+            <a class="btn surface__btn surface__btn--solid" href="{{ s.project_href(p) }}"{% if p.external %} target="_blank" rel="noopener"{% endif %}>
+              {{- s.fill(sec.learn_label) or 'Learn more' }}<svg class="btn__arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></a>
+            {%- if sec.site_label and p.site_url and p.href != p.site_url %}
+            <a class="btn surface__btn surface__btn--clear" href="{{ p.site_url }}" target="_blank" rel="noopener">{{ s.fill(sec.site_label) }}</a>
+            {%- endif %}
+          </div>
+          {%- if sec.show_meta %}{{ project_meta(s, p, 'surface__meta') }}{% endif %}
+        </div>
+        <div class="surface__art" aria-hidden="true">
+          {%- if shot %}
+          <div class="surface__shot" data-parallax="0.6">
+            {{ picture(shot, p.screenshot_dark, '', 'surface__shot-img', '', 'lazy') }}
+          </div>
+          {%- else %}
+          <div class="surface__hero-icon" data-parallax="{{ 1 if wide else 0.5 }}">{{ project_icon(s, p, 'surface__big-icon', 320) }}</div>
+          {%- endif %}
+        </div>
+      </article>
+      {%- endfor %}
+    </div>
+  </div>
+</section>

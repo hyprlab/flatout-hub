@@ -46,14 +46,14 @@ def _int(name: str, default: int) -> int:
 
 
 class Config:
-    APP_NAME = os.environ.get("APP_NAME", "Flatout")
-    APP_TAGLINE = os.environ.get("APP_TAGLINE", "A self-hosted Flatpak, AppImage, DEB, RPM, macOS and Windows repo builder")
+    APP_NAME = os.environ.get("APP_NAME", "Flatout Hub")
+    APP_TAGLINE = os.environ.get("APP_TAGLINE", "A self-hosted homepage for a developer's apps")
     # Where the About section's Source link points. Empty hides the link.
-    SOURCE_URL = os.environ.get("SOURCE_URL", "https://github.com/hyprlab/flatout")
+    SOURCE_URL = os.environ.get("SOURCE_URL", "https://github.com/hyprlab/flatout-hub")
 
     SECRET_KEY = _secret_key()
     SQLALCHEMY_DATABASE_URI = os.environ.get(
-        "DATABASE_URL", f"sqlite:///{DATA_DIR / 'flatout.db'}"
+        "DATABASE_URL", f"sqlite:///{DATA_DIR / 'hub.db'}"
     )
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
@@ -79,16 +79,22 @@ class Config:
     TURNSTILE_SITE_KEY = os.environ.get("TURNSTILE_SITE_KEY", "")
     TURNSTILE_SECRET_KEY = os.environ.get("TURNSTILE_SECRET_KEY", "")
 
-    # The largest upload accepted, in megabytes: a Flatpak bundle with its
-    # runtime extensions can be large.
-    MAX_UPLOAD_MB = _int("MAX_UPLOAD_MB", 2048)
+    # The largest upload accepted, in megabytes: an image, a font, or a piece
+    # of a backup being restored.
+    MAX_UPLOAD_MB = _int("MAX_UPLOAD_MB", 512)
     MAX_CONTENT_LENGTH = MAX_UPLOAD_MB * 1024 * 1024
 
     # ——— Fresh-install defaults; an admin overrides these at runtime ———
     # Accounts are for the people who run the site, so sign-up starts closed.
     ALLOW_REGISTRATION = _flag("ALLOW_REGISTRATION", "0")
-    # Housekeeping cadence, in minutes (pruning old stats). 0 turns it off.
-    WORKER_MINUTES = _int("WORKER_MINUTES", 60)
+    # How often, in minutes, the Hub checks GitHub and the projects' sites
+    # for changes. 0 turns the periodic check off; webhooks still work.
+    WORKER_MINUTES = _int("WORKER_MINUTES", 30)
+    # The GitHub account (a user or an organization) whose repositories the
+    # Hub lists, and a token for a higher rate limit and private details.
+    # Both can be set in the admin instead, which wins.
+    GITHUB_USER = os.environ.get("GITHUB_USER", "")
+    GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "")
 
     # Last, so the lines above still see the module's Path.
     DATA_DIR = str(DATA_DIR)

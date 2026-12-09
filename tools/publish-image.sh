@@ -14,7 +14,7 @@ cd "$(dirname "$0")/.."
 VERSION="${1:?usage: tools/publish-image.sh X.Y.Z[-beta.N]}"
 TAG="v$VERSION"
 PKG=$(ls */__init__.py | grep -vE '^(tests|tools)/' | head -1 | cut -d/ -f1)
-IMAGE="${IMAGE:-hyprlab/$PKG}"
+IMAGE="${IMAGE:-hyprlab/flatout-hub}"
 PLATFORMS="${PLATFORMS:-linux/amd64}"
 
 git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || { echo "no tag $TAG" >&2; exit 1; }

@@ -1,12 +1,28 @@
-{% from "site/macros.html" import button, download, picture %}
+{% from "site/macros.html" import button, picture, project_icon %}
 {%- set side = sec.get('layout') == 'side' and sec.screenshot %}
+{#- Where the floating icons sit: across the hero's sides, as left/top
+    percentages and a size, so the headline keeps the middle. -#}
+{%- set slots = [(9, 26, 92), (88, 22, 104), (17, 70, 72), (82, 68, 80), (4, 50, 56), (95, 46, 60),
+                 (25, 14, 48), (73, 12, 52), (28, 88, 54), (70, 88, 58)] %}
 <section id="{{ sec.id }}" class="hero{% if sec.screenshot %} hero--shot{% endif %}{% if sec.fade %} hero--fade{% endif %}
   {%- if sec.get('background', 'flat') != 'flat' %} hero--{{ sec.background }}{% endif %}{% if side %} hero--side{% endif %}" data-section="{{ sec.id }}"
   {%- if sec.fade %} style="--hero-fade-len: {{ sec.fade_length|int }}px"{% endif %}>
+  {%- set floating = s.all_projects[:slots|length] if sec.get('orbit') else [] %}
+  {%- if floating %}
+  <div class="orbit" aria-hidden="true" data-orbit>
+    {%- for p in floating %}
+    {%- set x, y, size = slots[loop.index0] %}
+    <a class="orbit__item" href="{{ s.project_href(p) }}" tabindex="-1" title="{{ p.name }}"
+       style="--x: {{ x }}%; --y: {{ y }}%; --size: {{ size }}px; --depth: {{ (size / 104)|round(2) }}; --i: {{ loop.index0 }}">
+      {{ project_icon(s, p, 'orbit__icon', size, 'eager') }}
+    </a>
+    {%- endfor %}
+  </div>
+  {%- endif %}
   {%- if side %}<div class="container hero__side">{% endif %}
   <div class="{% if not side %}container {% endif %}hero__inner">
     {%- if sec.show_icon %}
-    <div class="hero__art"><img class="hero__icon" src="{{ s.icon_url }}" alt="{{ s.fill(s.doc.app.name) }} app icon" width="260" height="260"></div>
+    <div class="hero__art"><img class="hero__icon" src="{{ s.icon_url }}" alt="{{ s.fill(s.doc.app.name) }}" width="260" height="260"></div>
     {%- endif %}
     {%- if sec.announcement.text %}
     <p class="hero__pill"><span>{{ s.md_inline(sec.announcement.text) }}</span>
@@ -15,7 +31,6 @@
     {%- if sec.title %}<h1 class="hero__title">{{ s.emphasis(sec.title) }}</h1>{% endif %}
     {%- if sec.subtitle %}<p class="hero__sub">{{ s.md_inline(sec.subtitle) }}</p>{% endif %}
     <div class="hero__actions">
-      {%- if sec.download_label %}{{ download(s, sec.download_label) }}{% endif %}
       {%- for b in sec.buttons %}{{ button(s, b) }}{% endfor %}
     </div>
     {%- set badges = sec.badges|selectattr('text')|list %}

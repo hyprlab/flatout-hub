@@ -1,0 +1,163 @@
+"""Projects: the API, the merge of hand-set values over synced ones, the
+public feed, and the pages that show them. Nothing here reaches the network:
+the sync's fetches are replaced (see test_sync.py for those)."""
+import json
+
+import pytest
+
+from flatout import jobs, projects
+from flatout.models import Project, db
+
+
+def h(token):
+    return {"X-CSRF": token}
+
+
+def add(client, csrf, **body):
+    resp = client.post("/api/v1/projects", json=body, headers=h(csrf))
+    assert resp.status_code == 201, resp.get_json()
+    return resp.get_json()["project"]
+
+
+def give(app, pid, **synced):
+    """Put synced data on a project as a sync would have."""
+    with app.app_context():
+        p = db.session.get(Project, pid)
+        p.synced = json.dumps(synced)
+        db.session.commit()
+
+
+GH = {"name": "garage-logbook", "full_name": "me/garage-logbook", "description": "A car maintenance tracker",
+      "html_url": "https://github.com/me/garage-logbook", "homepage": "", "stars": 1234, "forks": 3,
+      "language": "Python", "topics": [], "license": "AGPL-3.0", "archived": False, "fork": False,
+      "private": False, "default_branch": "main", "pushed_at": "2026-12-01T10:00:00Z", "created_at": ""}
+CARD = {"kind": "flatout", "name": "Garage", "tagline": "Every car, every service", "headline": "Keep your cars running",
+        "subtitle": "A short line under it.", "icon": "https://garage.example.org/media/icon.png",
+        "screenshot": "https://garage.example.org/media/shot.png", "screenshot_dark": "",
+        "theme": {"light": {"hero": "#123456", "button": "#fec11e"}, "dark": {"hero": "#0a1a2a"}},
+        "stable": {"version": "1.4.0", "published_at": "2026-11-30T12:00:00Z"}, "beta": None,
+        "recent": [{"version": "1.4.0", "channel": "stable", "published_at": "2026-11-30T12:00:00Z",
+                    "notes_md": "- Faster"}],
+        "formats": ["flatpak"], "features": [{"title": "Reminders", "body_md": "On time", "icon": "bolt",
+                                              "color": "blue"}], "source_url": "https://github.com/me/garage-logbook"}
+
+
+@pytest.fixture()
+def no_sync(monkeypatch):
+    """Projects are added without the sync job running."""
+    monkeypatch.setattr(jobs, "_wake", type("W", (), {"set": lambda self: None, "wait": lambda *a, **k: None,
+                                                      "clear": lambda self: None})())
+
+
+def test_a_project_is_added_from_its_repository(client, csrf, admin, no_sync):
+    p = add(client, csrf, github_repo="https://github.com/me/garage-logbook")
+    assert p["slug"] == "garage-logbook" and p["github_repo"] == "me/garage-logbook"
+    assert p["name"] == "garage-logbook" and p["visible"] and p["featured"]
+    assert p["job"]["kind"] == "sync" and p["job"]["status"] == "queued"
+    again = client.post("/api/v1/projects", json={"github_repo": "me/garage-logbook"}, headers=h(csrf))
+    assert again.status_code == 409
+    assert client.post("/api/v1/projects", json={}, headers=h(csrf)).status_code == 400
+
+
+def test_values_come_from_the_card_then_the_repository_then_by_hand(app, client, csrf, admin, no_sync):
+    p = add(client, csrf, github_repo="me/garage-logbook")
+    give(app, p["id"], github=GH)
+    v = client.get(f"/api/v1/projects/{p['id']}").get_json()["project"]
+    assert v["name"] == "Garage Logbook" and v["tagline"] == "A car maintenance tracker"
+    assert v["stars"] == 1234 and v["language"] == "Python" and v["color"].startswith("#")
+
+    give(app, p["id"], github=GH, site=CARD)
+    v = client.get(f"/api/v1/projects/{p['id']}").get_json()["project"]
+    assert v["name"] == "Garage" and v["headline"] == "Keep your cars running"
+    assert v["color"] == "#123456" and v["color_dark"] == "#0a1a2a" and v["accent"] == "#fec11e"
+    assert v["version"] == "1.4.0" and v["features"][0]["title"] == "Reminders"
+
+    resp = client.patch(f"/api/v1/projects/{p['id']}", json={"overrides": {"name": "Garage Pro", "color": "#ff0000"}},
+                        headers=h(csrf))
+    v = resp.get_json()["project"]
+    assert v["name"] == "Garage Pro" and v["color"] == "#ff0000" and v["sources"]["name"] == "Garage"
+    v = client.patch(f"/api/v1/projects/{p['id']}", json={"overrides": {"name": ""}},
+                     headers=h(csrf)).get_json()["project"]
+    assert v["name"] == "Garage" and v["color"] == "#ff0000"
+
+
+def test_a_plain_websites_title_doesnt_beat_the_repository(app, client, csrf, admin, no_sync):
+    p = add(client, csrf, github_repo="me/garage-logbook")
+    give(app, p["id"], github=GH, site={"kind": "web", "name": "My blog", "tagline": "Posts", "icon": "",
+                                        "theme": {}})
+    v = client.get(f"/api/v1/projects/{p['id']}").get_json()["project"]
+    assert v["name"] == "Garage Logbook" and v["tagline"] == "A car maintenance tracker"
+
+
+def test_changes_are_checked_whole(client, csrf, admin, no_sync):
+    p = add(client, csrf, github_repo="me/app")
+    resp = client.patch(f"/api/v1/projects/{p['id']}", json={
+        "slug": "admin", "link_to": "elsewhere", "overrides": {"color": "red", "nope": "x"}}, headers=h(csrf))
+    assert resp.status_code == 422
+    paths = {e["path"] for e in resp.get_json()["errors"]}
+    assert {"$.slug", "$.link_to", "$.overrides.color", "$.overrides.nope"} <= paths
+    assert client.get(f"/api/v1/projects/{p['id']}").get_json()["project"]["slug"] == "app"
+    assert client.patch(f"/api/v1/projects/{p['id']}", json={"slug": "privacy"},
+                        headers=h(csrf)).status_code == 422   # a page has it
+
+
+def test_remove_restore_and_order(client, csrf, admin, no_sync):
+    a, b = add(client, csrf, github_repo="me/a"), add(client, csrf, github_repo="me/b")
+    assert client.delete(f"/api/v1/projects/{a['id']}", headers=h(csrf)).status_code == 200
+    listed = client.get("/api/v1/projects").get_json()
+    assert [p["slug"] for p in listed["projects"]] == ["b"] and listed["removed"][0]["id"] == a["id"]
+    client.post(f"/api/v1/projects/{a['id']}/restore", headers=h(csrf))
+    assert client.post("/api/v1/projects/order", json={"ids": [a["id"]]}, headers=h(csrf)).status_code == 400
+    client.post("/api/v1/projects/order", json={"ids": [a["id"], b["id"]]}, headers=h(csrf))
+    assert [p["slug"] for p in client.get("/api/v1/projects").get_json()["projects"]] == ["a", "b"]
+
+
+def test_where_a_projects_buttons_go(app, client, csrf, admin, no_sync):
+    p = add(client, csrf, github_repo="me/garage-logbook", site_url="https://garage.example.org")
+    give(app, p["id"], github=GH)
+    v = client.get(f"/api/v1/projects/{p['id']}").get_json()["project"]
+    assert v["href"] == "/garage-logbook" and v["site_url"] == "https://garage.example.org"
+    for link_to, href in (("site", "https://garage.example.org"), ("github", "https://github.com/me/garage-logbook")):
+        v = client.patch(f"/api/v1/projects/{p['id']}", json={"link_to": link_to}, headers=h(csrf)).get_json()["project"]
+        assert v["href"] == href and v["external"]
+
+
+def test_the_public_feed(app, client, csrf, admin, no_sync):
+    p = add(client, csrf, github_repo="me/garage-logbook")
+    give(app, p["id"], github=GH, site=CARD)
+    hidden = add(client, csrf, github_repo="me/secret")
+    client.patch(f"/api/v1/projects/{hidden['id']}", json={"visible": False}, headers=h(csrf))
+    resp = app.test_client().get("/api/v1/public/projects")
+    assert resp.headers["Access-Control-Allow-Origin"] == "*"
+    data = resp.get_json()
+    assert [x["name"] for x in data["projects"]] == ["Garage"]
+    assert data["projects"][0]["url"] == "http://localhost/garage-logbook"
+    assert data["projects"][0]["icon"] == CARD["icon"] and data["hub"]["name"]
+    assert app.test_client().get("/projects.json").get_json() == data
+
+
+def test_the_homepage_and_a_project_page(app, client, csrf, admin, no_sync):
+    p = add(client, csrf, github_repo="me/garage-logbook")
+    give(app, p["id"], github=GH, site=CARD)
+    client.post("/api/v1/site/publish", json={}, headers=h(csrf))
+    client.patch("/api/v1/site/status", json={"status": "published"}, headers=h(csrf))
+    visitor = app.test_client()
+    home = visitor.get("/").data.decode()
+    assert 'class="surface surface--wide' in home and "Keep your cars running" in home
+    assert 'href="/garage-logbook"' in home and "data-projects" in home
+    page = visitor.get("/garage-logbook")
+    text = page.data.decode()
+    assert page.status_code == 200 and "Keep your cars running" in text
+    assert "--hero-bg: #123456" in text and "Reminders" in text and "1.4.0" in text
+    assert "https://garage.example.org/media/shot.png" in text
+
+    client.patch(f"/api/v1/projects/{p['id']}", json={"visible": False}, headers=h(csrf))
+    assert visitor.get("/garage-logbook").status_code == 404
+    assert "Hidden: only you see this page" in client.get("/admin/preview/garage-logbook").data.decode()
+
+
+def test_a_page_cant_take_a_projects_address(app, client, csrf, admin, no_sync):
+    add(client, csrf, github_repo="me/privacy-tool")
+    with app.app_context():
+        assert projects.free_slug("privacy", {"privacy"}) == "privacy-2"
+        assert projects.slug_problem("privacy-tool", None, set()) == "/privacy-tool is used by another project."

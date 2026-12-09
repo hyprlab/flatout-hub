@@ -11,7 +11,7 @@
         {%- set href = s.link(card.get('link_url')) %}
         {%- if href and card.get('link_label') %}
         <a class="card__link" href="{{ href }}"
-          {%- if href == '#install' %} {{ s.install_open() }}{% elif href.startswith('http') %} target="_blank" rel="noopener"{% endif %}>{{ s.fill(card.link_label) }}&nbsp;→</a>
+          {%- if href.startswith('http') %} target="_blank" rel="noopener"{% endif %}>{{ s.fill(card.link_label) }}&nbsp;→</a>
         {%- endif %}
       </article>
       {%- endfor %}

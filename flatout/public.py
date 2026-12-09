@@ -1,4 +1,5 @@
-"""The public site: the homepage, the owner's pages, and uploaded media.
+"""The public site: the homepage, the project pages, the owner's pages, and
+uploaded media.
 
 Everything here renders the live site document (site.py). The admin's preview
 uses the same templates with the draft (admin.preview).
@@ -33,33 +34,19 @@ def render_page(doc: dict, slug: str, preview: bool = False):
     page = next((p for p in doc["pages"] if p["slug"] == slug and (p["published"] or preview)), None)
     if page is None:
         return None
+    return render_template("site/page.html", s=_renderer(doc, preview), page=page)
+
+
+def render_project(doc: dict, slug: str, preview: bool = False):
+    """A project's page, or None when no visible project has this address.
+    The preview shows hidden projects too, so a page can be checked first."""
+    from . import projects
+    p = projects.by_slug(slug)
+    if p is None or not (p.visible or preview):
+        return None
     s = _renderer(doc, preview)
-    if page.get("kind") == "releases":
-        return _release_notes(s, page)
-    return render_template("site/page.html", s=s, page=page)
-
-
-def _release_notes(s: "site.Renderer", page: dict):
-    """A release notes page: its text, then every release and its notes,
-    filtered by channel and sorted by version, both from the address
-    (?channel=, ?sort=) so a view can be linked. It starts on the channel
-    the What's new section shows."""
-    from . import releases
-    entries = releases.release_notes()
-    has_beta = any(e["channel"] == "beta" for e in entries)
-    has_stable = any(e["channel"] == "stable" for e in entries)
-    channel = request.args.get("channel", "")
-    if channel not in ("all", "stable", "beta"):
-        stable_only = s.releases_section().get("channel", "stable") == "stable"
-        channel = "stable" if stable_only and has_stable else "all"
-    if not has_beta:
-        channel = "all"
-    sort = "oldest" if request.args.get("sort") == "oldest" else "newest"
-    shown = [e for e in entries if channel == "all" or e["channel"] == channel]
-    if sort == "oldest":
-        shown.reverse()
-    return render_template("site/release_notes.html", s=s, page=page, entries=shown, channel=channel,
-                           sort=sort, has_beta=has_beta)
+    s.set_project(projects.view(p))
+    return render_template("site/project.html", s=s, p=s.project, project_page=True)
 
 
 def visitor_status() -> str | None:
@@ -72,10 +59,9 @@ def visitor_status() -> str | None:
 
 
 def render_status(state: str, follow_redirect: bool = True):
-    """The maintenance, coming-soon or repository page, in the site's own
-    theme. With the site off and an address to send visitors to, a redirect
-    there instead (but not for the admin's preview of the page)."""
-    from . import releases
+    """The maintenance, coming-soon or off page, in the site's own theme.
+    With the site off and an address to send visitors to, a redirect there
+    instead (but not for the admin's preview of the page)."""
     page = site.status_pages()[state]
     if state == "off" and page["redirect"] and follow_redirect:
         resp = redirect(page["redirect"], 302)
@@ -83,8 +69,7 @@ def render_status(state: str, follow_redirect: bool = True):
         return resp
     doc = site.get("live")
     s = site.Renderer(doc)
-    repo = releases.public_info(doc, site.base_url()) if state == "off" and page["install_note"] else None
-    resp = make_response(render_template("site/status.html", s=s, state=state, page=page, repo=repo))
+    resp = make_response(render_template("site/status.html", s=s, state=state, page=page))
     if state == "maintenance":
         # 503 with Retry-After: search engines keep the site's pages rather
         # than indexing "back soon" or dropping them.
@@ -113,7 +98,9 @@ def _gate():
         state = visitor_status()
         if state == "off" and request.endpoint == "public.page":
             slug = (request.view_args or {}).get("slug")
-            if not any(p["slug"] == slug and p["published"] for p in site.get("live")["pages"]):
+            from . import projects
+            if not any(p["slug"] == slug and p["published"] for p in site.get("live")["pages"]) \
+                    and projects.by_slug(slug) is None:
                 return None   # nothing here: the 404 handler answers with the page, as a 404
         if state:
             return render_status(state)
@@ -156,8 +143,9 @@ def robots():
 def sitemap():
     base = site.base_url()
     doc = site.get("live")
-    from .docs import sitemap_urls
-    urls = [base + "/"] + [f"{base}/{p['slug']}" for p in doc["pages"] if p["published"]] + sitemap_urls(doc, base)
+    from . import projects
+    urls = [base + "/"] + [f"{base}/{p.slug}" for p in projects.ordered()] \
+        + [f"{base}/{p['slug']}" for p in doc["pages"] if p["published"]]
     if site.status() != "published":
         urls = []
     body = "".join(f"<url><loc>{_xml_escape(u)}</loc></url>" for u in urls)
@@ -167,14 +155,23 @@ def sitemap():
     )
 
 
-# Werkzeug ranks fixed routes (/admin, /healthz) above this one, and page
-# slugs can't take a name Flatout uses (site_schema.RESERVED_SLUGS).
+# Werkzeug ranks fixed routes (/admin, /healthz) above this one, and slugs
+# can't take a name the Hub uses (site_schema.RESERVED_SLUGS). A project and
+# a page can't share a slug either; the project is looked for first.
 @bp.route("/<slug>")
 def page(slug):
-    resp = render_page(site.get("live"), slug)
+    doc = site.get("live")
+    resp = render_project(doc, slug) or render_page(doc, slug)
     if resp is None:
         abort(404)
     return resp
+
+
+@bp.route("/projects.json")
+def feed():
+    """The projects for scripts; the same as /api/v1/public/projects."""
+    from .api_projects import public_projects
+    return public_projects()
 
 
 def not_found_page():
@@ -185,7 +182,7 @@ def not_found_page():
         if state == "off":
             resp = render_status(state)
             if resp.status_code == 200:
-                resp.status_code = 404   # the repository page, but nothing is at this address
+                resp.status_code = 404   # the off page, but nothing is at this address
             return resp
         if state:
             return render_status(state)
@@ -195,13 +192,9 @@ def not_found_page():
         return None
 
 
-# Addresses that aren't the website: the admin and the API, and everything
-# Flatpak, dnf, apt, AppImage, Sparkle and WinSparkle clients fetch. A missing repository file
-# must stay a plain 404, never the site's page or a maintenance 503: clients
-# probe for optional files, and a 503 would fail their update.
-NOT_THE_SITE = ("/admin", "/api/", "/mcp", "/setup", "/login", "/register", "/logout",
-                "/repo/", "/flatpak/", "/rpm/", "/deb/", "/download/", "/appimage/", "/sparkle/", "/macos/",
-                "/winsparkle/", "/windows/", "/media/", "/static/")
+# Addresses that aren't the website: the admin, the API, webhooks and files.
+NOT_THE_SITE = ("/admin", "/api/", "/mcp", "/hooks/", "/setup", "/login", "/register", "/logout",
+                "/media/", "/static/")
 
 
 def is_public_path() -> bool:

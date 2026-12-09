@@ -1,6 +1,6 @@
 """Large files sent in pieces.
 
-A proxy in front of Flatout may cap request bodies (Cloudflare refuses
+A proxy in front of the Hub may cap request bodies (Cloudflare refuses
 anything over 100 MB), so a large file, a bundle or a backup, goes up in
 pieces of at most CHUNK_BYTES, each its own request, each retried on its own.
 

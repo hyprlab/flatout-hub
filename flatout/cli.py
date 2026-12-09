@@ -128,7 +128,7 @@ def restore_backup(source: Path, passphrase: str):
         import shutil
         for leftover in backups.restore_dir().glob("cli-*"):
             shutil.rmtree(leftover, ignore_errors=True)
-    click.echo(f"Restored the backup made {manifest.get('created_at', '')[:10]} by Flatout "
+    click.echo(f"Restored the backup made {manifest.get('created_at', '')[:10]} by Flatout Hub "
                f"{manifest.get('version')}. Restart the container, then sign in with an account from it.")
 
 

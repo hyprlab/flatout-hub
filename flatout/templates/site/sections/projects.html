@@ -1,0 +1,21 @@
+{% from "site/macros.html" import head, project_icon, project_vars, project_meta %}
+<section id="{{ sec.id }}" class="section project-grid{% if sec.tinted %} section--tint{% endif %}" data-section="{{ sec.id }}">
+  <div class="container">
+    {{ head(s, sec) }}
+    <ul class="tiles tiles--{{ sec.columns }}">
+      {%- for p in s.projects_for(sec) %}
+      <li class="tile reveal-me{% if not p.visible %} is-hidden-project{% endif %}" style="{{ project_vars(s, p) }}">
+        <a class="tile__link" href="{{ s.project_href(p) }}"{% if p.external %} target="_blank" rel="noopener"{% endif %}>
+          {{ project_icon(s, p, 'tile__icon', 64) }}
+          <span class="tile__text">
+            <span class="tile__name">{{ p.name }}</span>
+            {%- if p.tagline %}<span class="tile__desc">{{ p.tagline }}</span>{% endif %}
+            {%- if sec.show_meta %}{{ project_meta(s, p, 'tile__meta', version=false, language=true) }}{% endif %}
+          </span>
+          <svg class="tile__arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>
+        </a>
+      </li>
+      {%- endfor %}
+    </ul>
+  </div>
+</section>

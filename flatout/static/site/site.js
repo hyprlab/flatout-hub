@@ -2,8 +2,8 @@
  *
  * Sections, in order: the theme switch, the header that trims as the page
  * scrolls, the hero screenshot's tilt, scroll reveals, the screenshot
- * lightbox, the install dialog, copy buttons, the distro tabs, and the
- * footer's other projects. Each guards on the elements it needs.
+ * lightbox, copy buttons, and the projects menus. Each guards on the
+ * elements it needs. The project surfaces' motion is in hub.js.
  *
  * The editor's preview patches each change into the page instead of
  * reloading it (editor.js). For that it gets the page as the server sent it,
@@ -334,63 +334,6 @@
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !box.hidden) close(); });
   })();
 
-  /* ————— Install dialogs ————— */
-  // One per channel: #install-modal for the release, #install-modal-beta for
-  // the beta section's button (data-install-open="beta"). Each keeps its own
-  // picker; /#install and /#install-beta open them.
-  document.querySelectorAll(".modal[data-install-channel]").forEach(function (modal) {
-    var channel = modal.getAttribute("data-install-channel");
-    // The links that open it; /#install opens the beta's while there is
-    // only a beta (Renderer.install_channel).
-    var hashes = (modal.getAttribute("data-install-hashes") || "").split(" ").filter(Boolean);
-    var sfx = channel === "beta" ? "-beta" : "";
-    var dialog = modal.querySelector(".modal__scroll");
-    var lastFocus = null;
-
-    function open(e) {
-      if (e) e.preventDefault();
-      lastFocus = document.activeElement;
-      modal.hidden = false;
-      document.body.style.overflow = "hidden";
-      dialog.focus();
-    }
-    function close() {
-      modal.hidden = true;
-      document.body.style.overflow = "";
-      if (lastFocus && lastFocus.focus) lastFocus.focus();
-      if (hashes.indexOf(location.hash) >= 0) history.replaceState(null, "", location.pathname + location.search);
-    }
-    on("[data-install-open]", function (el) {
-      if ((el.getAttribute("data-install-open") === "beta") === (channel === "beta")) el.addEventListener("click", open);
-    });
-    modal.querySelectorAll("[data-install-close]").forEach(function (el) { el.addEventListener("click", close); });
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !modal.hidden) close(); });
-    // A link to /#install (or /#install-beta) opens it straight away.
-    if (hashes.indexOf(location.hash) >= 0) open();
-
-    // The format list: only the chosen format's instructions show. Every
-    // file has a button per machine, so nothing here needs the machine.
-    var methodInputs = modal.querySelectorAll('input[name="install-method' + sfx + '"]');
-    function render() {
-      var method = "";
-      methodInputs.forEach(function (el) { if (el.checked) method = el.value; });
-      if (!method) return;
-      modal.querySelectorAll(".how").forEach(function (sec) {
-        sec.hidden = sec.getAttribute("data-method") !== method;
-      });
-    }
-    methodInputs.forEach(function (el) { el.addEventListener("change", render); });
-    // A visitor on a Mac starts on the Mac app. An iPad says Macintosh too,
-    // but has a touch screen.
-    var onMac = /Macintosh|Mac OS X/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1);
-    // A Windows visitor starts on the Windows app; a phone never says Windows NT.
-    var onWindows = /Windows NT/.test(navigator.userAgent);
-    methodInputs.forEach(function (el) {
-      if ((onMac && el.value === "macos") || (onWindows && el.value === "windows")) el.checked = true;
-    });
-    render();
-  });
-
   /* ————— Copy buttons ————— */
   on("[data-copy]", function (btn) {
     btn.addEventListener("click", function () {
@@ -423,33 +366,6 @@
     try { document.execCommand("copy"); done(); } catch (err) {}
     document.body.removeChild(ta);
   }
-
-  /* ————— Distro tabs ————— */
-  // Click, or the left and right arrow keys, per group of tabs.
-  on("[data-tabs]", function (group) {
-    var tabs = Array.prototype.slice.call(group.querySelectorAll(".ostab"));
-    function select(tab) {
-      tabs.forEach(function (t) {
-        var on = t === tab;
-        t.classList.toggle("is-active", on);
-        t.setAttribute("aria-selected", on ? "true" : "false");
-        t.tabIndex = on ? 0 : -1;
-        var panel = document.getElementById(t.getAttribute("aria-controls"));
-        if (panel) { panel.classList.toggle("is-active", on); panel.hidden = !on; }
-      });
-    }
-    tabs.forEach(function (tab, i) {
-      tab.addEventListener("click", function () { select(tab); });
-      tab.addEventListener("keydown", function (e) {
-        var dir = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-        if (!dir) return;
-        e.preventDefault();
-        var next = tabs[(i + dir + tabs.length) % tabs.length];
-        next.focus();
-        select(next);
-      });
-    });
-  });
 
   /* ————— Other projects ————— */
   // The footer's button grows into a panel of the maker's other projects.
@@ -513,7 +429,7 @@
   });
 })();
 
-/* ————— Documentation and code (docs.py) ————— */
+/* ————— Code in Markdown (a README, a release's notes) ————— */
 (function () {
   "use strict";
 
@@ -584,151 +500,4 @@
     pre.appendChild(btn);
   });
 
-  var docs = document.querySelector("[data-docs]");
-  if (!docs) return;
-
-  /* The sidebar as a drawer on phones. */
-  var side = document.querySelector("[data-docs-side]");
-  var scrim = document.querySelector("[data-docs-scrim]");
-  var menuBtn = document.querySelector("[data-docs-menu]");
-  function drawer(open) {
-    side.classList.toggle("is-open", open);
-    scrim.hidden = !open;
-    if (menuBtn) menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
-  }
-  if (menuBtn) menuBtn.addEventListener("click", function () { drawer(!side.classList.contains("is-open")); });
-  scrim.addEventListener("click", function () { drawer(false); });
-
-  /* On this page: the heading being read is marked. */
-  var links = Array.prototype.slice.call(document.querySelectorAll("[data-toc-link]"));
-  if (links.length && "IntersectionObserver" in window) {
-    var byId = {};
-    links.forEach(function (a) { byId[a.getAttribute("href").slice(1)] = a; });
-    var visible = {};
-    var observer = new IntersectionObserver(function (entries) {
-      entries.forEach(function (e) { visible[e.target.id] = e.isIntersecting; });
-      var current = null;
-      links.some(function (a) {
-        var id = a.getAttribute("href").slice(1);
-        if (visible[id]) { current = a; return true; }
-        return false;
-      });
-      if (current) links.forEach(function (a) { a.classList.toggle("is-active", a === current); });
-    }, { rootMargin: "0px 0px -70% 0px" });
-    Object.keys(byId).forEach(function (id) {
-      var h = document.getElementById(id);
-      if (h) observer.observe(h);
-    });
-  }
-
-  /* Search: the index is fetched the first time it opens. */
-  var dialog = document.getElementById("docs-search");
-  var input = dialog.querySelector("[data-docs-search-input]");
-  var list = dialog.querySelector("[data-docs-search-results]");
-  var empty = dialog.querySelector("[data-docs-search-empty]");
-  var index = null, hits = [], chosen = 0, opener = null;
-
-  function load() {
-    if (index) return Promise.resolve(index);
-    return fetch(docs.getAttribute("data-search-url"), { credentials: "same-origin" })
-      .then(function (r) { return r.json(); })
-      .then(function (data) { index = data; return data; });
-  }
-  function terms(q) { return q.toLowerCase().split(/\s+/).filter(Boolean); }
-  function score(item, words) {
-    var total = 0, title = item.title.toLowerCase(), text = (item.summary + " " + item.text).toLowerCase();
-    for (var i = 0; i < words.length; i++) {
-      var w = words[i], s = 0;
-      if (title.indexOf(w) !== -1) s += 10;
-      item.headings.forEach(function (h) { if (h.text.toLowerCase().indexOf(w) !== -1) s += 4; });
-      if (text.indexOf(w) !== -1) s += 1;
-      if (!s) return 0;
-      total += s;
-    }
-    return total;
-  }
-  function anchorFor(item, words) {
-    var h = item.headings.filter(function (h) {
-      var t = h.text.toLowerCase();
-      return words.some(function (w) { return t.indexOf(w) !== -1; });
-    })[0];
-    return h ? { url: item.url + "#" + h.id, where: h.text } : { url: item.url, where: "" };
-  }
-  function snippet(item, words) {
-    var text = item.text, lower = text.toLowerCase(), at = -1;
-    words.some(function (w) { at = lower.indexOf(w); return at !== -1; });
-    if (at === -1) return item.summary;
-    var start = Math.max(0, at - 50);
-    return (start ? "…" : "") + text.slice(start, at + 110) + "…";
-  }
-  function mark(text, words) {
-    var out = escapeHtml(text);
-    words.forEach(function (w) {
-      var safe = escapeHtml(w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      out = out.replace(new RegExp("(" + safe + ")", "gi"), "<mark>$1</mark>");
-    });
-    return out;
-  }
-  function render() {
-    var words = terms(input.value);
-    list.innerHTML = "";
-    hits = !words.length || !index ? [] : index
-      .map(function (item) { return { item: item, score: score(item, words) }; })
-      .filter(function (h) { return h.score > 0; })
-      .sort(function (a, b) { return b.score - a.score; })
-      .slice(0, 12);
-    empty.hidden = !words.length || hits.length > 0;
-    hits.forEach(function (h, i) {
-      var target = anchorFor(h.item, words);
-      var li = document.createElement("li");
-      li.setAttribute("role", "option");
-      li.setAttribute("aria-selected", i === chosen ? "true" : "false");
-      li.innerHTML = '<a href="' + escapeHtml(target.url) + '">' +
-        '<span class="docs-search__hit-where">' + escapeHtml(h.item.category + (target.where ? " › " + target.where : "")) + "</span>" +
-        '<span class="docs-search__hit-title">' + mark(h.item.title, words) + "</span>" +
-        '<span class="docs-search__hit-text">' + mark(snippet(h.item, words), words) + "</span></a>";
-      list.appendChild(li);
-    });
-  }
-  function choose(i) {
-    if (!hits.length) return;
-    chosen = (i + hits.length) % hits.length;
-    Array.prototype.forEach.call(list.children, function (li, n) {
-      li.setAttribute("aria-selected", n === chosen ? "true" : "false");
-      if (n === chosen) li.scrollIntoView({ block: "nearest" });
-    });
-  }
-  function open() {
-    opener = document.activeElement;
-    drawer(false);
-    dialog.hidden = false;
-    input.value = "";
-    chosen = 0;
-    render();
-    input.focus();
-    load().then(render, function () {});
-  }
-  function close() {
-    dialog.hidden = true;
-    if (opener && opener.focus) opener.focus();
-  }
-  document.querySelectorAll("[data-docs-search]").forEach(function (b) { b.addEventListener("click", open); });
-  dialog.querySelector("[data-docs-search-close]").addEventListener("click", close);
-  input.addEventListener("input", function () { chosen = 0; render(); });
-  input.addEventListener("keydown", function (e) {
-    if (e.key === "ArrowDown") { e.preventDefault(); choose(chosen + 1); }
-    else if (e.key === "ArrowUp") { e.preventDefault(); choose(chosen - 1); }
-    else if (e.key === "Enter" && hits.length) {
-      e.preventDefault();
-      location.href = list.children[chosen].querySelector("a").getAttribute("href");
-    }
-  });
-  document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && !dialog.hidden) { close(); return; }
-    var typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || "") || (e.target || {}).isContentEditable;
-    if (dialog.hidden && !typing && (e.key === "/" || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k"))) {
-      e.preventDefault();
-      open();
-    }
-  });
 })();

@@ -1,23 +1,24 @@
 # Documentation
 
-Installing, configuring and running Flatout.
+Installing, configuring and running Flatout Hub.
 
 ## Installing
 
-Flatout runs as one Docker container with all its data in one volume: the
-database, uploaded images and fonts, the Flatpak repository, its signing key
-and the uploaded bundles.
+Flatout Hub runs as one Docker container with all its data in one volume: the
+database, which holds the site, the projects and the settings, and the
+uploaded images and fonts.
 
 ```sh
-mkdir flatout && cd flatout
-curl -O https://raw.githubusercontent.com/hyprlab/flatout/main/docker-compose.yml
-curl -o .env https://raw.githubusercontent.com/hyprlab/flatout/main/.env.example
+mkdir flatout-hub && cd flatout-hub
+curl -O https://raw.githubusercontent.com/hyprlab/flatout-hub/main/docker-compose.yml
+curl -o .env https://raw.githubusercontent.com/hyprlab/flatout-hub/main/.env.example
 docker compose up -d
 ```
 
-Open `http://<host>:8102`. The first visit opens the setup wizard, which
-creates your account and names your app. There is no default account or
-password. The admin is at `/admin`; the homepage is at `/`.
+Open `http://<host>:8111`. The first visit opens the setup wizard, which
+creates your account, names the Hub and asks for the GitHub account whose
+repositories it lists. There is no default account or password. The admin is
+at `/admin`; the homepage is at `/`.
 
 From a clone of the repository, `docker compose up -d --build` builds the
 image from source instead: `docker-compose.override.yml` is picked up
@@ -27,12 +28,8 @@ automatically. Make the `.env` with `cp .env.example .env`.
 
 Docker Compose reads a file named `.env` in the same folder as
 `docker-compose.yml` and puts its values into the `${...}` placeholders of
-the compose file, which hands them to the container. The second `curl` above
-saves Flatout's `.env.example` as that file: every setting, commented, with
-its default. Every setting is optional, so the file can stay as it comes, be
-empty or not exist at all.
-
-The format:
+the compose file, which hands them to the container. Every setting is
+optional, so the file can stay as it comes, be empty or not exist at all.
 
 - One setting per line, `NAME=value`, with no spaces around the `=`.
 - Values need no quotes. An empty value (`SECRET_KEY=`) means the default.
@@ -45,859 +42,208 @@ TRUST_PROXY=1
 SESSION_COOKIE_SECURE=1
 ```
 
-`SECRET_KEY` can stay empty: Flatout then generates one and keeps it in the
-volume. To set your own, generate it with `openssl rand -hex 32`. Changing it
-later signs everyone out.
-
-After editing `.env`, run `docker compose up -d` to apply it. That recreates
-the container with the new values; `docker compose restart` does not read
-the file again. The data in the volume is untouched either way.
+After editing `.env`, run `docker compose up -d` to apply it;
+`docker compose restart` does not read the file again.
 [Configuration](#configuration) lists every setting.
 
-## Getting started
+## Projects
 
-The admin's Overview lists the steps. Each ticks itself when Flatout sees it
-done (the list says what it looks for), and any step can be ticked or unticked
-by hand, which wins. **Hide this list** puts it away for anyone who would
-rather set up their own way; a link under the tiles brings it back.
+The Projects page in the admin lists every project in the order the site
+shows them; drag a row to move it. Each row says where the project's
+information comes from and when it was last synced, and has two switches:
+**Shown** puts it on the site, and **Featured** gives it a large surface in
+the homepage's Project showcase.
 
-1. **Name the app and give it an icon**, under Content > Name and links, and
-   Images.
-2. **Choose the colors and fonts**, under Design.
-3. **Write the homepage**, under Content: every section's text, which
-   sections show, and their order.
-4. **Create the repository's signing key**, under Signing and addresses.
-5. **Upload the first release**, under Releases.
-6. **Publish the site.** Until then visitors see the placeholder site.
+### Where a project's information comes from
+
+A project has up to two sources:
+
+- **Its GitHub repository**: the name, the description, the stars, the
+  language, the license, the releases and the README. A README that opens
+  with the app's icon, and has a screenshot further down, gives the project
+  both.
+- **Its site**: the repository's homepage field on GitHub, or an address set
+  on the project. A **Flatout** site describes its app on purpose, through
+  its public app card (`/api/v1/public/app`): its name, headline, subtitle,
+  icon, hero and button colors, screenshot, feature cards and releases. Any
+  other site gives what its page head says: the title, the description, the
+  icon and the theme color.
+
+Each value comes from the first place that has it: what was set by hand, the
+Flatout site, the repository, then a plain site. A project needs only one
+source; a Flatout site's card names its repository, which the next step of the
+same sync reads. A source that can't be reached keeps what it said last, and
+the project's row says why.
+
+### Setting things by hand
+
+**Edit** opens every value the project shows: its name, tagline, headline,
+description (Markdown), icon, colors for light and dark, and screenshots. Each
+field shows what the sources say in grey; writing in it overrides them, and
+**Follow the sources** hands it back. The same window sets the project's
+address on the site (`/hylki`), its repository and site, and where its buttons
+go: its page here, its own site, its repository, or another address.
+
+A project taken off with the bin button is kept as removed, so the automatic
+import doesn't bring it back; **Bring back** under Removed projects undoes it.
+
+### New repositories
+
+With a GitHub account set (Projects > GitHub and syncing), every sync looks
+for repositories to list:
+
+- **Those with a topic** (the default): public repositories that aren't forks
+  or archived, with the topic `flatout-hub` or another you choose.
+- **Every public repository that isn't a fork** or archived.
+- **None**: projects are only added by hand, with **Add a project**, which
+  also lists the account's repositories to choose from.
+
+### Syncing
+
+A sync reads every project's sources, looks for new repositories and reads
+the blog feeds. It runs:
+
+- on a schedule, every 30 minutes unless set otherwise;
+- when GitHub sends the Hub's webhook for a repository: a push, a release or a
+  change to its details;
+- when a Flatout site that has the Hub's address under Settings > Flatout Hub
+  publishes its site or a release;
+- with **Sync now**, on the Overview or the Projects page, or one project's
+  sync button;
+- from a script: `POST /api/v1/sync` or `POST /api/v1/projects/{id}/sync`.
+
+The Hub asks GitHub with the last answer's ETag, and an unchanged answer costs
+nothing. Without a token GitHub allows 60 requests an hour, enough for a few
+projects synced every half hour; a fine-grained token with read access to
+public repositories raises the limit to 5,000.
+
+### Webhooks
+
+**GitHub.** With a token that may manage a repository's webhooks and the Hub's
+public address set (https), turn on **Add the Hub's webhook to each
+repository**; the next sync adds it where it is missing. To add one by hand
+instead, in the repository's Settings > Webhooks: the payload URL from the
+Projects page (`https://<hub>/hooks/github`), content type
+`application/json`, the secret from the Projects page, and the push, release
+and repository events. An organization can have one webhook for all its
+repositories, which also lets a new repository be listed at once.
+
+**Flatout.** In each Flatout site's admin, Settings > Flatout Hub, enter the
+Hub's address. The site then tells the Hub whenever it publishes, and can fill
+its own footer's More projects menu from the Hub's projects.
 
 ## The site
 
-Everything on the homepage is set in the admin; there is no template to edit.
+Everything around the projects is set in the admin, as in Flatout: Content,
+Design, Pages and Media, with a live preview of the draft and nothing public
+until **Publish**.
 
-- **Content** holds the parts every page shares (the app's name and links,
-  images, the header, the footer, the install dialog, the page title, the
-  page for an address with nothing at it) and the homepage's sections. A
-  section can be shown or hidden, moved, duplicated or deleted, and new ones
-  added: hero, feature cards, screenshots, highlight band, text, install
-  guide, beta channel, what's new, Docker, questions, people, and a closing
-  call to action.
-  The footer's **Other projects** lists the maker's other work, each with an
-  icon, a name, a short description and a link. The footer then shows a
-  button that opens into a panel of them when a mouse rests on it or when
-  it is tapped; each opens in a new tab. Its layout puts each name and
-  description under its icon or beside it; phones list them one to a row,
-  beside their icons.
-- **Design** sets every color, for light and dark separately: the switch at
-  the top of Colors picks the mode being edited, and the preview follows it.
-  Secondary buttons have a background, text and border color, an opacity
-  for the background and for the border, and a shadow: none, soft, strong,
-  or custom, with its offsets, blur, spread, color and opacity, at rest and
-  under the pointer. The hero's buttons
-  follow the hero until **Give the hero's buttons their own colors** is on
-  for that mode; then its download and secondary buttons have their own
-  settings, starting from the look they had, and the header's download
-  button follows them while the header sits on the hero. The hero's
-  announcement pill has its own color, opacity, text color and border. The badge icon above a
-  text or call-to-action section's title has its own box and icon colors. A
-  section's **Badge look** can give its own badge different colors, a
-  border, a shadow, rounding and size. It also sets the icon palette, the fonts (Cantarell, Inter, system fonts, or an uploaded font
-  file), the base text size, the heading weight, the corner rounding and the
-  content width. A site can follow the visitor's light or dark setting, or
-  start in one mode; with the header's light/dark switch on, visitors can
-  still change it, and without it the site stays in that mode. **Custom CSS** is added after the theme, for a touch the
-  settings don't reach; it can use and change the page's variables, such as
-  `--accent`.
-- **Pages** are extra pages at their own address, such as `/privacy`,
-  written in Markdown and linked from the header or the footer. On tablets
-  and phones, the header's links and light/dark switch are in a menu its
-  menu button opens; the download button stays in the bar.
-- **Docs** holds the documentation: guides at `/docs/<address>`, described
-  under [Documentation](#documentation).
-- **Media** holds uploaded images and fonts. A file the site uses can't be
-  deleted until the site stops using it.
+The homepage's sections that show projects:
 
-Every change saves to a draft at once, and the preview beside the form shows
-the draft as visitors will see it, at desktop, tablet or phone width and in
-either color mode. Text shows in the preview as it is typed, and the preview
-stays where it is. A click on any part of the preview opens that part in the
-editor at the field that holds it; on the Design page, it opens the color
-that paints that part, in the mode the preview shows, such as the hero's
-text color for its title or the card color for a card. With Ctrl or Cmd
-held, a click acts as it would for a visitor, so a link opens in a new tab. **Publish** makes it live. **History** lists every
-published version; restoring one puts it in the draft for review.
+- **Project showcase**: each featured project (or every visible one) on a
+  surface of its own color with its icon, name, headline, buttons, version and
+  stars. The first can be wide with its screenshot beside it and the rest in
+  pairs, every one wide, or every one in pairs; a project left without a
+  partner goes wide.
+- **Project grid**: a compact card for every visible project, or only those
+  not featured, with its language and stars.
+- **Hero**: **Float the projects' icons around the headline** sets up to ten
+  of the projects' icons drifting around it; phones show a row of them.
 
-Every text box of more than one line takes Markdown and basic HTML tags,
-except those for commands, code and custom CSS, and the search description,
-which search engines show as plain text.
+Others: feature cards, screenshots, highlight band, text, questions, people,
+a call to action, and **Blog**, which shows the newest posts from an RSS or
+Atom feed, such as a Ghost blog's `/rss/`, read with every sync.
+
+**Content > Header** sets the **Projects menu**, a button that unfolds into a
+panel of every visible project; on phones the projects are listed in the
+header's menu. **Content > Footer** has the same menu as **More projects**.
+**Content > Project pages** sets what each project's page shows and its
+wording: the site and source buttons, the facts strip, the features, the
+README, the number of recent releases and the list of other projects.
 
 Text can use placeholders, filled in when the page is shown: `{app_name}`,
-`{version}`, `{flatpakref_url}` and others, listed in the editor. Commands on
-the install guide stay right after each release without being edited.
-
-Sections have finer controls where a layout calls for them:
-
-- **Hero**: the screenshot can lean back and straighten as the page scrolls,
-  and the hero's color can fade into the page instead of ending at a straight
-  edge. The background can be the hero color, a gradient from it into the
-  accent, or the hero color with soft light behind the text; over the last
-  two, the header starts clear. With a screenshot, the layout can put the
-  text on the left and the screenshot beside it on a wide screen. Words set
-  `*like this*` in the headline are shown in italic.
-- **Docker**: a card for each container image (its name, what it is, a
-  line of text, its tags and a link to its page), beside a code box with a
-  title and a copy button for a compose file or commands.
-- **Screenshots**: in one row, each picture's width share sets its column;
-  the row can join the section above it.
-- **Text**: a width, the buttons under the introduction or after the text,
-  and whether it fades in as one, heading by heading, or not at all.
-- **Beta channel**: an icon (its own, or the app's), the version shown or
-  not, the button after the warning or after the text, a note under it, and
-  a command in a copy box. It can also show the install guide's parts: what
-  you'll need, the distro guide, and the closing text and buttons. Each one
-  shows the install guide's own, the beta's own, or nothing.
-  The button opens the beta's own install dialog, as the install button opens
-  the release's: the machines the beta is built for, and its install file,
-  bundles, repository and dnf and apt packages. `/#install-beta` opens it
-  too. Switched off, the button downloads the beta's install file.
-  **Hide once the release catches up** hides the section while the newest
-  release is as new as the newest beta, and shows it again with the next beta.
-- **Install guide**: a distro's command can come right after its text, its
-  steps can have a heading of their own, and a note can close it; closing
-  blocks put text and its buttons in turn after the guide. While the app has
-  a beta but no release yet, its download button offers the beta, and a
-  **Note while there is only a beta** shows under the introduction. Once the
-  first release is out, both go back to the release with nothing to edit.
-- **Install dialog**: every way to install has the same fields, in a fold of
-  its own in the editor: whether it is offered, its name, text above and
-  below its buttons (or its commands), and any number of folded tips, each
-  with a title, text and a command to copy. In a tip, `{command}` is that
-  format's own install command, for the release or the beta. The full
-  download can also come from an address elsewhere, such as a GitHub release
-  asset. Each format lists the machines it is built for, and each file has a
-  download button per machine, named after the file, with its version and
-  size. The macOS fold takes a Mac icon of its own, which the dialog shows
-  above the Mac app's instructions. The Windows fold has a line of its own,
-  Which one?, shown when there is both an `.exe` and an `.msi`. A new site's
-  dialog keeps its text short: no version line, nothing above the buttons,
-  and a Using Bazaar? tip under the install file that adds the repository,
-  which is why adding the repository starts switched off as a format of its
-  own.
-- **Beta install dialog**: the dialog the Beta channel section's button
-  opens. It uses the install dialog's settings, with the beta section's title
-  and icon, until **Settings of its own** is on; then it has every field the
-  install dialog has, starting from the install dialog's current settings,
-  and its full download address is its own. The preview opens the dialog of
-  whichever part is open, and the install dialog's part shows the beta's when
-  only a beta is published.
-
-In Markdown, `{: .center}`, `{: .left}` or `{: .note}` on the line after a
-paragraph or list aligns it or sets it in small print, and `{#name}` after a
-heading makes it a link target, `#name`.
-
-Some sections follow the repository on their own: the beta section appears
-only while a beta release is live and there is a release too (until the first
-release, the install guide offers the beta itself), and What's new once a
-release exists. Hiding the beta section never changes what the install
-guide offers.
-
-A page under Pages can show release notes (its **Shows** field): its text
-as an introduction, then every version published on either channel with its
-notes, sorted by version (newest or oldest first), filtered to stable or
-beta while a beta exists, and with an index of versions to jump to. It reads
-the repository as What's new does, so it needs no editing. Both count
-packages as releases too: an app published only as AppImages, Windows
-installers or other packages has its versions and their notes there, taken
-from whichever upload of a version has notes. A new site has
-one at `/releases`; its address, title, text and links in the header and
-footer are set like any page's. What's new ends with a button to the first
-published one, labeled in the section's settings (empty hides it).
-
-### Documentation
-
-Under **Docs**, a site can publish guides at `/docs`, written in Markdown in
-the editor like everything else, with the same draft, preview, publishing
-and history. The switch at the top publishes them; until then `/docs` is
-not there for visitors, and the preview shows the draft.
-
-- **Settings** hold the title and introduction of `/docs`, whether the
-  header and the footer link to it and with what label, and the categories,
-  in the order the sidebar shows them.
-- **Guides** each have an address (`/docs/installation`), a title, a
-  category, an icon, a summary and their text, and can be held back
-  unpublished. Their order in the list is their order in the sidebar.
-
-`/docs` shows every guide as a card under its category. A guide's page has
-the sidebar of guides on the left, the guide with its reading time, the
-guides before and after it at the end, and on a wide screen a list of its
-headings on the right that marks the one being read. On a phone the sidebar
-opens from a Menu button. Search opens with `/` or Ctrl+K and finds guides
-by their titles, headings and text, linking to the heading that matches; it
-runs in the visitor's browser over `/docs/search.json`.
-
-In a guide's text:
-
-- Headings get anchors of their own; hovering one shows a `#` link to it.
-- A fenced code block that names its language (` ```yaml `, ` ```shell `,
-  `json`, `toml`, `ini`, `python`, `rust`, `javascript`) is lightly colored,
-  and every code block has a copy button.
-- `!!! note`, `!!! tip` or `!!! warning`, an optional title in quotes, and
-  the text indented under it make a callout.
-- Tables, and links to other guides as `/docs/<address>`, work as anywhere
-  else.
-
-The guides are part of the site document, so the API (`PATCH /api/v1/site`
-with a `docs` part) and the MCP server's `update_site` write them too.
+`{project_count}` and others, listed in the editor.
 
 ### Who sees the site
 
-Publishing puts the draft's changes live; the site status, under Site status
-in the sidebar, decides whether visitors get the site at all:
+The site status, under Site status in the sidebar, decides whether visitors
+get the site at all: **Live**; **Maintenance**, a "back soon" page answered
+with 503; **Unpublished**, a "coming soon" page; or **Off**, a short page or a
+redirect to another address. A new install is unpublished until its first
+publish. The API, the webhooks and the projects feed keep working whatever
+the status.
 
-- **Live**: everyone sees the site.
-- **Maintenance**: visitors see a "back soon" page in the site's design, with
-  an optional time it is expected back. It answers 503 with `Retry-After`, so
-  search engines keep the site's pages instead of indexing the notice.
-- **Unpublished**: visitors see a "coming soon" page, and search engines are
-  asked not to list the site.
-- **Off**: no website, for an install that only wants the repository.
-  Visitors to the site's address see a short page about the repository, with
-  how to install the app once a stable release is live and a "Powered by
-  Flatout" link to Flatout's source, or are sent to
-  another address you give (the project's GitHub page, say). Search engines
-  are asked not to list it. The site's editors fold away in the sidebar, and
-  the getting-started list drops its website steps.
+## The API and MCP
 
-A new install is unpublished until its first publish, and then goes live on
-its own; once a status has been chosen, publishing doesn't change it. The text
-of each page can be edited in the same dialog. Anyone signed in still sees the
-site, with a note on what visitors get. The repository, the install files and
-the downloads keep working whatever the status, so installed copies go on
-updating during maintenance. Scripts and agents switch it with
-`PATCH /api/v1/site/status` or the MCP tool `set_site_status`.
-
-## Releases
-
-Releases holds every format Flatout publishes: Flatpak bundles here, and RPM
-and Debian packages, AppImages and other files ([Packages](#packages)). Drop
-all the files of a version at once, on one channel; each goes where its
-format belongs. The page's history lists each version on each channel once,
-with every file uploaded for it; **Files** opens the list, with each file's
-details, job log and actions. The bar above the history filters it by
-channel, by status (live, earlier, withdrawn, failed, or publishing while a
-job runs) and by format, and finds a version by what you type; beside the
-title, how many releases it shows. The page's address keeps the filters, so a
-filtered view can be bookmarked.
-
-**Withdraw** on a version takes it off its channel in every format at once,
-and deletes its files: withdrawing a beta that went wrong is one click (and a
-confirmation). Each file can also be withdrawn on its own from the version's
-files. What happens to installed copies depends on the format: a Flatpak or
-an AppImage goes back to the version before it, and a package stays where it
-is (see each section below). A withdrawn version can't be brought back;
-upload it again instead.
-
-Flatout keeps a signed Flatpak repository at `/repo/` and the files that
-install from it:
-
-| Address | What it is |
-| --- | --- |
-| `/flatpak/<app-id>.flatpakref` | The install file for the stable channel |
-| `/flatpak/<app-id>-beta.flatpakref` | The install file for the beta channel |
-| `/flatpak/<remote>.flatpakrepo` | Adds the repository without installing anything |
-| `/flatpak/<remote>.gpg` | The public signing key |
-| `/download/<app-id>-<arch>.flatpak` | The newest uploaded bundle (`-beta-<arch>` for the beta) |
-
-A release is a bundle made by `flatpak build-bundle`, one per architecture:
+Every admin action goes through the JSON API at `/api/v1`, described at
+`/api/v1/openapi.json` and in the admin under API and agents. Tokens are made
+there, with scopes: **read**, **site** (change and publish the site, upload
+media) and **projects** (add, change, sync and remove projects, and change the
+GitHub settings).
 
 ```sh
-flatpak-builder --repo=build-repo build-dir org.example.App.yml
-flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
-  build-repo org.example.App-x86_64.flatpak org.example.App
+# Sync everything, from a release workflow:
+curl -fsS -X POST -H "Authorization: Bearer $HUB_TOKEN" https://example.org/api/v1/sync
+
+# Add a project:
+curl -fsS -H "Authorization: Bearer $HUB_TOKEN" -H "Content-Type: application/json" \
+  -d '{"github_repo": "owner/app", "site_url": "https://app.example.org"}' https://example.org/api/v1/projects
+
+# Feature it and set its color by hand:
+curl -fsS -X PATCH -H "Authorization: Bearer $HUB_TOKEN" -H "Content-Type: application/json" \
+  -d '{"featured": true, "overrides": {"color": "#2f5bea"}}' https://example.org/api/v1/projects/3
 ```
 
-Upload it under Releases, on the stable or the beta channel. Several bundles
-can be chosen or dropped at once, say one per architecture: they share the
-version and notes typed with them and upload one after another, each its own
-release. Flatout reads the app ID, the architecture and the version (from the
-app's AppStream metainfo) from the bundle, signs it into the repository with a
-fresh timestamp, regenerates the signed summary and the static deltas, and the
-update reaches installed copies the next time they check. The job's log is
-under the release's Details.
-
-- **Promote to stable** copies the live beta to the stable channel without
-  uploading it again.
-- **Bring back** makes an earlier build of a channel live again. It goes out
-  as a new commit, since Flatpak won't update to an older one.
-- **End the beta** tells installed betas, with your message, that no more
-  updates are coming.
-- **Withdraw** takes a build out. A live build gives its place to the build
-  before it on its channel, as a new commit, so installed copies go back to
-  that one the next time they update. With no build before it, as with a
-  first beta, the channel's branch for that architecture is removed: new
-  installs can't get it, and installed copies keep it without updates until a
-  new build is uploaded.
-
-An app built for more than one architecture, say x86_64 and aarch64, is one
-upload per architecture. Each is its own branch in the repository, and each
-user's Flatpak picks the one for their machine; a new upload replaces only
-its own architecture. The channel's version is the newest any architecture
-has. Until every architecture has it, the Overview and Releases say which
-one is behind, the site shows its version next to the others ("1.1 (ARM:
-1.0)"), and the release history marks a version built for some machines
-only. Release notes need to be on only one of the uploads.
-
-Past builds kept for rollback default to ten per channel (Repository >
-App); the newest three bundles of each channel and architecture stay
-available to download.
-
-### The app
-
-Repository > App holds what the repository needs to know about the app,
-and takes effect at once, without publishing the site:
-
-- **Flatpak app ID**: the app the site installs (its install files, its
-  download button, its commands). Left empty, the newest upload's app ID.
-  Releases for another app ID stay in the repository, but the site leaves
-  them out; Releases and the Overview say so.
-- **Beta app ID**: for a beta published as a separate app, such as
-  `org.example.App.Beta`, which installs beside the stable one. Its beta
-  channel builds then appear on the site's beta section and in the beta
-  install file. Left empty, the beta is the same app on the beta branch.
-- **Remote name**: what `flatpak remote-add` calls the repository on the
-  computers that install from it. Left empty, the app's name in lower case.
-- **Runtime repository**: where installs get the app's runtime. Flathub
-  unless the app's runtime lives elsewhere.
-- **Builds kept for rollback**, per channel.
-
-### The signing key
-
-Create the key under Signing and addresses, or import one you already have
-(exported without a passphrase: the server signs every update on its own).
-**Download a backup of the secret key and keep it off the server.** If the key
-is lost, every install has to add the repository again with a new one.
-
-### Addresses
-
-Install files and commands use the site's public address. Set it under
-Signing and addresses (or in the setup wizard) once the site has its real
-domain; until then Flatout uses the address each request arrives on.
-
-## Packages
-
-Beside the Flatpak repository, Flatout keeps a dnf repository for RPMs, an apt
-repository for Debian packages, AppImages that update from the site, Mac apps
-with a Sparkle appcast, Windows apps with a WinSparkle appcast, and a place for
-any other file people download, such as a tarball. Each has a stable and a beta channel, like releases. Installs
-that add the dnf or apt repository get every later version through their
-system's own updates: `dnf upgrade`, `apt upgrade`, GNOME Software or KDE
-Discover. An AppImage gets them through Gear Lever, AppImageLauncher or
-AppImageUpdate, a Mac app through Sparkle and a Windows app through WinSparkle.
-
-Upload under Releases, beside the bundles, or from CI (below). What a file
-is comes from its first bytes:
-
-- **An RPM** is read with `rpm`, signed with the repository's key
-  (`rpmsign`, replacing any signature it came with) and indexed with
-  `createrepo_c`. The index is signed too, so the `.repo` file turns on
-  both `gpgcheck` and `repo_gpgcheck`. Source RPMs are refused.
-- **A Debian package** is read with `dpkg-deb`. Flatout writes the archive's
-  `Packages` and `Release` itself and signs them (`InRelease` and
-  `Release.gpg`). Each channel is a suite: `stable` and `beta`, with one
-  component, `main`.
-- **An AppImage** is told where its updates are, and gets a zsync file for
-  updaters to check (see [AppImages](#appimages)).
-- **A Mac app**, a `.dmg`, a `.pkg`, or a `.zip` or tarball with the `.app`
-  inside, is signed for Sparkle and listed in the appcast (see
-  [Mac apps](#mac-apps)).
-- **A Windows app**, an `.exe` or an `.msi`, is signed with the same key and
-  listed in the WinSparkle appcast (see [Windows apps](#windows-apps)).
-- **Anything else** is offered as a download, under its own name or a
-  download name you give it. Its version comes from that name (or type one).
-  A later upload under the same name replaces it at the same address.
-
-| Address | What it is |
-| --- | --- |
-| `/rpm/<remote>.repo` | Adds the stable dnf repository (`/rpm/<remote>-beta.repo` for the beta) |
-| `/rpm/<channel>/` | The dnf repository itself, the `.repo` file's `baseurl` |
-| `/rpm/<remote>.asc` | The signing key, armored, which dnf imports |
-| `/deb/<remote>.sources` | Adds the stable apt repository, key included (`-beta.sources` for the beta) |
-| `/deb/` | The apt archive: `dists/<channel>/` and `pool/<channel>/` |
-| `/deb/<remote>.gpg` | The signing key, for a `Signed-By` of your own |
-| `/download/<name>-<arch>.rpm`, `.deb` | The newest package (`<name>-beta-<arch>` for the beta) |
-| `/download/<file>`, `/download/beta/<file>` | The newest AppImage, Mac or Windows app, or other file |
-| `/download/<file>.zsync`, `/download/beta/<file>.zsync` | The newest AppImage's zsync file, which installed copies check for updates (the beta's gives the release once that is newer) |
-| `/appimage/<id>/<file>` | One version of an AppImage, and its own `.zsync` beside it |
-| `/sparkle/appcast.xml` | The Sparkle appcast for the stable channel, which a Mac app checks |
-| `/sparkle/appcast-beta.xml` | The Sparkle appcast with the stable and beta channels together (only the betas, for a beta that is an app of its own) |
-| `/macos/<id>/<file>` | One build of a Mac app, which the appcast names |
-| `/winsparkle/appcast.xml` | The WinSparkle appcast for the stable channel, which a Windows app checks |
-| `/winsparkle/appcast-beta.xml` | The WinSparkle appcast with the stable and beta channels together |
-| `/windows/<id>/<file>` | One build of a Windows app, which the appcast names |
-
-`<remote>` is the remote name under Repository > App. Adding the repository is
-one command, then the package installs by name:
-
-```sh
-sudo curl -fsSLo /etc/yum.repos.d/myapp.repo https://app.example.org/rpm/myapp.repo
-sudo dnf install myapp
-```
-
-```sh
-sudo curl -fsSLo /etc/apt/sources.list.d/myapp.sources https://app.example.org/deb/myapp.sources
-sudo apt update && sudo apt install myapp
-```
-
-The `.sources` file carries the key inside it, which apt reads from version
-2.4 on (Debian 12, Ubuntu 22.04). The site's install dialog shows these
-commands once a package is published, and links each package for those who
-want a single file; switch any of them off under Content > Install dialog.
-The placeholders `{package_name}`, `{rpm_repo_file_url}` and
-`{deb_sources_url}` put them in the site's own text.
-
-**Versions.** The live version of a package is the newest by the rules dnf
-and apt use (`1.10` after `1.9`, `1.0~rc1` before `1.0`, epochs first), not
-the newest upload, because that is what they install. An older version
-uploaded later stays behind it, available to anyone who asks for it by
-version. Each channel keeps the three newest versions of every package and
-architecture, for a downgrade (Releases > Versions kept); older ones are
-deleted. A version already in the channel is refused: build it again with a
-new version or release number.
-
-**Withdraw** takes a version out of its repository and deletes it. New
-installs then get the version before it, but dnf and apt never move an
-installed copy to an older version on their own, so installs that already
-have the withdrawn one keep it until a newer one is published (or someone
-runs `dnf downgrade`). There is no rollback like a Flatpak's: publish a
-fixed version instead.
-
-**Promote to stable** copies the newest beta of every package and file to
-stable, the same file, without uploading it again. An AppImage is the one
-exception: its copy is told to update from stable instead of beta. A Mac or
-Windows app is copied as it is, signature and all.
-
-Changing the signing key signs every RPM and every index again with the new
-one. Installs that added the repository have to fetch the new key, as with
-Flatpak.
-
-### AppImages
-
-An AppImage carries the address it checks for updates inside the file, in its
-update information. When one is uploaded, Flatout writes that address in
-(replacing any it had) and makes a zsync file, which says the newest file's
-SHA-1, where to get it, and a checksum of each block. An installed copy
-fetches the zsync file, compares the SHA-1 with its own, and when they differ
-downloads the new version: whole with Gear Lever, only the changed blocks with
-AppImageLauncher and AppImageUpdate (`appimageupdatetool`). Nothing has to be
-set up in the AppImage when it is built, and people need nothing but the
-download.
-
-The address is `/download/<name>.zsync`, where `<name>` is the AppImage's
-name without its version: `App-1.2.0-x86_64.AppImage` is published as
-`App-x86_64.AppImage`, and the next version takes the same address over. An
-AppImage whose name says no architecture gets one added. Give a download name
-when uploading to choose another; give the same one every time.
-
-A beta's address, `/download/beta/<name>.zsync`, gives the release of the
-same name once that is newer than the newest beta, so an installed beta moves
-on to the final release, as Mac and Windows betas do. A beta published under a
-name of its own, such as `App-Beta-x86_64.AppImage`, stays with its betas.
-
-The address starts with the public address under Signing and addresses, or,
-when none is pinned, the one the upload came in on. Installed copies keep the
-address they were given, so pin the public address before the first AppImage
-goes out.
-
-A signed AppImage is left as it is: its signature covers the update
-information, and changing it would break the signature. It is still published
-with a zsync file; build it with `appimagetool -u
-'zsync|https://app.example.org/download/App-x86_64.AppImage.zsync'` before
-signing to have it update from the site.
-
-Updaters compare checksums, not versions, so for an AppImage **Withdraw** is
-a rollback: installed copies go back to the version before the next time they
-check. AppImages published before Flatout set their updates were plain
-downloads; they are listed as AppImages now, and the next upload under the
-same name supersedes them, but copies already installed from them don't know
-the site and stay as they are.
-
-AppImageLauncher and AppImageUpdate ask for many blocks in one request (a
-`Range` header with several ranges), which Flatout answers with
-`multipart/byteranges`. A proxy in front has to pass those requests through.
-
-### Mac apps
-
-A Mac app updates itself with [Sparkle](https://sparkle-project.org): it
-checks an appcast, a feed of versions, and installs the newest one it can run
-once its signature checks out against the key in the app. Flatout writes the
-appcast from what is published and signs every upload, so publishing a version
-is uploading it.
-
-The app needs two lines in its `Info.plist`, which Repository > Signing and
-addresses shows ready to copy under Sparkle key for Mac and Windows apps:
-
-```xml
-<key>SUFeedURL</key>
-<string>https://app.example.org/sparkle/appcast.xml</string>
-<key>SUPublicEDKey</key>
-<string>…</string>
-```
-
-Flatout makes the key with the first Mac upload. If the app already ships
-with a key, import that one instead: export it on your Mac with Sparkle's
-`generate_keys -x key.txt` and paste what the file holds. A key in Sparkle's
-older format (made before Sparkle 2) can't be imported; make a new one here
-and put its public key in the next version of the app. Replacing the key signs
-every published Mac build again, but installed copies only accept the key in
-their own `Info.plist`, so replace it only with the one the app has. Download
-a backup of the key from the same place; `generate_keys -f` takes it back.
-
-The beta appcast lists the stable builds too, so a tester's copy moves on to
-the release when it is newer. A beta built as an app of its own, with its own
-bundle identifier and name so it installs beside the stable app, can't take
-the stable app's file, as Sparkle only installs an app with the running one's
-name or identifier. When the betas' identifier differs from the stable
-builds', the beta appcast lists only the betas, and the beta app moves on with
-the next beta.
-
-Sparkle compares the build number, `CFBundleVersion`, not the version people
-read: an update needs a higher one, by Sparkle's rules (`10` after `9`, `1.0`
-after `1.0b1`). Flatout reads the build number, the version, the lowest macOS
-(`LSMinimumSystemVersion`) and the processors the app runs on from the app's
-`Info.plist` and executable. A disk image is read with 7-Zip, which the Docker
-image has; when a file can't be read, give the build number and lowest macOS
-with the upload. A build already on the channel is refused.
-
-Upload the app as a `.dmg`, a `.zip` made with `ditto -c -k --keepParent`, a
-tarball, or an installer `.pkg`, which Sparkle runs as an installer. Its
-download name is the file's name without the version, `MyApp-1.2.0.dmg`
-becoming `MyApp.dmg`, and the site's install dialog offers it, chosen first
-for visitors on a Mac. If the same build is uploaded as a `.zip` and a `.dmg`,
-the appcast offers the `.zip`. Build for both kinds of Mac in one universal
-app if you can. A build for Apple silicon only is marked so in the appcast,
-which only Sparkle 2.9 and later understands; older ones would offer it to
-Intel Macs too.
-
-The stable appcast lists the stable channel only. The beta appcast lists the
-stable and beta channels together, so beta testers move on to the release
-when it is newer. Point a beta build's `SUFeedURL` at it, or switch to it in
-the app (`feedURLString(for:)` in the updater's delegate) for people who ask
-for betas. The release notes given with an upload are shown in Sparkle's
-update window, and the release notes page, if the site has one, is its full
-history.
-
-**Withdraw** takes a build out of the appcast and deletes it. Sparkle never
-moves to an older build, so Macs that installed it keep it until a newer one
-is published.
-
-### Windows apps
-
-A Windows app updates itself with [WinSparkle](https://winsparkle.org), which
-reads the same kind of appcast as Sparkle and checks the same kind of
-signature. Flatout signs each Windows upload with the Sparkle key, the one
-under Repository > Signing and addresses, and writes a WinSparkle appcast of
-its own from what is published.
-
-The app needs the appcast's address and the public key, in its resource file
-(`.rc`), which Signing and addresses shows ready to copy:
-
-```
-FeedURL   APPCAST  {"https://app.example.org/winsparkle/appcast.xml"}
-EdDSAPub  EDDSA    {"…"}
-```
-
-Or in code, before WinSparkle starts:
-
-```c
-win_sparkle_set_appcast_url("https://app.example.org/winsparkle/appcast.xml");
-win_sparkle_set_eddsa_public_key("…");
-win_sparkle_init();
-```
-
-Upload an installer `.exe` (Inno Setup, NSIS, WiX's bundles and others) or a
-Windows Installer `.msi`, or both. Flatout reads the version from the
-program's version resource (`ProductVersion`, else `FileVersion`) or the
-package's `ProductVersion`, and the processor from the program's header or
-the package's platform (`x64`, `Arm64`, `Intel`). A version or architecture
-given with the upload wins, then what the file says, then the file's name.
-msitools, which the Docker image has, reads an `.msi`; a program needs
-nothing.
-
-WinSparkle compares that version with the one the running app reports, the
-`ProductVersion` in its own version resource unless it calls
-`win_sparkle_set_app_build_version`, by Sparkle's
-rules (`1.10` after `1.9`, and `1.4.0.0` after `1.4.0`). Upload with the
-version written the way the app writes its own, or give it with the upload.
-A version already on the channel is refused.
-
-The appcast marks each build for one kind of Windows: `windows-x64`,
-`windows-arm64` or `windows-x86`, and WinSparkle takes the newest build for
-its own. That is the app's processor, not the installer's. Inno Setup and NSIS
-make 32-bit installers whatever they install, so put `x64` or `arm64` in the
-file's name, or give the architecture with the upload, for a 64-bit app. An
-`.msi` is run with `/passive`, which shows its progress and asks nothing. If
-the same version is uploaded as an `.exe` and an `.msi`, the appcast offers
-the `.exe`.
-
-The download name is the file's name without the version and with the
-architecture, `MyApp-Setup-1.2.0.exe` becoming `MyApp-Setup-x86_64.exe`. The
-site's install dialog offers every file, chosen first for visitors on
-Windows, and says which to pick when there is both an `.exe` and an `.msi`.
-The stable appcast lists the stable channel only and the beta appcast both,
-as with Mac apps.
-
-**Withdraw** takes a build out of the appcast and deletes it. WinSparkle
-never moves to an older version, so installs that have it keep it until a
-newer one is published.
-
-## Publishing from CI or an agent
-
-Make a token under API and agents with the scopes it needs: **site** to change
-and publish the site, **releases** to publish releases. A token is shown once.
-
-From a release workflow:
-
-```sh
-curl -fsS -H "Authorization: Bearer $FLATOUT_TOKEN" \
-  -F file=@org.example.App-x86_64.flatpak -F channel=beta -F notes="$(cat NOTES.md)" \
-  https://app.example.org/api/v1/releases
-```
-
-or have Flatout fetch the bundle itself, which suits release assets that are
-already published somewhere:
-
-```sh
-curl -fsS -H "Authorization: Bearer $FLATOUT_TOKEN" -H "Content-Type: application/json" \
-  -d '{"url": "https://github.com/me/app/releases/download/v1.2.0/app-x86_64.flatpak", "channel": "stable"}' \
-  https://app.example.org/api/v1/releases
-```
-
-Behind a proxy that caps request bodies, send a large bundle in pieces:
-`POST /api/v1/uploads` with its `size` answers with an `id` and the
-`chunk_size` to use; `PUT /api/v1/uploads/<id>?offset=N` takes each piece as
-the raw body (a piece sent twice is taken once; one out of place answers 409
-with `received`, where to carry on); then the release is made from it:
-
-```sh
-api=https://app.example.org/api/v1; auth="Authorization: Bearer $FLATOUT_TOKEN"
-file=org.example.App-x86_64.flatpak; size=$(stat -c %s "$file")
-up=$(curl -fsS -H "$auth" -H "Content-Type: application/json" -d "{\"size\": $size}" $api/uploads)
-id=$(echo "$up" | jq -r .id); chunk=$(echo "$up" | jq -r .chunk_size)
-for ((offset = 0; offset < size; offset += chunk)); do
-  tail -c +$((offset + 1)) "$file" | head -c $chunk |
-    curl -fsS --retry 5 -H "$auth" -H "Content-Type: application/octet-stream" \
-      -X PUT --data-binary @- "$api/uploads/$id?offset=$offset" >/dev/null
-done
-curl -fsS -H "$auth" -H "Content-Type: application/json" \
-  -d "{\"upload\": \"$id\", \"channel\": \"stable\"}" $api/releases
-```
-
-Unfinished uploads are removed after a day.
-
-Each way answers at once with the release and its job;
-`GET /api/v1/releases/<id>` shows when it is live.
-
-Packages and other files go to `/api/v1/packages` the same three ways, with
-`channel` and `notes`, and for a file that isn't a package an optional
-`name`, `version` and `arch`. A finished upload in pieces also sends its
-`filename`.
-
-```sh
-curl -fsS -H "Authorization: Bearer $FLATOUT_TOKEN" \
-  -F file=@myapp-1.2.0-1.fc44.x86_64.rpm -F channel=stable \
-  https://app.example.org/api/v1/packages
-```
-
-An AppImage goes the same way. Its download name defaults to the file's name
-without the version; send `name` only to choose another, and the same one
-every time:
-
-```sh
-curl -fsS -H "Authorization: Bearer $FLATOUT_TOKEN" \
-  -F file=@MyApp-1.2.0-x86_64.AppImage -F channel=stable \
-  https://app.example.org/api/v1/packages
-```
-
-So does a Mac app. Flatout reads its build number from the app; send `build`
-(its `CFBundleVersion`) and `minimum_system_version` only when it can't:
-
-```sh
-curl -fsS -H "Authorization: Bearer $FLATOUT_TOKEN" \
-  -F file=@MyApp-1.2.0.dmg -F channel=stable \
-  https://app.example.org/api/v1/packages
-```
-
-And a Windows app, with `version` and `arch` only when the file doesn't say
-them, or says them another way than the app:
-
-```sh
-curl -fsS -H "Authorization: Bearer $FLATOUT_TOKEN" \
-  -F file=@MyApp-Setup-1.2.0.exe -F channel=stable -F arch=x86_64 \
-  https://app.example.org/api/v1/packages
-```
-
-`GET /api/v1/packages/<id>` shows when it is live and its job's log.
-
-`GET /api/v1/versions` lists releases the way the admin does: each version on
-each channel, newest first, with every Flatpak build, package and file of it.
-Versions are matched the way people read them, so `1.4.0~beta.1` from an RPM
-and `1.4.0-beta.1` from a bundle are one. To withdraw one in every format:
-
-```sh
-curl -fsS -H "Authorization: Bearer $FLATOUT_TOKEN" -H "Content-Type: application/json" \
-  -d '{"channel": "beta", "version": "1.4.0-beta.1"}' \
-  https://app.example.org/api/v1/versions/withdraw
-```
-
-`POST /api/v1/releases/<id>/withdraw` and `POST /api/v1/packages/<id>/withdraw`
-withdraw one build or file.
-
-The whole API is described in OpenAPI at `/api/v1/openapi.json`, and listed
-in the admin under API and agents > Reference. Errors are
-`{"error": "a sentence"}`; a site change that doesn't validate also lists
-each problem with its path, such as `$.sections[2].title`.
-
-### MCP
-
-AI agents that speak the Model Context Protocol can connect to `/mcp` with a
-token in the `Authorization` header. The server's tools cover the same ground
-as the API: reading and changing the site, sections one at a time, media,
-previewing the draft as text, publishing, releases, promotion, rollback,
-withdrawing, packages, and install numbers. With Claude Code:
-
-```sh
-claude mcp add --transport http flatout https://app.example.org/mcp \
-  --header "Authorization: Bearer YOUR_TOKEN"
-```
-
-An agent's changes go to the draft like anyone's; it publishes only with a
-token that has the site scope and when it calls `publish_site`.
-
-## Install numbers
-
-The Installs page counts, per day, the distinct installs that checked the
-repository for updates, and per release, the distinct installs that
-downloaded it. Both come from ordinary repository requests; the app itself
-reports nothing. No address is stored: each is hashed with a secret and the
-day, so the hash changes daily, and the daily hashes are deleted after 60
-days. Install files, bundle downloads and page visits aren't counted.
-
-From those two signals the page shows:
-
-- **Estimated installs**: the busiest day of update checks in the last 7
-  days; until checks build up, the most-downloaded release of the last 14.
-  With packages or AppImages published too, every format's together
-- **Latest stable** and **Latest beta**: the installs that downloaded the
-  current version since it came out, by architecture
-- **Machines by architecture**: each architecture's share of release
-  downloads in the last 30 days
-- **Active today**, the **seven-day average**, and how many installs are **on
-  an older release** than the latest stable or beta (Flatpak installs only:
-  they are the ones whose version is known)
-- **Releases in the last 30 days**, stable and beta
-- **Installs by format**: each format's busiest day of update checks in the
-  last 7 days, its share of all of them, how many checked today, and the
-  stable and beta split
-- Update checks per day over 30 days, 90 days or a year, as a chart or a
-  table, with the busiest day
-- Below the chart, one view at a time: installs and downloads **by
-  release**, **by architecture** (the last 30 days and all time), and **each
-  build**: every signed commit, uploaded, promoted or brought back, with when
-  it was first and last downloaded. Long tables show their first 10 rows
-  until you ask for all of them
-
-The releases view shows every format together, a row per version with its
-installs in each format, or one format at a time: Flatpak by version, or each
-package and file of one format with its downloads and the installs checking
-its repository.
-
-Packages are counted the same way. An install with the dnf or apt
-repository added fetches its index (`repomd.xml`, `InRelease`) when it
-checks for updates, which dnf does daily with the `.repo` file Flatout
-writes and apt does daily on most systems, so Installs by format shows the
-installs checking each repository today and on the busiest day of the week.
-An AppImage fetches its zsync file when its updater checks, a Mac app its
-Sparkle appcast and a Windows app its WinSparkle appcast, once a day by
-default, which count the same way. Each package and file also counts its
-downloads, by dnf, apt, AppImage updaters, Sparkle and WinSparkle or from the
-site, in the releases view below the chart.
-
-`GET /api/v1/stats` returns the same, for scripts and agents.
+`GET /api/v1/public/projects` (also `/projects.json`) needs no token: the
+visible projects as the homepage shows them, each with its name, a line about
+it, its icon, its address and its color. Another site can build a menu from
+it; a Flatout site does.
+
+The MCP server at `/mcp` gives agents the same actions as tools
+(`list_projects`, `add_project`, `update_project`, `sync_projects`,
+`update_section`, `publish_site` and the rest), with a token in the
+`Authorization` header.
 
 ## Configuration
 
 Everything is optional. Put values in the `.env` file next to
-`docker-compose.yml` ([how](#the-env-file)), then `docker compose up -d` to
-apply.
+`docker-compose.yml` ([how](#the-env-file)), then `docker compose up -d`.
 
 | Variable | Default | What it does |
 | --- | --- | --- |
 | `IMAGE_TAG` | `latest` | The image to run: `latest` for stable, `beta`, or a version to pin |
 | `SECRET_KEY` | generated | Signs sessions. If unset, one is generated and kept in the volume |
 | `SESSION_COOKIE_SECURE` | `0` | Set to `1` when the site is served over HTTPS |
-| `TRUST_PROXY` | `0` | How many reverse proxies are in front; see below |
-| `MAX_UPLOAD_MB` | `2048` | The largest bundle accepted |
-| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | empty | Cloudflare Turnstile keys for the sign-in page; usually set in the admin instead |
+| `TRUST_PROXY` | `0` | How many reverse proxies are in front |
+| `GITHUB_USER`, `GITHUB_TOKEN` | empty | The GitHub account and token; usually set under Projects instead, which wins |
+| `WORKER_MINUTES` | `30` | Minutes between scheduled syncs; `0` turns the schedule off |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | empty | Cloudflare Turnstile for the sign-in page; usually set in Settings > Security |
 
-The variables below are read by Flatout but are not in `docker-compose.yml`,
-so a line in `.env` does not reach them. To set one, add it under
-`environment:` in `docker-compose.yml`, for example
-`- ALLOW_REGISTRATION=1`, then run `docker compose up -d`.
-`ALLOW_REGISTRATION` is only the default for a fresh install: once an admin
-turns sign-up on or off in Settings, that choice wins.
-
-| Variable | Default | What it does |
-| --- | --- | --- |
-| `ALLOW_REGISTRATION` | `0` | Whether anyone can create their own account |
-| `WORKER_MINUTES` | `60` | How often housekeeping runs (pruning old stats); `0` turns it off |
-| `APP_NAME` | `Flatout` | What the admin calls itself |
-| `DATA_DIR` | `/data` | Where everything is kept inside the container |
-
-Every account can edit the site and publish releases; admins also manage
-accounts and security, in Settings.
-
-## Turnstile
-
-[Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/) puts a
-challenge on the sign-in page, which stops most automated password guessing.
-It is off until an admin turns it on.
-
-1. In the [Cloudflare dashboard](https://dash.cloudflare.com/?to=/:account/turnstile),
-   add a widget and list the hostname the site is reached on.
-2. In the admin, open Settings > Security, paste the site key and the secret
-   key, and press **Verify and turn on**.
-3. Complete the challenge that appears. The keys are saved only if Cloudflare
-   accepts the answer, so a wrong key can't lock anyone out.
-
-If sign-in becomes impossible anyway, turn it off from the server:
-
-```sh
-docker exec flatout flask turnstile off
-```
-
-## Channels
-
-`IMAGE_TAG=beta` follows Flatout's own beta channel: previews of the next
-minor release. Betas can break things; back up first. `IMAGE_TAG=1.4.0` pins
-a version.
+Read too, but not in `docker-compose.yml` (add them under `environment:`):
+`ALLOW_REGISTRATION` (`0`), `MAX_UPLOAD_MB` (`512`), `APP_NAME`
+(`Flatout Hub`), `DATA_DIR` (`/data`).
 
 ## Behind a reverse proxy
 
-Behind Cloudflare Tunnel, Caddy, Traefik or nginx, set `TRUST_PROXY` to the
-number of proxies in front, usually `1`. Flatout then takes the client's
-address, the scheme and the host from the `X-Forwarded-*` headers, which the
-install files, the sign-in throttle and the install numbers need. Setting it
-higher than the real number lets a client forge its address. With HTTPS at
-the proxy, also set `SESSION_COOKIE_SECURE=1`.
+Set `TRUST_PROXY` to the number of proxies in front, usually `1`, so the Hub
+takes the client's address, the scheme and the host from the `X-Forwarded-*`
+headers; with HTTPS at the proxy, also set `SESSION_COOKIE_SECURE=1`. Set the
+Hub's public address under Projects, so webhooks and the projects feed name
+it correctly whatever address a request came in on.
 
-Uploads from the admin, bundles and backups alike, go in pieces of 90 MB, so
-they get through proxies that cap request bodies, Cloudflare's 100 MB among
-them. Only a bundle sent in one request from a script (`-F file=@…`, below)
-needs the proxy to allow bodies as large as `MAX_UPLOAD_MB` (nginx's
-`client_max_body_size`).
+### Moving a blog to a subdomain
 
-A CDN in front works: the repository's summary and signatures are sent with
-`Cache-Control: no-store`, and content objects, which never change, may be
-cached for good.
+To make the Hub a domain's homepage while keeping a blog (Ghost, say) on a
+subdomain:
+
+1. Point the subdomain (`blog.example.org`) at the blog, and change the blog's
+   own address setting to it (Ghost's `url` in its configuration), then
+   restart the blog.
+2. Point the domain at the Hub.
+3. In the Hub, add the blog to the header's links, and turn on a Blog section
+   with the feed (`https://blog.example.org/rss/`).
+4. Old blog post addresses on the main domain can be redirected by the
+   reverse proxy to the same path on the subdomain.
 
 ## Updating
 
@@ -905,93 +251,47 @@ cached for good.
 docker compose pull && docker compose up -d
 ```
 
-Migrations run by themselves at startup. A MAJOR version (`2.0.0`) means an
-existing install needs something done by hand; the changelog says what.
-
-To take every release that needs nothing done by hand, and never a MAJOR
-one, set `IMAGE_TAG` to the major version, such as `2`: `hyprlab/flatout:2`
-always carries the newest 2.x release.
+Migrations run by themselves at startup.
 
 ## Backups
 
-Settings > Backup (admins only) makes one file with everything: the
-accounts, the site and its media, the repository with every build, the
-signing keys (the repository's and Sparkle's) and the settings. It is encrypted with a passphrase you choose,
-at least 12 characters, which the server forgets once the backup is made;
-without it nobody can open the file. Making one runs in the background and
-can take a while for a large repository; the newest backup stays on the
-server until you download it, delete it or make another, and needs about as
-much free disk space as the data itself.
-
-To restore, start a fresh install and choose **Restore from a backup** in its
-setup. The file uploads in pieces of 90 MB, each retried on its own, so
-proxies that cap request bodies (Cloudflare's limit is 100 MB) let it through.
-The passphrase is checked once the first piece is in. The fresh install's
-data is replaced only after the whole file has arrived and proved intact;
-then sign in with an account from the backup. The restoring install needs
-free space for about twice the backup.
-
-A large backup restores more easily from the server: copy it into the
-volume, then on the fresh install
-
-```sh
-docker exec -it flatout flask restore-backup /data/flatout-backup-….tar.gpg
-docker compose restart
-```
-
-A backup is a tar archive encrypted with standard OpenPGP, so it opens
-without Flatout as well: `gpg --decrypt flatout-backup-….tar.gpg | tar -x`.
-A backup made by a newer Flatout than the restoring one is refused; update
-first.
-
-Copying the volume by hand works too, with the container stopped:
-
-```sh
-docker compose stop
-docker run --rm -v flatout_flatout-data:/data -v "$PWD":/backup alpine \
-  tar czf /backup/flatout-$(date +%F).tar.gz -C /data .
-docker compose start
-```
+Settings > Backup (admins only) makes one file with everything: the accounts,
+the site and its media, the projects and the settings, encrypted with a
+passphrase you choose, which the server forgets once the backup is made. To
+restore, start a fresh install and choose **Restore from a backup** in its
+setup, or copy the file into the volume and run
+`docker exec -it flatout-hub flask restore-backup /data/<file>` then
+`docker compose restart`. The file opens without the Hub too:
+`gpg --decrypt <file> | tar -x`.
 
 ## Commands
 
-Run inside the container:
+Run inside the container (`docker exec -it flatout-hub …`):
 
 | Command | What it does |
 | --- | --- |
 | `flask create-user EMAIL [--admin] [--name NAME]` | Create an account; asks for the password |
-| `flask reset-password EMAIL` | Set a new password; the way back in for a locked-out admin |
+| `flask reset-password EMAIL` | Set a new password |
 | `flask backup PATH` | Write a consistent copy of the database |
-| `flask restore-backup FILE` | Restore a backup from Settings > Backup onto a fresh install; restart afterwards |
-| `flask turnstile status`, `flask turnstile off` | Show whether Turnstile is on; turn it off when nobody can sign in |
+| `flask restore-backup FILE` | Restore a backup onto a fresh install; restart afterwards |
+| `flask turnstile status`, `flask turnstile off` | Show whether Turnstile is on; turn it off |
 
-## Health
-
-`GET /healthz` answers `{"ok": true, "version": "..."}` once Flatout can
-reach its database. The image's `HEALTHCHECK` uses it.
+`GET /healthz` answers `{"ok": true, "version": "..."}`.
 
 ## Troubleshooting
 
-**Install files say the wrong address.** Set the public address under
-Signing and addresses, or pass the Host header through the proxy and set
-`TRUST_PROXY`. Then press **Re-sign the repository**.
+**A project says GitHub's rate limit was reached.** Add a token under
+Projects; without one GitHub allows 60 requests an hour.
 
-**The site says there is no release, but Releases lists one as live.** The
-release is for another app ID than the one set under Repository > App.
-Releases and the Overview name both; set the app ID to the bundle's, or
-upload a bundle for the site's app. A beta built as a separate app needs the
-beta app ID instead.
+**A project shows the wrong name or icon.** Its site is not a Flatout site and
+its page head says something else, or its README opens with another picture.
+Set the value by hand under Edit.
 
-**A release failed.** Its Details show the job's log; the last lines are
-`flatpak`'s own message. A file that isn't a bundle, an app ID that doesn't
-match, or a runtime bundle instead of an app are the usual causes.
+**A Flatout site's changes take a while to show.** Set the Hub's address under
+the site's Settings > Flatout Hub, so it tells the Hub when it publishes; the
+site's app card is also cached for up to five minutes.
 
-**Clients say the signature is invalid after a key change.** Installs trust
-the key they were installed with. After replacing it, every install has to
-add the repository again; keep the old key's backup if you may need it.
+**A push doesn't show at once.** Check the repository's webhook deliveries on
+GitHub: a 401 means the secret differs from the one on the Projects page.
 
-**"Your session expired. Reload the page and try again."** The secret key
-changed or the session cookie was cleared. Reload.
-
-**The container stays unhealthy.** `docker compose logs` shows why. The usual
-cause is a volume the container user (uid 1000) can't write to.
+**"Your session expired. Reload the page and try again."** Reload.

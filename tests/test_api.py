@@ -31,28 +31,19 @@ def test_scopes_hold(app, make_token):
     assert robot.get("/api/v1/site", headers=bearer(reader)).status_code == 200
     resp = robot.post("/api/v1/site/publish", json={}, headers=bearer(reader))
     assert resp.status_code == 403 and '"site" scope' in resp.get_json()["error"]
-    assert robot.post("/api/v1/releases/promote", json={}, headers=bearer(reader)).status_code == 403
+    assert robot.post("/api/v1/sync", json={}, headers=bearer(reader)).status_code == 403
 
 
 def test_a_bad_token_is_refused_even_with_a_session(client, csrf, admin):
-    resp = client.get("/api/v1/site", headers={"Authorization": "Bearer fo_nope"})
+    resp = client.get("/api/v1/site", headers={"Authorization": "Bearer fh_nope"})
     assert resp.status_code == 401
 
 
-def test_tokens_cant_manage_tokens_or_take_the_key(app, make_token):
-    token = make_token("site", "releases")
+def test_tokens_cant_manage_tokens_or_make_backups(app, make_token):
+    token = make_token("site", "projects")
     robot = app.test_client()
     assert robot.post("/api/v1/tokens", json={"name": "x"}, headers=bearer(token)).status_code == 403
-    assert robot.get("/api/v1/repo/key/secret", headers=bearer(token)).status_code == 403
-
-
-def test_only_an_admin_can_take_or_replace_the_signing_key(app, client, csrf, second_user):
-    other, other_csrf = second_user
-    assert other.get("/api/v1/repo/key/secret").status_code == 403
-    assert other.post("/api/v1/repo/key", json={"action": "generate"},
-                      headers={"X-CSRF": other_csrf}).status_code == 403
-    # The admin passes the gate; there is no key yet, so the answer is 404.
-    assert client.get("/api/v1/repo/key/secret").status_code == 404
+    assert robot.post("/api/v1/backup", json={"passphrase": "x" * 20}, headers=bearer(token)).status_code == 403
 
 
 def test_a_plain_user_mints_only_read_tokens(app, client, csrf, second_user):
@@ -61,14 +52,14 @@ def test_a_plain_user_mints_only_read_tokens(app, client, csrf, second_user):
                     headers={"X-CSRF": other_csrf})
     assert ok.status_code == 201
     assert ok.get_json()["details"]["scopes"] == ["read"]
-    writing = other.post("/api/v1/tokens", json={"name": "escalated", "scopes": ["site", "releases"]},
+    writing = other.post("/api/v1/tokens", json={"name": "escalated", "scopes": ["site", "projects"]},
                          headers={"X-CSRF": other_csrf})
     assert writing.status_code == 403
 
 
 def test_a_plain_user_sees_and_revokes_only_their_own_tokens(app, client, csrf, make_token, second_user):
     other, other_csrf = second_user
-    admin_token = client.post("/api/v1/tokens", json={"name": "ci", "scopes": ["releases"]},
+    admin_token = client.post("/api/v1/tokens", json={"name": "ci", "scopes": ["projects"]},
                               headers={"X-CSRF": csrf}).get_json()["details"]["id"]
     mine = other.post("/api/v1/tokens", json={"name": "mine"}, headers={"X-CSRF": other_csrf})
     visible = other.get("/api/v1/tokens").get_json()["tokens"]
@@ -76,22 +67,6 @@ def test_a_plain_user_sees_and_revokes_only_their_own_tokens(app, client, csrf, 
     assert other.delete(f"/api/v1/tokens/{admin_token}", headers={"X-CSRF": other_csrf}).status_code == 404
     assert other.delete(f"/api/v1/tokens/{mine.get_json()['details']['id']}",
                         headers={"X-CSRF": other_csrf}).status_code == 200
-
-
-def test_a_non_admins_token_cant_replace_the_signing_key(app, second_user):
-    """Even if an admin once handed a writing token to a plain account, that
-    token can't move the trust anchor; only an admin's own token may."""
-    from flatout.api import hash_token
-    from flatout.models import ApiToken, User, db
-    with app.app_context():
-        other_row = User.query.filter_by(username="other@example.com").first()
-        raw = "fo_" + "x" * 43
-        db.session.add(ApiToken(user_id=other_row.id, name="handed", prefix=raw[:10],
-                                token_hash=hash_token(raw), scopes="releases"))
-        db.session.commit()
-    robot = app.test_client()
-    assert robot.post("/api/v1/repo/key", json={"action": "generate"},
-                      headers=bearer(raw)).status_code == 403
 
 
 def test_revoked_and_expired_tokens_stop_working(app, client, csrf, make_token):
@@ -116,7 +91,7 @@ def test_openapi_describes_the_api(app, admin):
     spec = app.test_client().get("/api/v1/openapi.json").get_json()
     assert spec["openapi"].startswith("3.1")
     assert "/site/sections/{section_id}" in spec["paths"]
-    assert spec["paths"]["/releases"]["post"]["x-scope"] == "releases"
+    assert spec["paths"]["/projects"]["post"]["x-scope"] == "projects"
     hero = next(v for v in spec["components"]["schemas"]["SiteDocument"]["properties"]["sections"]["items"]["oneOf"]
                 if v["properties"]["type"]["const"] == "hero")
     assert hero["properties"]["title"]["maxLength"] == 160
@@ -139,7 +114,7 @@ def test_mcp_handshake_and_tools(app, make_token):
     assert robot.post("/mcp", json={"jsonrpc": "2.0", "method": "notifications/initialized"},
                       headers=bearer(token)).status_code == 202
     names = {t["name"] for t in rpc(robot, token, "tools/list").get_json()["result"]["tools"]}
-    assert {"update_section", "publish_site", "upload_release_from_url", "get_install_stats"} <= names
+    assert {"update_section", "publish_site", "add_project", "update_project", "sync_projects"} <= names
 
 
 def test_mcp_tools_go_through_the_api(app, make_token):
@@ -151,8 +126,8 @@ def test_mcp_tools_go_through_the_api(app, make_token):
     preview = rpc(robot, token, "tools/call", {"name": "preview_site", "arguments": {}}).get_json()
     assert "Agent was here" in preview["result"]["content"][0]["text"]
     # Scopes still hold, and errors come back as tool errors the agent can read.
-    denied = rpc(robot, token, "tools/call", {"name": "promote_release", "arguments": {}}).get_json()
-    assert denied["result"]["isError"] is True and "releases" in denied["result"]["content"][0]["text"]
+    denied = rpc(robot, token, "tools/call", {"name": "sync_projects", "arguments": {}}).get_json()
+    assert denied["result"]["isError"] is True and "projects" in denied["result"]["content"][0]["text"]
     invalid = rpc(robot, token, "tools/call", {"name": "update_site",
                                                "arguments": {"patch": {"theme": {"radius": 500}}}}).get_json()
     assert invalid["result"]["isError"] is True and "$.theme.radius" in invalid["result"]["content"][0]["text"]

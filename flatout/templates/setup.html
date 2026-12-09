@@ -17,10 +17,11 @@
     <!-- Step 1 · Welcome -->
     <section class="wiz-step is-active" data-step="0">
       <h2 class="wiz-title">Welcome</h2>
-      <p class="wiz-text">Flatout is a Flatpak, dnf, apt, AppImage and Sparkle (macOS) repository with an optional homepage for your application.</p>
+      <p class="wiz-text">Flatout Hub is a homepage for everything you make. It lists your apps from GitHub and
+        their own sites, and keeps them up to date by itself.</p>
       <ul class="wiz-list">
         <li>Create your account</li>
-        <li>Name your app</li>
+        <li>Name your Hub and connect GitHub</li>
         <li>Then the admin walks you through the rest</li>
       </ul>
       <div class="wiz-nav wiz-nav--stack">
@@ -32,7 +33,7 @@
     <!-- Step 2 · The account -->
     <section class="wiz-step" data-step="1">
       <h2 class="wiz-title">Create your account</h2>
-      <p class="wiz-text">It runs the site and the repository. More accounts can be added later, in Settings.</p>
+      <p class="wiz-text">It runs the site and its projects. More accounts can be added later, in Settings.</p>
       <div class="auth-form">
         <label class="field">
           <span class="field-label">Name</span>
@@ -60,22 +61,36 @@
 
     <!-- Step 3 · The app -->
     <section class="wiz-step" data-step="2">
-      <h2 class="wiz-title">Name your app</h2>
-      <p class="wiz-text">The homepage and the install files use these. Everything can be changed later.</p>
+      <h2 class="wiz-title">Name your Hub</h2>
+      <p class="wiz-text">The homepage uses these. Everything can be changed later.</p>
       <div class="auth-form">
         <label class="field">
-          <span class="field-label">App name</span>
-          <input id="wiz-app" type="text" maxlength="80" placeholder="Your App" required>
+          <span class="field-label">Your name, or your studio's</span>
+          <input id="wiz-app" type="text" maxlength="80" placeholder="Your Studio" required>
         </label>
         <label class="field">
-          <span class="field-label">What it does, in one line</span>
-          <input id="wiz-tagline" type="text" maxlength="160" placeholder="A short line about what it does.">
+          <span class="field-label">What you make, in one line</span>
+          <input id="wiz-tagline" type="text" maxlength="160" placeholder="Apps made with care.">
         </label>
+        <label class="field">
+          <span class="field-label">GitHub account</span>
+          <input id="wiz-github" type="text" spellcheck="false" maxlength="39" placeholder="your-name">
+        </label>
+        <label class="field">
+          <span class="field-label">Which of its repositories to list</span>
+          <select id="wiz-auto">
+            <option value="all">Every public repository that isn't a fork</option>
+            <option value="topic">Only those with the topic flatout-hub</option>
+            <option value="off">None for now: I'll choose them</option>
+          </select>
+        </label>
+        <p class="hint">Optional: a user or an organization. New repositories are listed the same way as they
+          appear. Projects in the admin changes this later.</p>
         <label class="field">
           <span class="field-label">The site's public address</span>
-          <input id="wiz-url" type="url" spellcheck="false" placeholder="https://app.example.org">
+          <input id="wiz-url" type="url" spellcheck="false" placeholder="https://example.org">
         </label>
-        <p class="hint">Optional. Install files point here. Left empty, Flatout uses the address it is reached on.</p>
+        <p class="hint">Optional. Webhooks and the projects feed use it. Left empty, the Hub uses the address it is reached on.</p>
       </div>
       <p class="form-error" id="wiz-error-2" hidden></p>
       <div class="wiz-nav">
@@ -90,8 +105,8 @@
     <!-- Restoring a backup instead -->
     <section class="wiz-step" data-step="3">
       <h2 class="wiz-title">Restore from a backup</h2>
-      <p class="wiz-text">A backup made under Settings &gt; Backup on another Flatout. Everything comes
-        back: the accounts, the site, the repository and its signing key. Sign in with an
+      <p class="wiz-text">A backup made under Settings &gt; Backup on another Flatout Hub. Everything comes
+        back: the accounts, the site, the projects and the settings. Sign in with an
         account from the backup afterwards.</p>
       <div class="auth-form">
         <label class="field">
@@ -191,7 +206,9 @@
           password: document.getElementById("wiz-password").value,
           app_name: document.getElementById("wiz-app").value.trim(),
           app_tagline: document.getElementById("wiz-tagline").value.trim(),
-          public_url: document.getElementById("wiz-url").value.trim()
+          public_url: document.getElementById("wiz-url").value.trim(),
+          github_user: document.getElementById("wiz-github").value.trim().replace(/^@/, ""),
+          github_auto: document.getElementById("wiz-auto").value
         }).then(function () {
           location.href = "/admin";
         }).catch(function (e) {

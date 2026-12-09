@@ -14,7 +14,7 @@
         ('published', 'Live', 'Everyone sees the site.'),
         ('maintenance', 'Maintenance', 'Visitors see a "back soon" page. Search engines are told it is temporary.'),
         ('unpublished', 'Unpublished', 'Visitors see a "coming soon" page, and search engines are asked not to list it.'),
-        ('off', 'Off', 'No website, only the repository. Visitors see a short page about it, or go to another address.'),
+        ('off', 'Off', 'No website for now. Visitors see a short page, or go to another address.'),
       ] %}
       <label class="status-option">
         <input type="radio" name="site-status" value="{{ value }}"{% if site_status.status == value %} checked{% endif %}>
@@ -25,7 +25,7 @@
       </label>
       {%- endfor %}
     </div>
-    <p class="hint">You and anyone signed in still see the site. The repository keeps serving, so installed copies go on updating whatever the status.</p>
+    <p class="hint">You and anyone signed in still see the site. The API and webhooks keep working whatever the status.</p>
 
     <fieldset class="status-page-fields" data-for="maintenance">
       <legend class="setting-label">The maintenance page</legend>
@@ -35,8 +35,6 @@
         <textarea id="mt-message" rows="3" maxlength="600">{{ pages.maintenance.message }}</textarea></label>
       <label class="field field--narrow"><span class="field-label">Expected back (optional)</span>
         <input id="mt-until" type="datetime-local" data-iso="{{ pages.maintenance.until }}"></label>
-      <label class="check"><input type="checkbox" id="mt-note"{% if pages.maintenance.updates_note %} checked{% endif %}>
-        <span>Tell visitors that installed copies keep updating</span></label>
       <a class="link hint" href="{{ url_for('admin.preview_status', state='maintenance') }}" target="_blank" rel="noopener">See the saved page</a>
     </fieldset>
 
@@ -46,22 +44,18 @@
         <input id="un-title" maxlength="80" value="{{ pages.unpublished.title }}"></label>
       <label class="field"><span class="field-label">Message <span class="hint">· Markdown and HTML work</span></span>
         <textarea id="un-message" rows="3" maxlength="600">{{ pages.unpublished.message }}</textarea></label>
-      <label class="check"><input type="checkbox" id="un-note"{% if pages.unpublished.updates_note %} checked{% endif %}>
-        <span>Tell visitors that installed copies keep updating</span></label>
       <a class="link hint" href="{{ url_for('admin.preview_status', state='unpublished') }}" target="_blank" rel="noopener">See the saved page</a>
     </fieldset>
 
     <fieldset class="status-page-fields" data-for="off">
-      <legend class="setting-label">The repository page</legend>
+      <legend class="setting-label">The off page</legend>
       <label class="field"><span class="field-label">Send visitors to (optional)</span>
-        <input id="off-redirect" type="url" maxlength="500" placeholder="https://github.com/you/your-app" value="{{ pages.off.redirect }}"></label>
+        <input id="off-redirect" type="url" maxlength="500" placeholder="https://blog.example.org" value="{{ pages.off.redirect }}"></label>
       <p class="hint">Visitors to the site's address go straight there. Leave it empty to show the page below instead.</p>
       <label class="field"><span class="field-label">Title</span>
         <input id="off-title" maxlength="80" value="{{ pages.off.title }}"></label>
       <label class="field"><span class="field-label">Message <span class="hint">· Markdown and HTML work</span></span>
         <textarea id="off-message" rows="3" maxlength="600">{{ pages.off.message }}</textarea></label>
-      <label class="check"><input type="checkbox" id="off-install"{% if pages.off.install_note %} checked{% endif %}>
-        <span>Show how to install the app, once a stable release is live</span></label>
       <a class="link hint" href="{{ url_for('admin.preview_status', state='off') }}" target="_blank" rel="noopener">See the saved page</a>
     </fieldset>
 

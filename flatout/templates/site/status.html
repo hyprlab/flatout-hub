@@ -1,7 +1,5 @@
 {#- What visitors see while the site is under maintenance, not yet
-    published, or off (site.status), in the site's own theme. The repository
-    keeps serving meanwhile, which `updates_note` can say; with the site off,
-    `repo` (set when `install_note` is on) says how to install. -#}
+    published, or off (site.status), in the site's own theme. -#}
 {%- set doc = s.doc -%}
 {%- set app_name = s.fill(doc.app.name) -%}
 <!DOCTYPE html>
@@ -28,23 +26,13 @@
       {%- if page.until %}
       <p class="status__until">Expected back <time datetime="{{ page.until }}" data-local-time>{{ page.until|replace('T', ' ')|replace('Z', ' UTC') }}</time></p>
       {%- endif %}
-      {%- if page.updates_note %}
-      <p class="status__note">Already installed? Updates keep arriving as usual.</p>
-      {%- endif %}
-      {%- if repo and repo.stable %}
-      <div class="status__install">
-        <a class="btn btn--primary" href="{{ repo.flatpakref_url }}">Install {{ app_name }}</a>
-        <p class="status__how">Open the downloaded file with your app store, or run</p>
-        <code class="status__cmd">flatpak install --from {{ repo.flatpakref_url }}</code>
-      </div>
-      {%- endif %}
     </div>
     <footer class="status__foot">
       <p>{{ s.md_inline(doc.footer.legal) }}</p>
       {%- if state == 'off' %}
-      {#- The one place Flatout's own icon is on the public side: credit on the
-          page that stands in for a site, linking to Flatout's source. -#}
-      {%- set powered %}<img src="{{ static_url('img/icon.png') }}" alt="" width="18" height="18">Powered by Flatout{% endset %}
+      {#- The one place the Hub's own icon is on the public side: credit on the
+          page that stands in for a site, linking to its source. -#}
+      {%- set powered %}<img src="{{ static_url('img/icon.png') }}" alt="" width="18" height="18">Powered by Flatout Hub{% endset %}
       {%- if source_url %}
       <a class="status__powered" href="{{ source_url }}" target="_blank" rel="noopener">{{ powered }}</a>
       {%- else %}

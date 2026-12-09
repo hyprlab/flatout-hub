@@ -1,8 +1,9 @@
 """The shape of the public site, as data.
 
-Everything an owner can change about their homepage lives in one JSON document:
-the app's identity, the theme, the header and footer, the install dialog, the
-extra pages, and an ordered list of sections. This module declares that
+Everything an owner can change about their Hub lives in one JSON document: its
+name, the theme, the header and footer, how project pages look, the extra
+pages, and an ordered list of homepage sections. The projects themselves are
+rows of their own (models.Project), kept up to date by sync.py. This module declares that
 document once. The same declaration:
 
 * fills in a new install's placeholder content (``default_document``),
@@ -25,29 +26,13 @@ HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,47}$")
 
 # Page slugs live at the site root (/privacy), so they can't shadow a route.
+# Project slugs share the root with pages (/hylki), under the same rule.
 RESERVED_SLUGS = {
     "admin", "api", "login", "logout", "register", "setup", "healthz", "media",
-    "flatpak", "repo", "rpm", "deb", "static", "mcp", "preview", "download", "account",
-    "settings", "search", "robots.txt", "sitemap.xml", "favicon.ico", "items", "docs",
-    "windows", "winsparkle",
+    "static", "mcp", "preview", "download", "account", "settings", "search",
+    "robots.txt", "sitemap.xml", "favicon.ico", "items", "docs", "projects", "feed",
+    "hooks", "blog",
 }
-
-
-# Fields that left the document, and where they went, so a client that still
-# sends them is told rather than just refused.
-MOVED = {
-    "$.app.app_id": "now a repository setting: Repository > App, or PATCH /api/v1/repo/settings",
-    "$.app.remote_name": "now a repository setting: Repository > App, or PATCH /api/v1/repo/settings",
-}
-
-
-def take_moved(doc: dict) -> dict:
-    """Remove the fields that became repository settings from a document
-    (one saved before they moved, or an old revision) and return them."""
-    app = doc.get("app") if isinstance(doc, dict) else None
-    if not isinstance(app, dict):
-        return {}
-    return {k: app.pop(k) for k in ("app_id", "remote_name") if k in app}
 
 
 class Invalid(Exception):
@@ -193,7 +178,7 @@ FRAMES = [("tint", "Panel color"), ("surface", "Card color"), ("accent", "Accent
 def button_item():
     return group("Button", {
         "label": text("Label", max=60),
-        "url": url("Link", help="Leave empty to hide the button. #install opens the install dialog."),
+        "url": url("Link", help="Leave empty to hide the button. #section-id jumps to a section."),
         "icon": icon(),
         "style": select("Style", BUTTON_STYLES, "ghost"),
     })
@@ -210,59 +195,24 @@ def link_item():
     })
 
 
-# The footer's button that opens into a panel of the maker's other projects,
-# each with its icon, name and a line about it, opening in a new tab.
+# The menus that open into a panel of every project, each with its icon,
+# name and a line about it: one in the header, one in the footer. The
+# projects come from the Projects page, so the menus keep themselves current.
 PROJECT_LAYOUTS = [("stacked", "Icon above the name"), ("beside", "Icon beside the name")]
 
-PROJECTS = group("Other projects", {
-    "label": text("Button label", "More projects", max=40,
-                  help="The footer shows the button once a project has a name and a link."),
-    "layout": select("Layout", PROJECT_LAYOUTS, "stacked",
-                     help="Beside puts each name and description to the right of its icon, in up to two "
-                          "columns; above centers them under it, in up to three. Phones list them one to a "
-                          "row with the words beside the icon either way."),
-    "items": items("Projects", group("Project", {
-        "icon": image("Icon", help="Square, at least 96 px. SVG or PNG. Without one, the name's first letter."),
-        "name": text("Name", max=60),
-        "description": text("Short description", max=120, help="One line under the name."),
-        "url": url("Link", help="Opens in a new tab."),
-    }), [], max=24, item_label="project", title_field="name"),
-})
+
+def projects_menu(label: str, default_label: str, shown: bool, layout: str) -> F:
+    return group(label, {
+        "show": boolean("Show the menu", shown, help="Shown once a project is visible."),
+        "label": text("Button label", default_label, max=40),
+        "layout": select("Layout", PROJECT_LAYOUTS, layout,
+                         help="Beside puts each name and description to the right of its icon, in up to two "
+                              "columns; above centers them under it, in up to three. Phones list them one to a "
+                              "row with the words beside the icon either way."),
+    })
 
 
-def add_footer_projects(doc: dict) -> bool:
-    """Give a document made before the footer could list other projects its
-    empty projects part. False when it has one already."""
-    footer = doc.get("footer")
-    if not isinstance(footer, dict) or "projects" in footer:
-        return False
-    footer["projects"] = PROJECTS.default_value()
-    return True
-
-
-PAGE_KINDS = [("text", "Text"), ("releases", "Release notes")]
-
-
-def release_notes_page(slug: str = "releases") -> dict:
-    """The release notes page a new site starts with, and the one an older
-    site is given once (flatout._migrate)."""
-    return {"slug": slug, "title": "Release notes", "kind": "releases", "body": "", "published": True,
-            "in_footer": False, "in_nav": False}
-
-
-def add_release_notes_page(doc: dict) -> bool:
-    """Give a document made before pages could be release notes its page,
-    at /releases, or /release-notes when an owner's page has that address.
-    False when it has one already."""
-    pages = doc.setdefault("pages", [])
-    if any(p.get("kind") == "releases" for p in pages):
-        return False
-    taken = {p.get("slug") for p in pages}
-    slug = next((x for x in ("releases", "release-notes", "changes") if x not in taken), None)
-    if slug is None or len(pages) >= 40:
-        return False
-    pages.append(release_notes_page(slug))
-    return True
+PAGE_KINDS = [("text", "Text")]
 
 
 # ———————————————————————————— Section types ————————————————————————————
@@ -297,42 +247,6 @@ def badge_look() -> F:
     return out
 
 
-# One distro of an install guide's distro tabs.
-DISTRO = group("Distro", {
-    "name": text("Name", max=40),
-    "status": select("Status", [("ready", "Works out of the box"), ("setup", "Needs a one-time setup")], "ready"),
-    "status_text": text("Status label", max=100),
-    "body": markdown("Text", max=4000),
-    "steps": items("Steps", group("Step", {
-        "text": markdown("Text", max=1200),
-        "command": textarea("Command", max=600, help="Shown in a copyable box."),
-    }), max=10, item_label="step", title_field="text"),
-    "command": textarea("Final command", max=600, help="Shown in a copyable box."),
-    "command_at": select("The command goes", [("end", "After the steps"), ("body", "Right after the text")],
-                         "end"),
-    "steps_title": text("Steps heading", max=120, help="Optional, above the steps."),
-    "steps_intro": markdown("Before the steps", max=2000),
-    "note": markdown("Note at the end", max=2000),
-})
-
-
-# Where the beta section takes a part of the install guide from.
-PART_SOURCES = [("install", "Same as the install guide"), ("own", "Its own"), ("off", "Hidden")]
-
-
-def install_part(label: str, fields: dict) -> F:
-    """One part of the install guide as the beta section shows it: the
-    install guide's own, the beta's own (the fields), or none. Hidden until
-    chosen, so a beta section from before looks as it did; a new one starts
-    with the install guide's (new_section)."""
-    out = group(label, {"source": select(
-        "Shows", PART_SOURCES, "off",
-        help="Same as the install guide keeps one copy for both. Its own gives the beta different content."),
-        **fields})
-    out.switch, out.switch_on = "source", "own"
-    return out
-
-
 @dataclass
 class SectionType:
     label: str
@@ -343,19 +257,20 @@ class SectionType:
 
 SECTION_TYPES: dict[str, SectionType] = {
     "hero": SectionType(
-        "Hero", "The first screen: the icon, the headline, the download button.",
+        "Hero", "The first screen: the icon, the headline and buttons.",
         {
             "announcement": group("Announcement pill", {
                 "text": text("Text", max=160, help="Leave empty to hide the pill. **Bold** works."),
                 "link_label": text("Link label", max=60),
                 "link_url": url("Link"),
             }),
-            "show_icon": boolean("Show the app icon", True),
-            "title": text("Headline", max=160),
+            "show_icon": boolean("Show the Hub's icon", True),
+            "orbit": boolean("Float the projects' icons around the headline", False,
+                             help="Up to ten, drifting gently and following the pointer a little. Still for "
+                                  "visitors who ask for less motion."),
+            "title": text("Headline", max=160, help="*Words between asterisks* are set apart."),
             "subtitle": markdown("Subheading", max=600),
-            "download_label": text("Download button label", "Download", max=60,
-                                   help="Opens the install dialog. Leave empty to hide it."),
-            "buttons": buttons("More buttons"),
+            "buttons": buttons("Buttons"),
             "badges": items("Badges", group("Badge", {
                 "text": text("Text", max=60),
                 "color": select("Dot color", PALETTE, "green"),
@@ -394,7 +309,7 @@ SECTION_TYPES: dict[str, SectionType] = {
                 "body": markdown("Text", max=1200),
                 "link_label": text("Link label", max=60,
                                    help="A link at the foot of the card. The links of cards side by side line up."),
-                "link_url": url("Link", help="#install opens the install dialog."),
+                "link_url": url("Link"),
             }), max=24, item_label="card", title_field="title"),
             "tinted": boolean("Tinted background"),
         },
@@ -463,127 +378,6 @@ SECTION_TYPES: dict[str, SectionType] = {
                               ("none", "No: shown as it is")], "blocks"),
         },
     ),
-    "install": SectionType(
-        "Install guide", "The download button, what visitors need, and per-distro setup steps.",
-        {
-            "show_icon": boolean("Show the app icon", True),
-            "title": text("Title", "Install {app_name}", max=160),
-            "lead": markdown("Introduction", max=600),
-            "beta_note": markdown("Note while there is only a beta", max=1000,
-                                  help="While the app has a beta but no release yet, the download button offers the "
-                                       "beta and this note is shown under the introduction, such as: {app_name} is in "
-                                       "beta and updates to the first release by itself. Gone once a release is out."),
-            "download_label": text("Download button label", "Download", max=60),
-            "requirements_title": text("Requirements title", "What you'll need", max=120),
-            "requirements": items("Requirements", group("Requirement", {
-                "title": text("Title", max=120),
-                "body": markdown("Text", max=1200),
-            }), max=10, item_label="requirement", title_field="title"),
-            "requirements_note": markdown("Note under the requirements", max=2000),
-            "distros_title": text("Distro guide title", "Will it run on my distro?", max=120),
-            "distros": items("Distros", DISTRO, max=12, item_label="distro", title_field="name"),
-            "after": markdown("Text after the guide", max=4000),
-            "buttons": buttons(),
-            "closing": items("Closing blocks", group("Block", {
-                "text": markdown("Text", max=2000),
-                "buttons": buttons(),
-            }), max=6, item_label="block", title_field="text",
-                help="Text and buttons in turn, after everything above: a word on bug reports and its "
-                     "button, then one on donations and its button."),
-            "tinted": boolean("Tinted background"),
-        },
-    ),
-    "beta": SectionType(
-        "Beta channel", "How to install the beta. Shown only while a beta release exists and there is a release "
-                        "too: until the first release, the install guide offers the beta itself.",
-        {
-            "show_icon": boolean("Show the app icon", False,
-                                 help="Above the title, as the install guide shows it. An icon chosen below is "
-                                      "shown instead."),
-            "icon": image("Icon", help="Optional, above the title: the beta's own app icon, say."),
-            "title": text("Title", "Install {app_name} beta", max=160),
-            "lead": markdown("Introduction", max=600),
-            "show_version": boolean("Show the beta's version", False),
-            "hide_after_release": boolean("Hide once the release catches up", False,
-                                          help="Hidden while the newest release is as new as the newest beta, or "
-                                               "newer, and shown again with the next beta."),
-            "warning": markdown("Warning box", max=2000),
-            "body": markdown("Text", max=4000),
-            "button_label": text("Button label", "Download beta", max=60),
-            "chooser": boolean("Button opens the install dialog", True,
-                               help="The beta's own dialog: its machines and every way it is published, as the "
-                                    "install dialog has the stable release's. Off, the button downloads the "
-                                    "beta's install file."),
-            "button_at": select("Button goes", [("warning", "After the warning"), ("text", "After the text")],
-                                "text"),
-            "button_note": text("Note under the button", max=300),
-            "command_intro": text("Before the command", max=300,
-                                  help="Such as: Prefer the terminal? Install it with:"),
-            "command": textarea("Command", max=600,
-                                help="Shown in a copyable box, such as flatpak install --from {beta_flatpakref_url}"),
-            "after": markdown("Small print after the command", max=2000),
-            # The install guide's parts, after the beta's own.
-            "requirements": install_part("What you'll need", {
-                "title": text("Requirements title", "What you'll need", max=120),
-                "items": items("Requirements", group("Requirement", {
-                    "title": text("Title", max=120),
-                    "body": markdown("Text", max=1200),
-                }), max=10, item_label="requirement", title_field="title"),
-                "note": markdown("Note under the requirements", max=2000),
-            }),
-            "distros": install_part("Distro guide", {
-                "title": text("Distro guide title", "Will it run on my distro?", max=120),
-                "items": items("Distros", DISTRO, max=12, item_label="distro", title_field="name"),
-            }),
-            "closing": install_part("Closing text and buttons", {
-                "after": markdown("Text after the guide", max=4000),
-                "buttons": buttons(),
-                "blocks": items("Closing blocks", group("Block", {
-                    "text": markdown("Text", max=2000),
-                    "buttons": buttons(),
-                }), max=6, item_label="block", title_field="text"),
-            }),
-            "width": integer("Text width (px)", 712, 400, 1100, help="How wide everything under the title may run."),
-            "tinted": boolean("Tinted background", True),
-            "reveal": select("Fade in as it scrolls into view",
-                             [("parts", "Each part under the title, one after another"),
-                              ("whole", "The title, then everything under it as one")], "parts"),
-        },
-    ),
-    "releases": SectionType(
-        "What's new", "The newest releases and their notes, straight from the repository.",
-        {
-            "title": text("Title", "What's new", max=160),
-            "lead": markdown("Introduction", max=600),
-            "count": integer("How many releases", 3, 1, 20),
-            "channel": select("Channel", [("stable", "Stable only"), ("all", "Stable and beta")], "stable"),
-            "notes_label": text("Button to all release notes", "All release notes", max=60,
-                                help="Under the list, to the release notes page (under Pages), while it is "
-                                     "published. Leave empty to hide the button."),
-            "tinted": boolean("Tinted background"),
-        },
-    ),
-    "docker": SectionType(
-        "Docker", "Container images, and a compose file or commands to copy.",
-        {
-            "eyebrow": text("Eyebrow", max=60),
-            "title": text("Title", max=160),
-            "lead": markdown("Introduction", max=600),
-            "images": items("Images", group("Image", {
-                "name": text("Image", max=120, help="As people pull it, such as hyprlab/flatout."),
-                "title": text("What it is", max=80),
-                "body": markdown("Text", max=1200),
-                "tags": text("Tags", max=200, help="Separated by spaces or commas, such as latest beta 2."),
-                "url": url("Link", help="Its page on Docker Hub, say."),
-                "link_label": text("Link label", "Docker Hub", max=40),
-            }), max=8, item_label="image", title_field="title"),
-            "code_title": text("Code box title", "docker-compose.yml", max=120),
-            "code": textarea("Code", max=8000, help="A compose file or commands, shown in a box with a copy button."),
-            "code_note": markdown("Under the code", max=2000),
-            "buttons": buttons(),
-            "tinted": boolean("Tinted background"),
-        },
-    ),
     "faq": SectionType(
         "Questions", "Questions and answers that open on a click.",
         {
@@ -613,13 +407,63 @@ SECTION_TYPES: dict[str, SectionType] = {
     "cta": SectionType(
         "Call to action", "A centered closing block with buttons.",
         {
-            "show_icon": boolean("Show the app icon", False),
-            "icon": icon("Badge icon", help="Shown when the app icon is off."),
+            "show_icon": boolean("Show the Hub's icon", False),
+            "icon": icon("Badge icon", help="Shown when the Hub's icon is off."),
             "badge": badge_look(),
             "title": text("Title", max=160),
             "lead": markdown("Introduction", max=600),
             "buttons": buttons(),
             "note": markdown("Small print", max=2000),
+            "tinted": boolean("Tinted background"),
+        },
+    ),
+    "showcase": SectionType(
+        "Project showcase", "Each project on a big surface of its own color: its icon, name, headline and "
+                            "buttons. The projects come from the Projects page.",
+        {
+            "eyebrow": text("Eyebrow", max=60),
+            "title": text("Title", max=160),
+            "lead": markdown("Introduction", max=600),
+            "which": select("Projects", [("featured", "Featured projects"), ("all", "Every visible project")],
+                            "featured", help="Feature a project on the Projects page to give it a surface."),
+            "layout": select("Layout", [("mixed", "The first one wide, then two side by side"),
+                                        ("wide", "Every one wide, one after another"),
+                                        ("pairs", "Two side by side")], "mixed"),
+            "learn_label": text("Learn more button", "Learn more", max=40,
+                                help="Opens where the project links to: its page here, its site or GitHub."),
+            "site_label": text("Site button", "Visit site", max=40,
+                               help="Shown beside it when the project has a site and links to its page here. "
+                                    "Empty hides it."),
+            "show_screenshot": boolean("Show screenshots", True,
+                                       help="On wide surfaces, when the project's site has a screenshot."),
+            "show_meta": boolean("Show the version and stars", True),
+            "tinted": boolean("Tinted background"),
+        },
+    ),
+    "projects": SectionType(
+        "Project grid", "A compact grid of every visible project: icon, name and a line about it.",
+        {
+            "eyebrow": text("Eyebrow", max=60),
+            "title": text("Title", "Everything we make", max=160),
+            "lead": markdown("Introduction", max=600),
+            "which": select("Projects", [("all", "Every visible project"),
+                                         ("others", "Only those not featured")], "all"),
+            "columns": select("Columns on wide screens", [("2", "Two"), ("3", "Three"), ("4", "Four")], "3"),
+            "show_meta": boolean("Show the language and stars", True),
+            "tinted": boolean("Tinted background"),
+        },
+    ),
+    "blog": SectionType(
+        "Blog", "The newest posts from a blog's feed (RSS or Atom), such as a Ghost blog's /rss/.",
+        {
+            "eyebrow": text("Eyebrow", max=60),
+            "title": text("Title", "From the blog", max=160),
+            "lead": markdown("Introduction", max=600),
+            "feed_url": url("Feed address", help="Such as https://blog.example.org/rss/. Checked with every sync."),
+            "count": integer("How many posts", 3, 1, 12),
+            "show_images": boolean("Show the posts' images", True),
+            "button_label": text("Button to the blog", "Read the blog", max=60, help="Empty hides it."),
+            "button_url": url("Blog address", help="Empty uses the feed's own link."),
             "tinted": boolean("Tinted background"),
         },
     ),
@@ -665,8 +509,8 @@ def mode_colors(d: dict, label: str) -> F:
     return group(label, {
         "accent": color("Accent: links, focus, highlights", d["accent"]),
         "accent_text": color("Text on the accent", d["accent_text"]),
-        "button": color("Download button", d["button"]),
-        "button_text": color("Text on the download button", d["button_text"]),
+        "button": color("Primary button", d["button"]),
+        "button_text": color("Text on the primary button", d["button_text"]),
         "highlight": color("Checkmarks and the big number", d["highlight"]),
         "highlight_text": color("Text on the highlight", d["highlight_text"]),
         "hero": color("Hero and header background", d["hero"]),
@@ -676,7 +520,7 @@ def mode_colors(d: dict, label: str) -> F:
         "background": color("Page background", d["background"]),
         "background_alt": color("Panels", d["background_alt"]),
         "hover": color("Hover", d["hover"]),
-        "chosen": color("Chosen option in the install dialog", d["chosen"]),
+        "chosen": color("Chosen option", d["chosen"]),
         "section_alt": color("Tinted sections and footer", d["section_alt"]),
         "surface": color("Cards and dialogs", d["surface"]),
         "text": color("Text", d["text"]),
@@ -701,12 +545,12 @@ def mode_colors(d: dict, label: str) -> F:
         # The hero's buttons follow the hero unless the owner gives them
         # colors of their own; the pill always has its own.
         "hero_buttons_own": boolean("Give the hero's buttons their own colors", d["hero_buttons_own"],
-                                    help="Off, the download button is the same as everywhere else and secondary "
+                                    help="Off, the primary button is the same as everywhere else and secondary "
                                          "buttons are a wash of the hero's text color. Turned on, they start "
-                                         "from that look. The header's download button follows them while the "
+                                         "from that look. The header's button follows them while the "
                                          "header sits on the hero."),
-        "hero_primary": color("Hero download button", d["hero_primary"]),
-        "hero_primary_text": color("Hero download button text", d["hero_primary_text"]),
+        "hero_primary": color("Hero primary button", d["hero_primary"]),
+        "hero_primary_text": color("Hero primary button text", d["hero_primary_text"]),
         "hero_button": color("Hero secondary button background", d["hero_button"]),
         "hero_button_opacity": integer("Hero secondary button background opacity (%)", d["hero_button_opacity"], 0, 100,
                                        help="0 shows the hero through the button, 100 is the solid color."),
@@ -763,151 +607,6 @@ DARK = {
     **shadow_defaults("secondary_shadow", "#000000", 30, 45), **shadow_defaults("hero_button_shadow", "#000000", 30, 45),
 }
 
-def chosen_color(accent: str, surface: str) -> str:
-    """The chosen install option's color before it was a setting: the accent
-    at 13% over the surface, as the stylesheet mixed it."""
-    def rgb(h):
-        h = h.lstrip("#")
-        h = "".join(c * 2 for c in h) if len(h) == 3 else h[:6]
-        return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
-    return "#" + "".join(f"{round(a * .13 + b * .87):02x}" for a, b in zip(rgb(accent), rgb(surface)))
-
-
-def add_chosen_color(doc: dict) -> bool:
-    """Give a document from before the chosen install option had a color of
-    its own (2.5.0) the one it showed, from its accent and surface, in each
-    mode. False when it has them already."""
-    changed = False
-    for mode, base in (("light", LIGHT), ("dark", DARK)):
-        colors = doc.get("theme", {}).get(mode)
-        if not isinstance(colors, dict) or "chosen" in colors:
-            continue
-        try:
-            colors["chosen"] = chosen_color(colors.get("accent", base["accent"]), colors.get("surface", base["surface"]))
-        except ValueError:
-            colors["chosen"] = base["chosen"]
-        changed = True
-    return changed
-
-
-def add_hover_color(doc: dict) -> bool:
-    """Give a document from before hover had a color of its own (2.6.0) the
-    one it showed: its panels color, in each mode. False when it has them."""
-    changed = False
-    for mode, base in (("light", LIGHT), ("dark", DARK)):
-        colors = doc.get("theme", {}).get(mode)
-        if not isinstance(colors, dict) or "hover" in colors:
-            continue
-        colors["hover"] = colors.get("background_alt") or base["hover"]
-        changed = True
-    return changed
-
-
-def add_docs(doc: dict) -> bool:
-    """Give a document made before sites had documentation its docs part,
-    off and empty. False when it has one already."""
-    if "docs" in doc:
-        return False
-    doc["docs"] = DOCS.default_value()
-    return True
-
-
-def add_install_beta(doc: dict) -> bool:
-    """Give a document made before the beta's install dialog could have
-    settings of its own its install_beta part, using the release's as it
-    did. False when it has one already."""
-    if "install_beta" in doc:
-        return False
-    doc["install_beta"] = DOCUMENT.fields["install_beta"].default_value()
-    return True
-
-
-def mix_colors(a: str, b: str, share: float) -> str:
-    """``share`` of color a over color b, as CSS color-mix() in sRGB does."""
-    def rgb(h):
-        h = h.lstrip("#")
-        h = "".join(c * 2 for c in h) if len(h) == 3 else h[:6]
-        return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
-    return "#" + "".join(f"{round(x * share + y * (1 - share)):02x}" for x, y in zip(rgb(a), rgb(b)))
-
-
-def add_card_hover_color(doc: dict) -> bool:
-    """Give a document from before the card hover border had a color of its
-    own (2.7.0) the one it showed: 22% of its accent over its borders, in
-    each mode. False when it has them already."""
-    changed = False
-    for mode, base in (("light", LIGHT), ("dark", DARK)):
-        colors = doc.get("theme", {}).get(mode)
-        if not isinstance(colors, dict) or "card_hover" in colors:
-            continue
-        try:
-            colors["card_hover"] = mix_colors(colors.get("accent", base["accent"]), colors.get("border", base["border"]), .22)
-        except ValueError:
-            colors["card_hover"] = base["card_hover"]
-        changed = True
-    return changed
-
-
-def add_button_controls(doc: dict) -> bool:
-    """Give a document from before buttons and the hero's pill had settings
-    (2.14.0) the look they had, from its own colors, in each mode: secondary
-    buttons in its surface, text and border colors; the hero's buttons
-    following the hero, set to start from what they showed. False when it
-    has them already."""
-    changed = False
-    for mode, base in (("light", LIGHT), ("dark", DARK)):
-        colors = doc.get("theme", {}).get(mode)
-        if not isinstance(colors, dict) or "secondary" in colors:
-            continue
-
-        def own(key):
-            v = colors.get(key)
-            return v if isinstance(v, str) and HEX_RE.match(v) else base[key]
-        ink = own("hero_text")
-        colors.update(secondary=own("surface"), secondary_text=own("text"), secondary_border=own("border"),
-                      hero_primary=own("button"), hero_primary_text=own("button_text"),
-                      hero_button=ink, hero_button_text=ink, hero_button_border=ink, hero_pill=ink,
-                      hero_pill_text=ink, hero_pill_border=ink, **BUTTON_LOOK)
-        changed = True
-    return changed
-
-
-def add_badge_colors(doc: dict) -> bool:
-    """Give a document from before the badge icon had colors of its own
-    (2.17.0) the ones it showed: its accent, shaded, with the accent's text
-    color for the icon, in each mode. False when it has them already."""
-    changed = False
-    for mode, base in (("light", LIGHT), ("dark", DARK)):
-        colors = doc.get("theme", {}).get(mode)
-        if not isinstance(colors, dict) or "badge" in colors:
-            continue
-
-        def own(key):
-            v = colors.get(key)
-            return v if isinstance(v, str) and HEX_RE.match(v) else base[key]
-        colors.update(badge=own("accent"), badge_gradient=True, badge_text=own("accent_text"))
-        changed = True
-    return changed
-
-
-def add_pill_colors(doc: dict) -> bool:
-    """Give a document from before the hero's announcement pill had a text
-    and a border color (2.15.0) the hero text color it showed, in each
-    mode; the border starts hidden. False when it has them already."""
-    changed = False
-    for mode, base in (("light", LIGHT), ("dark", DARK)):
-        colors = doc.get("theme", {}).get(mode)
-        if not isinstance(colors, dict):
-            continue
-        ink = colors.get("hero_text")
-        ink = ink if isinstance(ink, str) and HEX_RE.match(ink) else base["hero_text"]
-        for key in ("hero_pill_text", "hero_pill_border"):
-            if key not in colors:
-                colors[key] = ink
-                changed = True
-    return changed
-
-
 FONT_CHOICES = [
     ("cantarell", "Cantarell (GNOME)"), ("inter", "Inter"), ("system", "The visitor's system font"),
     ("serif", "A serif system font"), ("mono", "A monospace system font"),
@@ -936,227 +635,39 @@ THEME = group("Design", {
 })
 
 
-# ———————————————————————————— The install dialog's formats ————————————————————————————
-
-# The built-in tip under a Flatpak format: the same install, as a command.
-_TERMINAL_TIP = {"title": "Prefer the terminal?", "text": "", "command": "{command}"}
-# Bazaar finds apps only in repositories it knows, so it can't open the install file.
-_BAZAAR_TIP = {"title": "Using Bazaar?",
-               "text": "Bazaar does not install from this file yet: it only finds apps in repositories it already "
-                       "knows. Add the {app_name} repository once, then search for {app_name} in Bazaar:",
-               "command": "flatpak remote-add --if-not-exists {remote_name} {flatpakrepo_url}"}
-
-INSTALL_TIP = group("Tip", {
-    "title": text("Title", "", max=80, help="Shown folded, such as: Using Bazaar?"),
-    "text": markdown("Text", "", max=2000),
-    "command": textarea("Command", "", max=600,
-                        help="Shown in a box with a Copy button. {command} is this format's own install "
-                             "command, for the release or the beta, whichever dialog it is in."),
-})
-
-
-def _install_format(key, offer, title, above, below, tips, url=None, help="", extra=None, offered=True):
-    """One way to install's fields, the same for each: offered or not, its
-    name, the text above and below its buttons (or commands), and its tips.
-    A format's own fields (extra) come before its text."""
-    out = {
-        f"{key}_method": boolean(offer, offered, help=help),
-        f"{key}_title": text("Name", title, max=80),
-    }
-    if url is not None:
-        out[f"{key}_url"] = url
-    for name, field in (extra or {}).items():
-        out[f"{key}_{name}"] = field
-    out[f"{key}_above"] = markdown("Above the buttons", above, max=2000)
-    out[f"{key}_below"] = markdown("Below the buttons", below, max=2000)
-    out[f"{key}_tips"] = items("Tips", INSTALL_TIP, copy.deepcopy(tips), max=6, item_label="tip", title_field="title")
-    return out
-
-
-# The fields each format had before they all had the same ones (1.15.0).
-# upgrade_install() carries a document's text across; the API names the
-# new field for a client still sending an old one.
-INSTALL_RETIRED = {
-    "show_arch_picker": "no longer used: every file has a button per machine",
-    "ref_button": "no longer used: the button is named after the file",
-    "bundle_button": "no longer used: each button is named after its file",
-    "rpm_files_button": "no longer used: each button is named after its file",
-    "deb_files_button": "no longer used: each button is named after its file",
-    "rpm_files_title": "no longer used: the files' buttons follow the commands",
-    "deb_files_title": "no longer used: the files' buttons follow the commands",
-}
-for _k in ("ref", "repo", "rpm", "deb", "appimage"):
-    INSTALL_RETIRED[f"{_k}_desc"] = f"now install.{_k}_above"
-for _k in ("repo", "rpm", "deb"):
-    INSTALL_RETIRED[f"{_k}_lead"] = f"now install.{_k}_above"
-INSTALL_RETIRED["bundle_desc"] = "now install.bundle_below"
-for _k in ("ref", "bundle", "rpm", "deb", "appimage"):
-    INSTALL_RETIRED[f"{_k}_after"] = f"now install.{_k}_below"
-for _k in ("rpm", "deb"):
-    INSTALL_RETIRED[f"{_k}_files_text"] = f"now install.{_k}_below"
-for _k in ("ref_tip_title", "ref_tip_text", "ref_tip_command", "ref_terminal_intro", "ref_terminal_after"):
-    INSTALL_RETIRED[_k] = "now install.ref_tips"
-for _k in ("bundle_terminal_intro", "bundle_terminal_after"):
-    INSTALL_RETIRED[_k] = "now install.bundle_tips"
-INSTALL_RETIRED["appimage_terminal"] = "now install.appimage_tips"
-
-
-def upgrade_install(doc: dict) -> bool:
-    """Carry a document's install dialog from the fields each format had
-    before 1.15.0 to the ones they all share. Text moves to where it showed:
-    descriptions and leads above, after-texts below, the tip and the
-    terminal wording into tips. True if anything changed.
-
-    Only a dialog wholly in the old shape: one that already has the shared
-    fields (an old field patched onto a current site) is left for the
-    validator, which names the field that took the old one's place."""
-    conf = doc.get("install") if isinstance(doc, dict) else None
-    if not isinstance(conf, dict) or not any(k in conf for k in INSTALL_RETIRED):
-        return False
-    if any(k.endswith(("_above", "_below", "_tips")) for k in conf):
-        return False
-    old = {k: conf.pop(k) for k in list(conf) if k in INSTALL_RETIRED}
-
-    def join(*keys):
-        return "\n\n".join(v.strip() for v in (old.get(k) for k in keys) if isinstance(v, str) and v.strip())
-
-    def put(key, value):
-        conf.setdefault(key, value)
-
-    for k in ("ref", "appimage"):
-        put(f"{k}_above", join(f"{k}_desc"))
-    for k in ("repo", "rpm", "deb"):
-        put(f"{k}_above", join(f"{k}_desc", f"{k}_lead"))
-    put("ref_below", join("ref_after"))
-    put("bundle_above", "")
-    put("bundle_below", join("bundle_desc", "bundle_after"))   # its description had moved under the buttons
-    put("repo_below", "")
-    for k in ("rpm", "deb"):
-        put(f"{k}_below", join(f"{k}_after", f"{k}_files_text"))
-    put("appimage_below", join("appimage_after"))
-
-    def terminal(intro, after):
-        return {"title": "Prefer the terminal?", "text": join(intro, after), "command": "{command}"}
-
-    ref_tips = []
-    if isinstance(old.get("ref_tip_title"), str) and old["ref_tip_title"].strip():
-        ref_tips.append({"title": old["ref_tip_title"].strip(), "text": old.get("ref_tip_text") or "",
-                         "command": old.get("ref_tip_command") or ""})
-    ref_tips.append(terminal("ref_terminal_intro", "ref_terminal_after"))
-    put("ref_tips", ref_tips)
-    put("bundle_tips", [terminal("bundle_terminal_intro", "bundle_terminal_after")])
-    put("appimage_tips", [{"title": "Prefer the terminal?", "text": join("appimage_terminal"), "command": ""}]
-        if join("appimage_terminal") else [])
-    return True
-
-
-def install_fields(title: str) -> dict:
-    """The install dialog's fields: the release's (install) and the beta's
-    own (install_beta) have the same ones."""
-    return {
-        "title": text("Title", title, max=120),
-        "show_version": boolean("Show the version under the title", False),
-        "flatpak_setup_url": url("Flatpak setup guide", "https://flatpak.org/setup/"),
-        "footer": markdown("Small print", "", max=2000),
-        # Every way to install has the same fields, in a fold of its own in
-        # the editor: whether it's offered, its name in the list, text above
-        # and below its buttons (or its commands), and folded tips. Every
-        # default is the built-in text; emptying a field leaves that piece out.
-        # The list already names each format and its machines, so the text is
-        # kept to what the buttons and commands don't say.
-        **_install_format("ref", "Offer the install file (.flatpakref)", "Install via Flatpakref",
-                          "", "Update repo bundled",
-                          [_BAZAAR_TIP, _TERMINAL_TIP]),
-        **_install_format("bundle", "Offer the full .flatpak download", "Full Flatpak download",
-                          "", "Update repo bundled",
-                          [_TERMINAL_TIP],
-                          url=url("Address",
-                                  help="Empty serves the bundles uploaded here. Another address, such as a GitHub "
-                                       "release asset, offers the download from there; {arch} in it becomes "
-                                       "x86_64 or aarch64.")),
-        **_install_format("repo", "Offer adding the repository", "Add the repository",
-                          "For app stores that only search repositories they know.\n\n"
-                          "Add the repository once, then find {app_name} in your app store or install it from "
-                          "a terminal:",
-                          "", [], offered=False,
-                          help="The install file's Bazaar tip adds the repository too."),
-        **_install_format("rpm", "Offer the dnf repository", "Fedora package", "", "",
-                          [], help="Shown once an RPM is published under Releases."),
-        **_install_format("deb", "Offer the apt repository", "Debian and Ubuntu package", "", "",
-                          [], help="Shown once a Debian package is published under Releases."),
-        **_install_format("appimage", "Offer the AppImage", "AppImage", "", "",
-                          [], help="Shown once an AppImage is published under Releases."),
-        **_install_format("macos", "Offer the Mac app", "macOS",
-                          "",
-                          "**Open the download** and move {app_name} to your Applications folder.",
-                          [], help="Shown once a Mac app is published under Releases. Chosen first for visitors "
-                                   "on a Mac.",
-                          extra={"icon": image("Mac icon", help="Shown above the Mac app's instructions, 96 px wide. "
-                                                                "Optional.")}),
-        **_install_format("windows", "Offer the Windows app", "Windows",
-                          "",
-                          "**Open the download** and follow the installer.",
-                          [], help="Shown once a Windows app (.exe or .msi) is published under Releases. Chosen "
-                                   "first for visitors on Windows.",
-                          extra={"which": markdown("Which one?", "**Which one?** The `.exe` installs it for you. "
-                                                   "The `.msi` is for administrators who install it on many "
-                                                   "computers at once.", max=600,
-                                                   help="Shown when both an .exe and an .msi are offered.")}),
-        **_install_format("files", "Offer other downloads", "Other downloads", "",
-                          "Downloaded files don't update themselves: come back here for a new version.",
-                          [], help="Tarballs and other files published under Releases."),
-    }
-
-
-INSTALL_FOLDS = [("ref", "Install file (.flatpakref)"), ("bundle", "Full .flatpak download"),
-                 ("repo", "Flatpak repository"), ("rpm", "dnf repository"), ("deb", "apt repository"),
-                 ("appimage", "AppImage"), ("macos", "macOS"), ("windows", "Windows"), ("files", "Other downloads")]
-
-
 # ———————————————————————————— The document ————————————————————————————
 
-DOC_BODY_HELP = ("Markdown: **bold**, *italic*, [links](/docs/another-guide), lists, tables, `code`, and fenced "
-                 "code blocks with a language (```yaml) for coloring. !!! note, !!! tip or !!! warning, then the "
-                 "text indented, makes a callout. Headings get anchors and fill the On this page list.")
-
-DOCS = group("Documentation", {
-    "enabled": boolean("Publish the documentation", False,
-                       help="Guides at /docs, with a sidebar, search and a list of each guide's headings."),
-    "title": text("Title", "Documentation", max=80),
-    "lead": markdown("Introduction", "Guides to installing, running and using {app_name}.", max=600),
-    "in_nav": boolean("Linked in the header", True),
-    "nav_label": text("Header and footer link", "Docs", max=40),
-    "in_footer": boolean("Linked in the footer", True),
-    "categories": items("Categories", group("Category", {
-        "name": text("Name", max=60),
-    }), [], max=20, item_label="category", title_field="name",
-        help="The sidebar's groups, in this order. Guides in a category not listed here follow them."),
-    "guides": items("Guides", group("Guide", {
-        "slug": text("Address", max=48, help="The guide lives at /docs/<address>, such as /docs/installation."),
-        "title": text("Title", max=160),
-        "category": text("Category", max=60, help="One of the categories above."),
-        "icon": icon("Icon", "book"),
-        "summary": markdown("Summary", max=300, help="Under the title, on the index's cards and in search results. Markdown works; search shows it as plain text."),
-        "body": markdown("Text", max=100000, help=DOC_BODY_HELP),
-        "published": boolean("Published", True),
-    }), [], max=150, item_label="guide", title_field="title"),
+# How a project's page here is laid out. The content is the project's own,
+# from its Flatout site and its GitHub repository.
+PROJECT_PAGE = group("Project pages", {
+    "site_label": text("Site button", "Visit site", max=40, help="To the project's homepage."),
+    "source_label": text("Source button", "View on GitHub", max=40),
+    "show_screenshot": boolean("Show the screenshot", True),
+    "show_facts": boolean("Show the facts strip", True,
+                          help="The version, the release date, the language, the license and the stars."),
+    "features_title": text("Features title", "Features", max=80),
+    "about_title": text("About title", "About {project_name}", max=120,
+                        help="Above the project's description or its README."),
+    "show_readme": boolean("Show the README", True,
+                           help="The README from GitHub, when the project has no description of its own."),
+    "releases_title": text("Releases title", "Recent releases", max=80),
+    "releases_count": integer("How many releases", 3, 0, 10, help="0 hides them."),
+    "more_title": text("Other projects title", "More projects", max=80, help="Empty hides the list."),
 })
 
 
 DOCUMENT = group("Site", {
-    # The Flatpak app ID and the remote name are repository settings, not
-    # part of the site: Repository > App, PATCH /api/v1/repo/settings.
     "app": group("Name and links", {
-        "name": text("App name", "Your App", max=80),
-        "tagline": text("Tagline", "A short line about what it does.", max=160,
+        "name": text("Name", "Your Studio", max=80, help="The studio's or developer's name."),
+        "tagline": text("Tagline", "Apps made with care.", max=160,
                         help="Used in the footer and as the page description."),
         "source_url": url("Source code", help="Used by {source_url}."),
         "issues_url": url("Bug reports", help="Used by {issues_url}."),
         "license": text("License", "", max=80, help="Shown in the footer, such as GPL-3.0-or-later."),
     }),
     "images": group("Images", {
-        "icon": image("App icon", help="Square, at least 256 px. SVG or PNG."),
-        "favicon": image("Browser tab icon", help="Defaults to the app icon."),
+        "icon": image("Icon", help="The studio's own mark. Square, at least 256 px. SVG or PNG."),
+        "favicon": image("Browser tab icon", help="Defaults to the icon."),
         "wordmark": image("Wordmark", help="Replaces the app name in the header and footer."),
         "wordmark_dark": image("Wordmark in dark mode", help="Optional."),
         "social": image("Social preview", help="1200 x 630, shown when a link to the site is shared."),
@@ -1172,8 +683,9 @@ DOCUMENT = group("Site", {
             "label": text("Label", max=60, help="Read aloud by screen readers."),
             "url": url("Link"),
         }), [], max=6, item_label="icon link", title_field="label"),
-        "cta_label": text("Button label", "Get {app_name}", max=60,
-                          help="Opens the install dialog. Leave empty to hide it."),
+        "projects": projects_menu("Projects menu", "Projects", True, "beside"),
+        "cta_label": text("Button label", "", max=60, help="Leave empty to hide it."),
+        "cta_url": url("Button link"),
     }),
     "footer": group("Footer", {
         "wordmark": image("Wordmark", help="Optional, the footer's own: shown here even when the header keeps "
@@ -1181,7 +693,6 @@ DOCUMENT = group("Site", {
         "wordmark_dark": image("Wordmark in dark mode", help="Optional."),
         "tagline": text("Tagline", "{app_tagline}", max=200),
         "links": items("Links", link_item(), [], max=12, item_label="link", title_field="label"),
-        "show_install_link": boolean("Link to the install dialog", True),
         "show_admin_link": boolean("Link to the admin sign-in", False),
         "made_by": group("Made by", {
             "label": text("Label", "Built by", max=40),
@@ -1191,19 +702,11 @@ DOCUMENT = group("Site", {
             "logo_dark": image("Logo in dark mode"),
         }),
         "buttons": buttons("Buttons", [], max=6),
-        "projects": PROJECTS,
+        "projects": projects_menu("Projects menu", "More projects", True, "stacked"),
         "legal": text("Small print", "© {year} {app_name}", max=300,
                        help="**Bold** and [links](https://…) work."),
     }),
-    "install": group("Install dialog", install_fields("Install {app_name}"), folds=INSTALL_FOLDS),
-    # The beta section's dialog. Until "own" is on it uses the release's
-    # settings above, with the beta section's title and icon.
-    "install_beta": group("Beta install dialog", {
-        "own": boolean("Settings of its own", False,
-                       help="Off, the beta's dialog uses the install dialog's settings, with the Beta section's "
-                            "title and icon. On, everything below sets it up instead."),
-        **install_fields("Install the {app_name} beta"),
-    }, folds=INSTALL_FOLDS),
+    "project_page": PROJECT_PAGE,
     "not_found": group("Page not found", {
         "title": text("Title", "Page not found", max=120),
         "message": markdown("Message", "We couldn't find that page. It may have been moved or never existed.", max=600),
@@ -1213,9 +716,7 @@ DOCUMENT = group("Site", {
     "pages": items("Pages", group("Page", {
         "slug": text("Address", max=48, help="The page lives at /<address>, such as /privacy."),
         "title": text("Title", max=160),
-        "kind": select("Shows", PAGE_KINDS, "text",
-                       help="Release notes shows the text as an introduction, then every release and its "
-                            "notes, sorted by version. The What's new section's button opens it."),
+        "kind": select("Shows", PAGE_KINDS, "text"),
         "body": markdown("Text", max=100000,
                          help="Markdown: **bold**, *italic*, [links](https://…), lists, `code`. {: .note} on the line "
                               "after a paragraph sets it in small print; {#name} after a heading makes it #name."),
@@ -1223,7 +724,6 @@ DOCUMENT = group("Site", {
         "in_footer": boolean("Linked in the footer", True),
         "in_nav": boolean("Linked in the header", False),
     }), max=40, item_label="page", title_field="title"),
-    "docs": DOCS,
     "theme": THEME,
 })
 
@@ -1240,129 +740,51 @@ def _section(sid: str, stype: str, enabled: bool = True, **values) -> dict:
     return out
 
 
-def _distros() -> list[dict]:
-    """The install guide's starting distros, each filled out with the distro
-    fields' defaults."""
-    blank = SECTION_TYPES["install"].fields["distros"].item.default_value()
-    return [dict(blank, **d) for d in _distro_text()]
-
-
-def _distro_text() -> list[dict]:
-    install = "flatpak install --from {flatpakref_url}"
-    return [
-        {"name": "Fedora", "status": "ready", "status_text": "Works out of the box",
-         "body": "Fedora ships Flatpak with Flathub ready to use. Install {app_name}:",
-         "steps": [], "command": install},
-        {"name": "Ubuntu", "status": "setup", "status_text": "A one-time setup, then it works",
-         "body": "Ubuntu doesn't include Flatpak, so add it once:",
-         "steps": [
-             {"text": "**Install Flatpak** and the plugin that lets GNOME Software use it:",
-              "command": "sudo apt install flatpak gnome-software-plugin-flatpak"},
-             {"text": "**Add Flathub**, where the shared runtimes come from:",
-              "command": "flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo"},
-             {"text": "**Restart**, or sign out and back in.", "command": ""},
-         ], "command": install},
-        {"name": "Debian", "status": "setup", "status_text": "A one-time setup, then it works",
-         "body": "Install Flatpak and add Flathub once:",
-         "steps": [
-             {"text": "**Install Flatpak:**", "command": "sudo apt install flatpak"},
-             {"text": "**Add Flathub:**",
-              "command": "flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo"},
-             {"text": "**Restart**, or sign out and back in.", "command": ""},
-         ], "command": install},
-        {"name": "Linux Mint", "status": "ready", "status_text": "Works out of the box",
-         "body": "Linux Mint ships Flatpak with Flathub ready to use. Install {app_name}:",
-         "steps": [], "command": install},
-        {"name": "Arch", "status": "setup", "status_text": "A one-time setup, then it works",
-         "body": "Install Flatpak, which adds Flathub on its own:",
-         "steps": [{"text": "**Install Flatpak:**", "command": "sudo pacman -S flatpak"}],
-         "command": install},
-    ]
-
-
 def default_document() -> dict:
-    """A new install's site: placeholder text in every section an app is
-    likely to want, ready to be rewritten."""
+    """A new install's site: a hero that introduces the studio, the projects
+    on big surfaces, the rest of them in a grid, and a closing word."""
     doc = DOCUMENT.default_value()
     doc["sections"] = [
         _section("top", "hero",
-                 title="A short headline about what {app_name} does",
-                 subtitle="One or two sentences that tell a visitor why they want it. "
-                          "Edit this text, the colors, the icon and every section below in the admin.",
-                 buttons=[{"label": "View on GitHub", "url": "{source_url}", "icon": "github", "style": "ghost"}],
-                 badges=[{"text": "Free and open source", "color": "green"},
-                         {"text": "Updates through your app store", "color": "blue"},
-                         {"text": "Flatpak", "color": "yellow"}]),
-        _section("features", "features",
+                 title="We make *apps* people enjoy using",
+                 subtitle="Every project we build, in one place. Each one keeps itself up to date from its "
+                          "repository and its own site.",
+                 buttons=[{"label": "See the projects", "url": "#projects", "icon": "", "style": "primary"},
+                          {"label": "GitHub", "url": "{source_url}", "icon": "github", "style": "ghost"}],
+                 show_icon=False, orbit=True, background="glow"),
+        _section("projects", "showcase", eyebrow="Projects", title="What we're building",
+                 lead="Each project has a page of its own here, and its own site."),
+        _section("everything", "projects", which="others"),
+        _section("features", "features", eyebrow="How we work", title="What every project shares",
+                 columns="3",
                  cards=[dict(card, link_label="", link_url="") for card in [
-                     {"icon": "bolt", "color": "purple", "title": "Fast",
-                      "body": "Say what makes it quick to start and pleasant to use."},
-                     {"icon": "palette", "color": "blue", "title": "Looks at home",
-                      "body": "Say how it fits the desktop it runs on."},
-                     {"icon": "shield", "color": "green", "title": "Private",
-                      "body": "Say what it does, and doesn't do, with the user's data."},
-                     {"icon": "refresh", "color": "yellow", "title": "Always up to date",
-                      "body": "Updates arrive through Flatpak, like any other app."},
+                     {"icon": "code", "color": "purple", "title": "Open source",
+                      "body": "Say how the projects are licensed and where their code lives."},
+                     {"icon": "shield", "color": "green", "title": "Private by design",
+                      "body": "Say what the apps do, and don't do, with their users' data."},
+                     {"icon": "refresh", "color": "blue", "title": "Always up to date",
+                      "body": "Say how updates reach the people who use them."},
                  ]]),
-        _section("screenshots", "gallery", enabled=False),
-        _section("why", "band",
-                 eyebrow="Why {app_name}", title="A reason to choose it.",
-                 lead="Explain in a sentence or two what sets it apart.",
-                 items=[{"title": "First reason", "body": "One line about it."},
-                        {"title": "Second reason", "body": "One line about it."},
-                        {"title": "Third reason", "body": "One line about it."}],
-                 stat_value="0", stat_label="a number worth bragging about"),
+        _section("blog", "blog", enabled=False),
         _section("about", "text", enabled=False, title="About {app_name}",
-                 body="Tell the story behind the app, or what it stands for."),
-        _section("install", "install",
-                 lead="Install it from this site's Flatpak repository. Updates arrive "
-                      "through your app store or `flatpak update`.",
-                 requirements=[
-                     {"title": "64-bit Linux, Intel/AMD or ARM.", "body": ""},
-                     {"title": "For Flatpak installs: Flatpak with Flathub enabled.",
-                      "body": "{app_name} runs on a shared runtime from Flathub, so installing it pulls that runtime as well."},
-                 ],
-                 distros=_distros(),
-                 closing=[{"text": "Find a bug or have a feature idea? The best way to reach the project is to open an "
-                                   "issue. Please search existing issues first, then include your {app_name} version, "
-                                   "your distro and the steps to reproduce.",
-                           "buttons": [{"label": "Report an issue on GitHub", "url": "{issues_url}",
-                                        "icon": "github", "style": "dark"}]}]),
-        _section("beta", "beta",
-                 warning="**Beta builds may be buggy and unstable.**\n\n"
-                         "These are preview builds for testing: features may change, break or disappear.",
-                 command_intro="Prefer the terminal? Install it with:",
-                 command="flatpak install --from {beta_flatpakref_url}",
-                 after="Find something broken? Please [report it]({issues_url}) and mention the beta version "
-                       "you're using from the app's About window, along with your package format, architecture "
-                       "and OS version."),
-        _section("whats-new", "releases"),
-        _section("questions", "faq", enabled=False,
-                 items=[{"question": "Is it free?", "answer": "Say how it is licensed."}]),
-        _section("thanks", "people", enabled=False),
+                 body="Say who you are and what you build."),
+        _section("contact", "cta", enabled=False, title="Get in touch",
+                 buttons=[{"label": "Email", "url": "mailto:hello@example.org", "icon": "", "style": "primary"}]),
     ]
     doc["pages"] = [
         {"slug": "privacy", "title": "Privacy Policy", "kind": "text", "published": False, "in_footer": True, "in_nav": False,
-         "body": "Say what {app_name} and this site collect, and what they don't."},
-        {"slug": "terms", "title": "Terms of Service", "kind": "text", "published": False, "in_footer": True, "in_nav": False,
-         "body": "The terms that apply to {app_name} and this site."},
-        release_notes_page(),
+         "body": "Say what this site collects, and what it doesn't."},
     ]
     return doc
 
 
 def new_section(stype: str, existing_ids: set[str]) -> dict:
-    """An empty section of a type, with an id not yet used on the page. A
-    new beta section shows the install guide's parts too."""
+    """An empty section of a type, with an id not yet used on the page."""
     base = stype if stype != "cta" else "call-to-action"
     sid, n = base, 2
     while sid in existing_ids:
         sid, n = f"{base}-{n}", n + 1
-    out = _section(sid, stype)
-    if stype == "beta":
-        for part in ("requirements", "distros", "closing"):
-            out[part]["source"] = "install"
-    return out
+    return _section(sid, stype)
 
 
 # ———————————————————————————— Validation ————————————————————————————
@@ -1382,8 +804,7 @@ def _check(value, f: F, path: str, errors: list, media_ok) -> Any:
         for name, sub in f.fields.items():
             out[name] = _check(value[name], sub, f"{path}.{name}", errors, media_ok) if name in value else sub.default_value()
         for extra in set(value) - set(f.fields):
-            moved = MOVED.get(f"{path}.{extra}") or (INSTALL_RETIRED.get(extra) if path == "$.install" else None)
-            errors.append({"path": f"{path}.{extra}", "message": moved or "not a field here"})
+            errors.append({"path": f"{path}.{extra}", "message": "not a field here"})
         return out
     if f.type == "list":
         if not isinstance(value, list):
@@ -1470,9 +891,6 @@ def validate(doc: Any, media_ok=lambda url, kind: True) -> dict:
     errors: list[dict] = []
     if not isinstance(doc, dict):
         raise Invalid([{"path": "$", "message": "expected an object"}])
-    if isinstance(doc.get("install"), dict) and any(k in doc["install"] for k in INSTALL_RETIRED):
-        doc = {**doc, "install": dict(doc["install"])}
-        upgrade_install(doc)
     body = {k: v for k, v in doc.items() if k not in ("sections", "pages")}
     out = _check(body, DOCUMENT, "$", errors, media_ok)
     out.pop("sections", None)
@@ -1502,21 +920,11 @@ def validate(doc: Any, media_ok=lambda url, kind: True) -> dict:
         if not SLUG_RE.match(slug):
             errors.append({"path": f"$.pages[{i}].slug", "message": "lower-case letters, digits and dashes"})
         elif slug in RESERVED_SLUGS:
-            errors.append({"path": f"$.pages[{i}].slug", "message": f"/{slug} is used by Flatout itself"})
+            errors.append({"path": f"$.pages[{i}].slug", "message": f"/{slug} is used by the Hub itself"})
         elif slug in slugs:
             errors.append({"path": f"$.pages[{i}].slug", "message": f"/{slug} is used twice"})
         slugs.add(slug)
     out["pages"] = pages
-    guide_slugs = set()
-    for i, guide in enumerate(out["docs"]["guides"]):
-        slug, where = guide["slug"], f"$.docs.guides[{i}].slug"
-        if not SLUG_RE.match(slug):
-            errors.append({"path": where, "message": "lower-case letters, digits and dashes"})
-        elif slug == "search":
-            errors.append({"path": where, "message": "/docs/search is the docs' own search"})
-        elif slug in guide_slugs:
-            errors.append({"path": where, "message": f"/docs/{slug} is used twice"})
-        guide_slugs.add(slug)
     if errors:
         raise Invalid(errors)
     return out
@@ -1543,23 +951,13 @@ def schema_json() -> dict:
 
 
 PLACEHOLDER_HELP = {
-    "{app_name}": "The app's name",
+    "{app_name}": "The Hub's name",
     "{app_tagline}": "The tagline",
-    "{app_id}": "The Flatpak app ID",
-    "{version}": "The newest stable version",
-    "{beta_version}": "The newest beta version",
+    "{project_count}": "How many projects are shown",
     "{site_url}": "This site's address",
     "{site_host}": "This site's host name",
-    "{repo_url}": "The Flatpak repository's address",
-    "{remote_name}": "The name flatpak remote-add uses",
-    "{flatpakref_url}": "The stable install file",
-    "{beta_flatpakref_url}": "The beta install file",
-    "{flatpakrepo_url}": "The repository file",
-    "{package_name}": "The package dnf and apt install",
-    "{rpm_repo_file_url}": "The .repo file that adds the dnf repository",
-    "{deb_sources_url}": "The .sources file that adds the apt repository",
     "{source_url}": "The source code link",
-    "{issues_url}": "The bug report link",
+    "{issues_url}": "The contact or issues link",
+    "{project_name}": "On a project page: the project's name",
     "{year}": "The current year",
-    "{command}": "In an install dialog tip: that format's install command",
 }

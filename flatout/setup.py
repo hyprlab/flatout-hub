@@ -5,7 +5,7 @@ to /setup. The wizard creates the admin account, names the app, and seeds the
 placeholder site in one POST, signs the admin in, and hands over to the app. There is
 no seeded account and no default password.
 
-Or the wizard restores a backup made on another Flatout (backup.py): the
+Or the wizard restores a backup made on another Flatout Hub (backup.py): the
 file arrives in pieces, small enough for a proxy that caps request bodies,
 and replaces the fresh install's data once it is all in and intact. Every
 step but the last status check needs the install to still be fresh.
@@ -60,6 +60,9 @@ def submit():
     public_url = (data.get("public_url") or "").strip().rstrip("/")
     if public_url and not re.match(r"^https?://[^\s/]+(/\S*)?$", public_url):
         return jsonify(error="The public address must start with https:// (or http://)."), 400
+    github_user = (data.get("github_user") or "").strip().lstrip("@")
+    if github_user and not re.match(r"^[A-Za-z0-9][A-Za-z0-9-]{0,38}$", github_user):
+        return jsonify(error="That isn't a GitHub user or organization name."), 400
 
     # The zero-user check and the insert must be one act, or two concurrent
     # wizards would each make an admin.
@@ -77,6 +80,19 @@ def submit():
     if public_url:
         set_setting("public_url", public_url)
     _seed_site(app_name, tagline, admin.display_name)
+    if github_user:
+        from . import jobs
+        set_setting("github_user", github_user)
+        if data.get("github_auto") in ("all", "topic", "off"):
+            set_setting("github_auto", data["github_auto"])
+        doc_patch = {"app": {"source_url": f"https://github.com/{github_user}"}}
+        for row_name in ("draft", "live"):
+            row = db.session.get(SiteDocument, row_name)
+            doc = json.loads(row.data)
+            doc["app"].update(doc_patch["app"])
+            row.data = json.dumps(doc)
+        db.session.commit()
+        jobs.enqueue("sync", {"discover": True}, admin.display_name)
 
     shutil.rmtree(backup.restore_dir(), ignore_errors=True)   # a restore begun, then abandoned
     login_user(admin)
@@ -174,7 +190,7 @@ def restore_status(upload_id):
 
 
 def _seed_site(name: str, tagline: str, who: str) -> None:
-    """The placeholder site with the app's own name in it, draft and live
+    """The placeholder site with the Hub's own name in it, draft and live
     alike, so the homepage says the right name from the first visit."""
     doc = site_schema.default_document()
     if name:

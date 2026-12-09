@@ -1,0 +1,379 @@
+/* The Projects page: the list (drag to reorder, show, feature, edit, sync,
+ * remove with undo), adding a project, and the GitHub and sync settings.
+ * Also the Overview's Sync now button. Everything goes through the JSON
+ * API (api_projects.py), the same endpoints a token or an agent uses.
+ */
+(function () {
+  "use strict";
+
+  var F = window.Flatout;
+  if (!F) return;
+
+  function el(tag, attrs, children) {
+    var node = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      var v = attrs[k];
+      if (v === null || v === undefined || v === false) return;
+      if (k === "class") node.className = v;
+      else if (k === "text") node.textContent = v;
+      else if (k.slice(0, 2) === "on") node.addEventListener(k.slice(2), v);
+      else node.setAttribute(k, v === true ? "" : v);
+    });
+    (children || []).forEach(function (c) {
+      if (c === null || c === undefined || c === false) return;
+      node.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+    });
+    return node;
+  }
+  function call(method, url, body) {
+    var opts = { method: method, headers: { "X-CSRF": F.csrf, "Accept": "application/json" } };
+    if (body !== undefined) {
+      opts.headers["Content-Type"] = "application/json";
+      opts.body = JSON.stringify(body);
+    }
+    return fetch(url, opts).then(function (resp) {
+      return resp.json().catch(function () { return {}; }).then(function (data) {
+        if (!resp.ok) {
+          var e = new Error((data.errors && data.errors[0] ? data.errors[0].message : data.error) || "Something went wrong.");
+          e.data = data;
+          throw e;
+        }
+        return data;
+      });
+    }, function () { throw new Error("Can't reach the server."); });
+  }
+  function ago(iso) {
+    if (!iso) return "never";
+    var s = Math.round((Date.now() - new Date(iso).getTime()) / 1000);
+    if (s < 60) return "just now";
+    if (s < 3600) return Math.round(s / 60) + " min ago";
+    if (s < 86400) return Math.round(s / 3600) + " h ago";
+    return new Date(iso).toLocaleDateString();
+  }
+  function showError(id, err) {
+    var box = document.getElementById(id);
+    if (!box) return;
+    box.textContent = err ? err.message : "";
+    box.hidden = !err;
+  }
+
+  /* ————— Sync now (the Overview and this page) ————— */
+  // Queues a sync and follows it until it ends, then reloads what it shows.
+  function followJob(job, done) {
+    call("GET", "/api/v1/jobs/" + job.id).then(function (data) {
+      if (data.job.status === "queued" || data.job.status === "running") {
+        setTimeout(function () { followJob(job, done); }, 1200);
+      } else {
+        done(data.job);
+      }
+    }, function (err) { F.toastError(err); done(null); });
+  }
+  document.querySelectorAll("[data-sync-all]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      F.setBusy(btn, true);
+      call("POST", "/api/v1/sync").then(function (data) {
+        followJob(data.job, function (job) {
+          F.setBusy(btn, false);
+          if (!job) return;
+          if (job.status === "failed") F.toast("The sync failed: " + job.log.split("\n").slice(-2, -1)[0], null, null, true);
+          else if (page) { F.toast("Synced."); loadProjects(); }
+          else F.reloadWith("Synced.");
+        });
+      }, function (err) { F.setBusy(btn, false); F.toastError(err); });
+    });
+  });
+
+  var page = document.getElementById("projects-page");
+  if (!page) return;
+
+  /* ————— The list ————— */
+  var rows = document.getElementById("project-rows");
+  var state = { projects: [], editing: null };
+
+  function iconOf(p) {
+    if (p.icon) return el("img", { class: "prow__icon", src: p.icon, alt: "", width: 44, height: 44, loading: "lazy" });
+    var letter = el("span", { class: "prow__icon prow__icon--letter", text: (p.name || "?").charAt(0).toUpperCase() });
+    letter.style.background = p.color;
+    return letter;
+  }
+  function sources(p) {
+    var out = [];
+    if (p.github_repo) out.push(el("a", { class: "chip chip--muted", href: p.source_url, target: "_blank", rel: "noopener", text: p.github_repo }));
+    if (p.site_url) {
+      out.push(el("a", { class: "chip" + (p.site_kind === "flatout" ? " chip--flatout" : " chip--muted"), href: p.site_url,
+                         target: "_blank", rel: "noopener", title: p.site_kind === "flatout" ? "A Flatout site" : "A website",
+                         text: p.site_url.replace(/^https?:\/\//, "") }));
+    }
+    return out;
+  }
+  function toggle(p, key, label) {
+    var input = el("input", { type: "checkbox", class: "switch", "aria-label": label + ": " + p.name });
+    input.checked = !!p[key];
+    input.addEventListener("change", function () {
+      var body = {};
+      body[key] = input.checked;
+      call("PATCH", "/api/v1/projects/" + p.id, body).then(function (data) {
+        Object.assign(p, data.project);
+      }, function (err) { input.checked = !input.checked; F.toastError(err); });
+    });
+    return el("label", { class: "check prow__toggle" }, [input, el("span", { text: label })]);
+  }
+  function row(p) {
+    var status = p.sync_error ? el("span", { class: "prow__status is-error", title: p.sync_error, text: p.sync_error })
+                              : el("span", { class: "prow__status", text: p.synced_at ? "Synced " + ago(p.synced_at) : "Waiting for its first sync" });
+    var li = el("li", { class: "prow", draggable: "true", "data-id": p.id }, [
+      el("span", { class: "prow__grip", "aria-hidden": "true", title: "Drag to reorder" }),
+      iconOf(p),
+      el("div", { class: "prow__main" }, [
+        el("div", { class: "prow__title" }, [
+          el("strong", { text: p.name }),
+          el("a", { class: "hint prow__slug", href: p.page_url, target: "_blank", rel: "noopener", text: p.page_url })
+        ]),
+        p.tagline ? el("p", { class: "hint prow__tagline", text: p.tagline }) : null,
+        el("div", { class: "prow__sources" }, sources(p).concat([status]))
+      ]),
+      el("div", { class: "prow__controls" }, [
+        toggle(p, "visible", "Shown"),
+        toggle(p, "featured", "Featured"),
+        el("div", { class: "prow__buttons" }, [
+          el("button", { class: "btn btn--ghost btn--xs", type: "button", text: "Edit", onclick: function () { openEdit(p); } }),
+          el("button", { class: "iconbtn iconbtn--sm", type: "button", title: "Sync this project", "aria-label": "Sync " + p.name,
+                         onclick: function (e) { syncOne(p, e.currentTarget); } },
+             [svg("M20 12a8 8 0 1 1-2.3-5.6M20 4v4.5h-4.5")]),
+          el("button", { class: "iconbtn iconbtn--sm", type: "button", title: "Remove from the Hub", "aria-label": "Remove " + p.name,
+                         onclick: function () { remove(p); } },
+             [svg("M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12")])
+        ])
+      ])
+    ]);
+    return li;
+  }
+  function svg(d) {
+    var s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    s.setAttribute("viewBox", "0 0 24 24");
+    var path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", d);
+    s.appendChild(path);
+    return s;
+  }
+  function render() {
+    rows.textContent = "";
+    if (!state.projects.length) {
+      rows.appendChild(el("li", { class: "hint", text: "No projects yet. Add one, or set the GitHub account below and let the Hub find them." }));
+    }
+    state.projects.forEach(function (p) { rows.appendChild(row(p)); });
+  }
+  function renderRemoved(list) {
+    var box = document.getElementById("removed"), ul = document.getElementById("removed-rows");
+    box.hidden = !list.length;
+    ul.textContent = "";
+    list.forEach(function (r) {
+      ul.appendChild(el("li", { class: "manage-row" }, [
+        el("span", { text: r.name + (r.github_repo ? " · " + r.github_repo : "") }),
+        el("button", { class: "btn btn--ghost btn--xs", type: "button", text: "Bring back", onclick: function () { restore(r.id); } })
+      ]));
+    });
+  }
+  function loadProjects() {
+    return call("GET", "/api/v1/projects").then(function (data) {
+      state.projects = data.projects;
+      render();
+      renderRemoved(data.removed);
+    }, F.toastError);
+  }
+  function syncOne(p, btn) {
+    btn.classList.add("is-spinning");
+    call("POST", "/api/v1/projects/" + p.id + "/sync").then(function (data) {
+      followJob(data.job, function () { btn.classList.remove("is-spinning"); loadProjects(); });
+    }, function (err) { btn.classList.remove("is-spinning"); F.toastError(err); });
+  }
+  function remove(p) {
+    call("DELETE", "/api/v1/projects/" + p.id).then(function () {
+      loadProjects();
+      F.toast(p.name + " is off the Hub.", "Undo", function () { restore(p.id); });
+    }, F.toastError);
+  }
+  function restore(id) {
+    call("POST", "/api/v1/projects/" + id + "/restore").then(loadProjects, F.toastError);
+  }
+
+  // Dragging a row reorders the list at once and saves the order.
+  var dragged = null;
+  rows.addEventListener("dragstart", function (e) {
+    dragged = e.target.closest(".prow");
+    if (dragged) { dragged.classList.add("is-dragging"); e.dataTransfer.effectAllowed = "move"; }
+  });
+  rows.addEventListener("dragover", function (e) {
+    var over = e.target.closest(".prow");
+    if (!dragged || !over || over === dragged) return;
+    e.preventDefault();
+    var r = over.getBoundingClientRect();
+    rows.insertBefore(dragged, e.clientY > r.top + r.height / 2 ? over.nextSibling : over);
+  });
+  rows.addEventListener("dragend", function () {
+    if (!dragged) return;
+    dragged.classList.remove("is-dragging");
+    dragged = null;
+    var ids = Array.prototype.map.call(rows.querySelectorAll(".prow"), function (li) { return +li.getAttribute("data-id"); });
+    call("POST", "/api/v1/projects/order", { ids: ids }).then(function () {
+      state.projects.sort(function (a, b) { return ids.indexOf(a.id) - ids.indexOf(b.id); });
+    }, function (err) { F.toastError(err); loadProjects(); });
+  });
+
+  /* ————— Editing one ————— */
+  var FIELDS = [
+    ["name", "Name", "text"], ["tagline", "Tagline", "text"], ["headline", "Headline", "text", true],
+    ["description", "Description (Markdown)", "textarea", true], ["icon", "Icon", "url"],
+    ["screenshot", "Screenshot", "url"], ["color", "Color", "color"], ["color_dark", "Color in dark mode", "color"],
+    ["screenshot_dark", "Screenshot in dark mode", "url"]
+  ];
+  var editForm = document.getElementById("edit-form");
+  var linkSel = document.getElementById("ed-link");
+  function syncLinkField() { document.getElementById("ed-link-url-field").hidden = linkSel.value !== "custom"; }
+  linkSel.addEventListener("change", syncLinkField);
+
+  function overrideField(p, f) {
+    var key = f[0], kind = f[2], value = p.overrides[key] || "", from = p.sources[key] || "";
+    var input = kind === "textarea" ? el("textarea", { rows: 4, "data-key": key, placeholder: from })
+                                    : el("input", { "data-key": key, placeholder: from, spellcheck: "false" });
+    input.value = value;
+    var parts = [input];
+    if (kind === "color") {
+      var picker = el("input", { type: "color", class: "color-swatch", "aria-label": f[1] });
+      picker.value = /^#[0-9a-f]{6}$/i.test(value || from) ? (value || from) : "#2f5bea";
+      picker.addEventListener("input", function () { input.value = picker.value; });
+      input.addEventListener("input", function () { if (/^#[0-9a-f]{6}$/i.test(input.value)) picker.value = input.value; });
+      parts = [el("span", { class: "color-row" }, [picker, input])];
+    }
+    var reset = el("button", { class: "link hint", type: "button", text: "Follow the sources",
+                               onclick: function () { input.value = ""; reset.hidden = true; } });
+    reset.hidden = !value;
+    input.addEventListener("input", function () { reset.hidden = !input.value; });
+    return el("label", { class: "field" + (f[3] ? " settings-grid__wide" : "") },
+              [el("span", { class: "field-label" }, [f[1] + " ", reset])].concat(parts));
+  }
+  function openEdit(p) {
+    state.editing = p;
+    document.getElementById("edit-title").textContent = p.name;
+    document.getElementById("ed-slug").value = p.slug;
+    linkSel.value = p.link_to;
+    document.getElementById("ed-link-url").value = p.link_url || "";
+    var repo = document.getElementById("ed-repo");
+    repo.value = p.repo_setting || "";
+    repo.placeholder = p.github_repo && !p.repo_setting ? p.github_repo + " (from its site)" : "owner/name";
+    document.getElementById("ed-site").value = p.site_setting || "";
+    document.getElementById("ed-site").placeholder = p.site_url && !p.site_setting ? p.site_url + " (from GitHub)" : "https://";
+    document.getElementById("ed-view").href = p.page_url;
+    var box = document.getElementById("ed-overrides");
+    box.textContent = "";
+    FIELDS.forEach(function (f) { box.appendChild(overrideField(p, f)); });
+    syncLinkField();
+    showError("edit-error", null);
+    document.getElementById("ed-log").textContent = p.sync_error || (p.synced_at ? "Synced " + ago(p.synced_at) + " without a problem." : "Not synced yet.");
+    F.openDialog("edit-modal");
+  }
+  editForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var p = state.editing, overrides = {};
+    editForm.querySelectorAll("[data-key]").forEach(function (input) { overrides[input.getAttribute("data-key")] = input.value.trim(); });
+    call("PATCH", "/api/v1/projects/" + p.id, {
+      slug: document.getElementById("ed-slug").value.trim(),
+      link_to: linkSel.value,
+      link_url: document.getElementById("ed-link-url").value.trim(),
+      github_repo: document.getElementById("ed-repo").value.trim(),
+      site_url: document.getElementById("ed-site").value.trim(),
+      overrides: overrides
+    }).then(function () {
+      F.closeDialog(document.getElementById("edit-modal"));
+      loadProjects();
+    }, function (err) { showError("edit-error", err); });
+  });
+
+  /* ————— Adding one ————— */
+  document.getElementById("add-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    add({ github_repo: document.getElementById("add-repo").value.trim(), site_url: document.getElementById("add-site").value.trim() },
+        function (err) { showError("add-error", err); });
+  });
+  function add(body, onError, btn) {
+    return call("POST", "/api/v1/projects", body).then(function (data) {
+      F.toast(data.project.name + " added. It fills in as it syncs.");
+      document.getElementById("add-form").reset();
+      showError("add-error", null);
+      if (btn) { btn.disabled = true; btn.textContent = "Added"; }
+      loadProjects();
+    }, onError || F.toastError);
+  }
+  var addDialog = document.getElementById("add-modal");
+  new MutationObserver(function () { if (addDialog.open) loadRepos(); }).observe(addDialog, { attributes: true, attributeFilter: ["open"] });
+  function loadRepos() {
+    var list = document.getElementById("repo-list");
+    call("GET", "/api/v1/github/repos").then(function (data) {
+      document.getElementById("pick-owner").textContent = data.user + " on GitHub";
+      list.textContent = "";
+      data.repos.forEach(function (r) {
+        var added = !!r.project_id;
+        var btn = el("button", { class: "btn btn--ghost btn--xs", type: "button", text: added ? "Added" : "Add", disabled: added });
+        btn.addEventListener("click", function () { add({ github_repo: r.full_name }, null, btn); });
+        list.appendChild(el("li", { class: "manage-row repo-row" }, [
+          el("div", {}, [el("strong", { text: r.name }),
+                         r.fork ? el("span", { class: "chip chip--muted", text: "fork" }) : null,
+                         r.archived ? el("span", { class: "chip chip--muted", text: "archived" }) : null,
+                         r.description ? el("p", { class: "hint", text: r.description }) : null]),
+          btn
+        ]));
+      });
+    }, function (err) {
+      list.textContent = "";
+      list.appendChild(el("li", { class: "hint", text: err.message }));
+    });
+  }
+
+  /* ————— GitHub and syncing ————— */
+  var form = document.getElementById("hub-settings");
+  var secret = "";
+  function fill(s) {
+    document.getElementById("gh-user").value = s.github_user;
+    document.getElementById("gh-token").value = "";
+    document.getElementById("gh-token-state").textContent = s.has_token ? "· set; type a new one to replace it, or a space to remove it" : "";
+    document.getElementById("gh-auto").value = s.github_auto;
+    document.getElementById("gh-topic").value = s.github_topic;
+    document.getElementById("gh-topic-field").hidden = s.github_auto !== "topic";
+    document.getElementById("gh-minutes").value = s.worker_minutes;
+    document.getElementById("gh-webhooks").checked = s.github_webhooks;
+    var url = document.getElementById("hub-url");
+    url.value = s.public_url;
+    url.placeholder = s.detected_url;
+    document.getElementById("hook-github").textContent = s.hooks.github;
+    document.getElementById("hook-flatout").textContent = s.hooks.flatout;
+    secret = s.webhook_secret || "";
+  }
+  document.getElementById("gh-auto").addEventListener("change", function (e) {
+    document.getElementById("gh-topic-field").hidden = e.target.value !== "topic";
+  });
+  document.getElementById("hook-secret-show").addEventListener("click", function (e) {
+    document.getElementById("hook-secret").textContent = secret || "Only an admin, signed in, sees it.";
+    e.target.hidden = true;
+  });
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var body = {
+      github_user: document.getElementById("gh-user").value.trim(),
+      github_auto: document.getElementById("gh-auto").value,
+      github_topic: document.getElementById("gh-topic").value.trim(),
+      github_webhooks: document.getElementById("gh-webhooks").checked,
+      public_url: document.getElementById("hub-url").value.trim(),
+      worker_minutes: document.getElementById("gh-minutes").value
+    };
+    var token = document.getElementById("gh-token").value;
+    if (token) body.github_token = token.trim();
+    call("PATCH", "/api/v1/hub/settings", body).then(function (s) {
+      fill(s);
+      showError("hub-settings-error", null);
+      F.toast("Saved. The next sync uses it.");
+    }, function (err) { showError("hub-settings-error", err); });
+  });
+
+  call("GET", "/api/v1/hub/settings").then(fill, F.toastError);
+  loadProjects();
+})();

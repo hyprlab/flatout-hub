@@ -1,4 +1,4 @@
-"""An MCP server, so AI agents can run the site and the repository.
+"""An MCP server, so AI agents can run the Hub: its projects and its site.
 
 It speaks the Model Context Protocol's Streamable HTTP transport at /mcp:
 each POST carries one JSON-RPC message and gets one JSON answer (the
@@ -25,43 +25,25 @@ bp = Blueprint("mcp", __name__)
 
 PROTOCOL_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 
-INSTRUCTIONS = """Flatout runs a Flatpak app's homepage and its Flatpak repository, and beside it
-a dnf repository for RPMs, an apt repository for Debian packages, AppImages, Mac apps
-with a Sparkle appcast, Windows apps with a WinSparkle appcast, and other downloads.
+INSTRUCTIONS = """Flatout Hub is a developer's homepage: every app they make, each on a big
+surface of its own on the homepage and on a page of its own, kept up to date from the
+app's GitHub repository and its own site (a Flatout site, or any homepage).
 
-The site is one JSON document with a draft and a live copy. Every change goes to
-the draft; nothing is public until publish_site. Separately, set_site_status says
-who sees the site at all: published, maintenance, unpublished (a new install
-starts unpublished), or off, for an install that only wants the repository.
-Before editing, call
-get_site_schema to learn the fields and section types, then get_site or
+Projects are rows that change at once: list_projects, add_project (a GitHub repository
+or a site address; a sync fills in the rest), update_project, remove_project,
+reorder_projects. A project's name, tagline, headline, description, icon, colors and
+screenshot come from its sources; update_project's "overrides" sets any of them by
+hand, and an empty string hands the field back to its sources. link_to says where the
+project's buttons go: its page here, its site, GitHub, or a custom address.
+sync_projects asks GitHub and every site again; get_job shows how it went.
+
+The site around the projects is one JSON document with a draft and a live copy.
+Every change goes to the draft; nothing is public until publish_site. Before editing,
+call get_site_schema to learn the fields and section types (the showcase and project
+grid sections show the projects; the blog section shows a feed), then get_site or
 list_sections. Prefer update_section and update_site (JSON merge patches) over
-replace_site. Text may use placeholders such as {app_name} and {version}.
-Images must be uploaded first (upload_media), then referenced by the /media/...
-address it returns. preview_site shows the draft's text before publishing.
-
-Releases: upload_release_from_url imports a .flatpak bundle into a channel
-(stable or beta) as a background job; poll get_release or get_job until its
-status is live or failed. promote_release copies the live beta to stable.
-rollback_release makes an earlier build live again; withdraw_release takes one out
-for good. list_versions shows each version with all its formats together, and
-withdraw_version takes a version off a channel in every format at once.
-
-Packages: upload_package_from_url publishes an .rpm in the dnf repository or a .deb in
-the apt repository, signed, or any other file as a download, on a channel; poll
-get_package. The newest version is what dnf and apt install. withdraw_package takes
-one out (installed copies stay on it); promote_packages copies beta to stable.
-
-Mac apps: upload_package_from_url with a .dmg, a .pkg, or a .zip or tarball holding
-an .app. Flatout reads the build number (CFBundleVersion) from the app, signs the file
-for Sparkle and lists it in the appcast; give "build" when it can't be read. The app
-needs SUFeedURL and SUPublicEDKey in its Info.plist: get_repository's "sparkle" has both.
-
-Windows apps: upload_package_from_url with an .exe or an .msi. Flatout reads the version
-and processor from the file (give "version" and "arch" when it can't, or when the
-installer is 32-bit and the app isn't), signs it with the same key for WinSparkle and
-lists it in the WinSparkle appcast. get_repository's "winsparkle" has the resource file
-lines (FeedURL, EdDSAPub) the app needs."""
+replace_site. Images must be uploaded first (upload_media), then referenced by the
+/media/... address it returns. preview_site shows the draft's text before publishing."""
 
 
 # ———————————————————————————— Tools ————————————————————————————
@@ -75,7 +57,7 @@ def _obj(props: dict, required: list | None = None) -> dict:
 
 S = {"type": "string"}
 I = {"type": "integer"}
-CHANNEL = {"type": "string", "enum": ["stable", "beta"]}
+B = {"type": "boolean"}
 
 # name: (description, input schema, method, path template, how to build the body, read-only?, destructive?)
 TOOLS = {
@@ -110,9 +92,8 @@ TOOLS = {
                      _obj({}), "GET", "/site/preview", None, True, False),
     "get_site_status": ("Who sees the site (published, maintenance, unpublished or off) and the text of the "
                         "maintenance, coming-soon and off pages.", _obj({}), "GET", "/site/status", None, True, False),
-    "set_site_status": ("Put the site in maintenance, unpublish it, turn it off (no website, only the repository), "
-                        "or publish it again, and change the text visitors see meanwhile. The repository keeps "
-                        "serving updates whatever the status.",
+    "set_site_status": ("Put the site in maintenance, unpublish it, turn it off (a short page or a redirect), "
+                        "or publish it again, and change the text visitors see meanwhile.",
                         _obj({"status": {"type": "string", "enum": list(site.STATUSES)},
                               "pages": {"type": "object", "description": "{\"maintenance\": {\"title\", \"message\", "
                                         "\"until\" (ISO 8601), \"updates_note\"}, \"unpublished\": {\"title\", \"message\"}, "
@@ -135,81 +116,43 @@ TOOLS = {
                      "PATCH", "/media/{id}", "*", False, False),
     "delete_media": ("Delete an upload the site no longer uses.", _obj({"id": I}, ["id"]),
                      "DELETE", "/media/{id}", None, False, True),
-    "list_releases": ("Releases, newest first.", _obj({"channel": CHANNEL, "limit": I}),
-                      "GET", "/releases?channel={channel}&limit={limit}", None, True, False),
-    "get_release": ("One release, with the log of the job that published it.", _obj({"id": I}, ["id"]),
-                    "GET", "/releases/{id}", None, True, False),
-    "upload_release_from_url": ("Have Flatout download a .flatpak bundle and publish it on a channel. Answers at once; "
-                                "the import runs as a job (see get_release).",
-                                _obj({"url": S, "channel": CHANNEL, "version": S, "notes": {"type": "string", "description": "Markdown"}}, ["url"]),
-                                "POST", "/releases", "*", False, False),
-    "update_release": ("Change a release's notes or the version label shown on the site.",
-                       _obj({"id": I, "notes": S, "version": S}, ["id"]), "PATCH", "/releases/{id}", "*", False, False),
-    "promote_release": ("Copy the live builds of one channel to another, usually beta to stable.",
-                        _obj({"from": CHANNEL, "to": CHANNEL, "arch": S, "notes": S}), "POST", "/releases/promote", "*", False, False),
-    "rollback_release": ("Make an earlier build of a channel live again (as a new commit).", _obj({"id": I}, ["id"]),
-                         "POST", "/releases/{id}/rollback", "*", False, True),
-    "withdraw_release": ("Take a Flatpak build out and delete its download. A live build gives its place to the "
-                         "build before it, which installed copies go back to when they next update; with nothing "
-                         "before it, the channel loses that architecture. It can't be brought back.",
-                         _obj({"id": I}, ["id"]), "POST", "/releases/{id}/withdraw", "*", False, True),
-    "list_versions": ("Releases by version, newest first: each version on each channel with every Flatpak build, "
-                      "package and file of it.", _obj({"channel": CHANNEL, "limit": I}),
-                      "GET", "/versions?channel={channel}&limit={limit}", None, True, False),
-    "withdraw_version": ("Withdraw a version from a channel in every format at once: each Flatpak build as "
-                         "withdraw_release does, each package and file as withdraw_package does.",
-                         _obj({"channel": CHANNEL, "version": S}, ["channel", "version"]),
-                         "POST", "/versions/withdraw", "*", False, True),
-    "end_channel": ("Retire a channel: installed copies are told no more updates will come.",
-                    _obj({"channel": CHANNEL, "message": S}, ["channel"]), "POST", "/channels/{channel}/end", "*", False, True),
-    "list_packages": ("RPM and Debian packages, AppImages, Mac and Windows apps and other files, newest first.",
-                      _obj({"format": {"type": "string", "enum": ["rpm", "deb", "appimage", "macos", "windows", "file"]}, "channel": CHANNEL, "limit": I}),
-                      "GET", "/packages?format={format}&channel={channel}&limit={limit}", None, True, False),
-    "get_package": ("One package or file, with the log of its newest job.", _obj({"id": I}, ["id"]),
-                    "GET", "/packages/{id}", None, True, False),
-    "upload_package_from_url": ("Have Flatout download an .rpm, a .deb, an AppImage, a Mac or Windows app or another "
-                                "file and publish it on a channel: an RPM in the dnf repository and a Debian package "
-                                "in the apt repository, signed; an AppImage set to update from this site, under its "
-                                "file name without the version; a Mac app (.dmg, .pkg, or a .zip or tarball with an .app) "
-                                "signed for Sparkle and listed in the appcast; a Windows app (.exe or .msi) signed for "
-                                "WinSparkle and listed in its appcast; anything else as a download, under "
-                                "\"name\" if given. Answers at once; the job runs in the background (see get_package).",
-                                _obj({"url": S, "channel": CHANNEL, "name": S, "version": S, "arch": S,
-                                      "build": {"type": "string", "description": "A Mac app's CFBundleVersion, when it "
-                                                                                 "can't be read from the file"},
-                                      "minimum_system_version": {"type": "string", "description": "A Mac app's lowest "
-                                                                                                  "macOS, such as 12.0"},
-                                      "notes": {"type": "string", "description": "Markdown"}}, ["url"]),
-                                "POST", "/packages", "*", False, False),
-    "update_package": ("Change a package's notes or the version label shown on the site.",
-                       _obj({"id": I, "notes": S, "version": S}, ["id"]), "PATCH", "/packages/{id}", "*", False, False),
-    "withdraw_package": ("Take a package out of its repository, or a file off the site, and delete it. Installed "
-                         "packages keep it; new installs get the version before. Installed AppImages go back to "
-                         "the version before when they next check for updates; Mac and Windows apps keep it, "
-                         "since Sparkle and WinSparkle never go back.",
-                         _obj({"id": I}, ["id"]), "POST", "/packages/{id}/withdraw", "*", False, True),
-    "promote_packages": ("Copy the newest packages and files of one channel to another, usually beta to stable.",
-                         _obj({"from": CHANNEL, "to": CHANNEL, "format": {"type": "string", "enum": ["rpm", "deb", "appimage", "macos", "windows", "file"]},
-                               "notes": S}), "POST", "/packages/promote", "*", False, False),
-    "get_job": ("A repository job's status and log.", _obj({"id": I}, ["id"]), "GET", "/jobs/{id}", None, True, False),
-    "get_repository": ("The repository: the app ID, install addresses, signing key and settings, the Sparkle key "
-                       "and appcasts for Mac and Windows apps, and live releases for another app ID than the site's "
-                       "(unmatched_app_ids).",
-                       _obj({}), "GET", "/repo", None, True, False),
-    "update_repository_settings": ("Set the Flatpak app ID the site installs, the beta's app ID when the beta is a "
-                                   "separate app, the remote name, the public address, "
-                                   "the runtime repository, how many builds to keep, or how many versions of each "
-                                   "package. An empty string restores a default.",
-                                   _obj({"app_id": S, "beta_app_id": S, "remote_name": S, "public_url": S, "runtime_repo": S,
-                                         "prune_depth": I, "packages_kept": I}),
-                                   "PATCH", "/repo/settings", "*", False, False),
-    "create_signing_key": ("Create the repository's signing key, if it has none yet.", _obj({"name": S, "email": S}),
-                           "POST", "/repo/key", "generate", False, False),
-    "create_sparkle_key": ("Create the Sparkle key Mac and Windows apps check updates against, if there is none "
-                           "yet. Flatout also makes one with the first Mac or Windows upload.", _obj({}),
-                           "POST", "/sparkle/key", "generate", False, False),
-    "get_install_stats": ("Installs checking for updates per day, installs per format, and downloads per release and package.", _obj({"days": I}),
-                          "GET", "/stats?days={days}", None, True, False),
+    "list_projects": ("Every project, in order, with what it shows and where each value came from, and the "
+                      "removed ones (restore_project brings one back).", _obj({}), "GET", "/projects", None, True, False),
+    "get_project": ("One project, every field.", _obj({"id": I}, ["id"]), "GET", "/projects/{id}", None, True, False),
+    "add_project": ("Add a project from its GitHub repository (owner/name) or its site's address, or both. A sync "
+                    "starts at once and fills in its name, icon, colors and the rest.",
+                    _obj({"github_repo": S, "site_url": S, "slug": S, "featured": B, "visible": B}),
+                    "POST", "/projects", "*", False, False),
+    "update_project": ("Change a project: its address here (slug), whether it is shown (visible) and gets a big "
+                       "surface (featured), its repository, its site, where its buttons go (link_to: page, site, "
+                       "github or custom, with link_url), and overrides: name, tagline, headline, description "
+                       "(Markdown), icon, color, color_dark, screenshot, screenshot_dark. An empty override hands "
+                       "the field back to the project's sources.",
+                       _obj({"id": I, "slug": S, "visible": B, "featured": B, "github_repo": S, "site_url": S,
+                             "link_to": {"type": "string", "enum": ["page", "site", "github", "custom"]},
+                             "link_url": S, "overrides": {"type": "object"}}, ["id"]),
+                       "PATCH", "/projects/{id}", "*", False, False),
+    "remove_project": ("Take a project off the Hub. It is kept as removed, so the automatic import leaves it be.",
+                       _obj({"id": I}, ["id"]), "DELETE", "/projects/{id}", None, False, True),
+    "restore_project": ("Bring a removed project back.", _obj({"id": I}, ["id"]),
+                        "POST", "/projects/{id}/restore", "*", False, False),
+    "reorder_projects": ("Set the projects' order. ids lists every project once.",
+                         _obj({"ids": {"type": "array", "items": I}}, ["ids"]), "POST", "/projects/order", "*", False, False),
+    "sync_projects": ("Ask GitHub and every project's site for changes, look for new repositories and read the "
+                      "blog feeds. Runs as a job; see get_job.", _obj({}), "POST", "/sync", "*", False, False),
+    "sync_project": ("Ask one project's repository and site for changes.", _obj({"id": I}, ["id"]),
+                     "POST", "/projects/{id}/sync", "*", False, False),
+    "list_github_repos": ("The GitHub account's repositories, with which are already projects.",
+                          _obj({"user": S}), "GET", "/github/repos?user={user}", None, True, False),
+    "get_hub_settings": ("The GitHub account, the automatic import, webhooks, the public address and how often "
+                         "the Hub syncs.", _obj({}), "GET", "/hub/settings", None, True, False),
+    "update_hub_settings": ("Change the GitHub account (github_user), its token, the automatic import (github_auto: "
+                            "off, topic or all, and github_topic), webhooks, the public address or how often to "
+                            "sync (worker_minutes).",
+                            _obj({"github_user": S, "github_token": S, "github_auto": {"type": "string", "enum": ["off", "topic", "all"]},
+                                  "github_topic": S, "github_webhooks": B, "public_url": S, "worker_minutes": I}),
+                            "PATCH", "/hub/settings", "*", False, False),
+    "get_job": ("A job's status and log.", _obj({"id": I}, ["id"]), "GET", "/jobs/{id}", None, True, False),
 }
 
 
@@ -288,7 +231,7 @@ def _rpc_error(msg_id, code: int, message: str, status: int = 200):
 def _unauthorized(message: str):
     resp = jsonify(jsonrpc="2.0", id=None, error={"code": -32001, "message": message})
     resp.status_code = 401
-    resp.headers["WWW-Authenticate"] = 'Bearer realm="Flatout", error="invalid_token"'
+    resp.headers["WWW-Authenticate"] = 'Bearer realm="Flatout Hub", error="invalid_token"'
     return resp
 
 
@@ -301,7 +244,7 @@ def endpoint():
         return Response("Origin not allowed.", status=403)
     token = token_from_header()
     if token is None:
-        return _unauthorized("Send an API token: Authorization: Bearer <token>. Tokens are made in Flatout's admin under API and agents.")
+        return _unauthorized("Send an API token: Authorization: Bearer <token>. Tokens are made in the Hub's admin under API and agents.")
     if resolve_token(token) is None:
         return _unauthorized("This API token is unknown, revoked or expired.")
     msg = request.get_json(silent=True)
@@ -320,7 +263,7 @@ def endpoint():
         result = {
             "protocolVersion": version,
             "capabilities": {"tools": {"listChanged": False}},
-            "serverInfo": {"name": "flatout", "title": "Flatout", "version": __version__},
+            "serverInfo": {"name": "flatout-hub", "title": "Flatout Hub", "version": __version__},
             "instructions": INSTRUCTIONS,
         }
     elif method == "ping":

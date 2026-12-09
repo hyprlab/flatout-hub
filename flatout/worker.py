@@ -1,12 +1,10 @@
-"""Periodic housekeeping.
+"""Periodic work.
 
 ``run_once`` is called by the thread that ``__init__._start_worker`` starts,
 every ``worker_minutes`` (an admin setting whose default is the WORKER_MINUTES
-environment variable). It runs in the web process, so keep it short and let it
-fail loudly: the caller logs the traceback and tries again next cycle.
-
-Repository work doesn't run here: it is queued as jobs and run by its own
-thread (jobs.py), as soon as it is asked for.
+environment variable). It runs in the web process, so it only queues the sync
+(jobs.py runs it) and tidies up; the caller logs any failure and tries again
+next cycle.
 """
 import logging
 import time
@@ -29,15 +27,19 @@ def run_once(app: Flask) -> None:
             raise
         finally:
             db.session.remove()
-        log.info("background pass: %d rows in %.2fs", touched, time.monotonic() - started)
+        log.info("background pass: %d things in %.2fs", touched, time.monotonic() - started)
 
 
 def _work() -> int:
-    """Forget the daily visitor hashes once they are old enough not to
-    matter for any count, and drop uploads sent in pieces that nobody
-    finished within a day. Returns how many things were removed, for the log."""
+    """Queue a sync of every project, unless one is waiting already, and drop
+    backup uploads nobody finished within a day. Returns how many things were
+    done, for the log."""
     from pathlib import Path
     from flask import current_app
-    from . import chunks, stats
+    from . import chunks, jobs
     data = Path(current_app.config["DATA_DIR"])
-    return stats.prune() + chunks.prune(data / "uploads") + chunks.prune(data / "restore")
+    queued = 0
+    if jobs.pending("sync") is None:
+        jobs.enqueue("sync", {"discover": True}, who="schedule")
+        queued = 1
+    return queued + chunks.prune(data / "restore")

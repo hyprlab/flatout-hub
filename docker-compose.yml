@@ -1,15 +1,15 @@
 # The project name, fixed so the container and its volume keep their names
 # whatever the folder is called.
-name: flatout
+name: flatout-hub
 
 services:
-  flatout:
+  flatout-hub:
     # IMAGE_TAG=beta follows the beta channel; a version (1.4.0) pins one.
-    image: hyprlab/flatout:${IMAGE_TAG:-latest}
-    container_name: flatout
+    image: hyprlab/flatout-hub:${IMAGE_TAG:-latest}
+    container_name: flatout-hub
     ports:
-      # host:container. Change the left side if 8102 is taken on your host.
-      - "8102:8000"
+      # host:container. Change the left side if 8111 is taken on your host.
+      - "8111:8000"
     environment:
       # Session signing key. If unset, one is generated and kept in the volume.
       - SECRET_KEY=${SECRET_KEY:-}
@@ -17,14 +17,18 @@ services:
       - SESSION_COOKIE_SECURE=${SESSION_COOKIE_SECURE:-0}
       # How many reverse proxies sit in front (Cloudflare Tunnel, Caddy...).
       - TRUST_PROXY=${TRUST_PROXY:-0}
-      # The largest bundle accepted, in megabytes.
-      - MAX_UPLOAD_MB=${MAX_UPLOAD_MB:-2048}
+      # The GitHub account whose repositories the Hub lists, and a token.
+      # Usually set in the admin under Projects instead.
+      - GITHUB_USER=${GITHUB_USER:-}
+      - GITHUB_TOKEN=${GITHUB_TOKEN:-}
+      # Minutes between syncs with GitHub and the projects' sites.
+      - WORKER_MINUTES=${WORKER_MINUTES:-30}
       # Cloudflare Turnstile for the sign-in page. Usually set up in Settings > Security instead.
       - TURNSTILE_SITE_KEY=${TURNSTILE_SITE_KEY:-}
       - TURNSTILE_SECRET_KEY=${TURNSTILE_SECRET_KEY:-}
     volumes:
-      # Everything: the database, uploads, the repository and its signing key.
-      - flatout-data:/data
+      # Everything: the database and the uploaded images and fonts.
+      - flatout-hub-data:/data
     restart: unless-stopped
     logging:
       driver: json-file
@@ -33,4 +37,4 @@ services:
         max-file: "3"
 
 volumes:
-  flatout-data:
+  flatout-hub-data:

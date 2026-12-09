@@ -46,14 +46,14 @@ def test_post_without_csrf_is_refused(client, csrf, admin):
 
 def test_admin_pages_need_an_account(app, admin):
     stranger = app.test_client()
-    for path in ("/admin", "/admin/site", "/admin/preview", "/admin/releases"):
+    for path in ("/admin", "/admin/site", "/admin/preview", "/admin/projects"):
         resp = stranger.get(path)
         assert resp.status_code == 302 and "/login" in resp.headers["Location"], path
 
 
 def test_every_admin_page_renders(client, admin):
     for path in ("/admin", "/admin/site", "/admin/design", "/admin/pages", "/admin/media", "/admin/preview",
-                 "/admin/app", "/admin/releases", "/admin/repository", "/admin/stats", "/admin/api", "/admin/api/reference"):
+                 "/admin/projects", "/admin/api", "/admin/api/reference"):
         assert client.get(path).status_code == 200, path
     # Design was called Theme; the old address still leads there.
     moved = client.get("/admin/theme")
@@ -173,20 +173,11 @@ def test_hsts_only_when_cookies_are_secure(app, admin):
     assert "max-age" in client.get("/login").headers["Strict-Transport-Security"]
 
 
-def test_cf_connecting_ip_counts_only_behind_a_configured_proxy(app):
-    from flatout import serve
-    with app.test_request_context("/repo/summary", headers={"CF-Connecting-IP": "203.0.113.9"}):
-        assert serve.client_address() != "203.0.113.9"
-    app.config["TRUST_PROXY"] = 2
-    with app.test_request_context("/repo/summary", headers={"CF-Connecting-IP": "203.0.113.9"}):
-        assert serve.client_address() == "203.0.113.9"
-
-
 def test_the_database_is_readable_only_by_the_app(app, client, csrf, admin, tmp_path):
     import stat
     # Write something so the WAL exists too.
     client.patch("/api/v1/site", json={"app": {"name": "Permed"}}, headers={"X-CSRF": csrf})
-    for name in ("flatout.db", "flatout.db-wal", "flatout.db-shm"):
+    for name in ("hub.db", "hub.db-wal", "hub.db-shm"):
         path = tmp_path / name
         if path.exists():
             assert stat.S_IMODE(path.stat().st_mode) == 0o600, name

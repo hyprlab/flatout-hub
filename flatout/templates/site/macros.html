@@ -3,11 +3,7 @@
 {% macro button(s, b, extra='') -%}
 {%- set href = s.link(b.url) -%}
 {%- if href and b.label -%}
-{%- if href == '#install' -%}
-<button class="btn btn--{{ b.style }} {{ extra }}" type="button" {{ s.install_open() }}>{{ s.icon(b.icon, 'btn__icon') }}{{ s.fill(b.label) }}</button>
-{%- else -%}
 <a class="btn btn--{{ b.style }} {{ extra }}" href="{{ href }}"{% if href.startswith('http') %} target="_blank" rel="noopener"{% endif %}>{{ s.icon(b.icon, 'btn__icon') }}{{ s.fill(b.label) }}</a>
-{%- endif -%}
 {%- endif -%}
 {%- endmacro %}
 
@@ -15,13 +11,6 @@
 {%- set shown = [] -%}
 {%- for b in list if s.link(b.url) and b.label %}{% set _ = shown.append(b) %}{% endfor -%}
 {%- if shown %}<div class="actions{% if row %} {{ row }}{% endif %}">{% for b in shown %}{{ button(s, b, extra) }}{% endfor %}</div>{% endif -%}
-{%- endmacro %}
-
-{% macro download(s, label) -%}
-<button class="btn btn--primary" type="button" {{ s.install_open() }}>
-  <svg class="btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a1 1 0 0 1 1 1v9.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-5 5a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.4L11 13.6V4a1 1 0 0 1 1-1Zm-7 15a1 1 0 0 1 1 1v1h12v-1a1 1 0 1 1 2 0v1a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-1a1 1 0 0 1 1-1Z"/></svg>
-  {{ s.fill(label) }}
-</button>
 {%- endmacro %}
 
 {% macro command(s, text, id) -%}
@@ -55,26 +44,66 @@
 {%- endif %}
 {%- endmacro %}
 
-{# A channel's version, naming any architecture still on an older one:
-   "1.1 (ARM: 1.0)". `info` is releases._summary(). #}
-{% macro versions(repo, info) -%}
-{{ info.version }}{% for a in info.behind %}{% if loop.first %} ({% else %}, {% endif %}{{ repo.arch_names.get(a, a) }}: {{ info.builds[a].version }}{% if loop.last %}){% endif %}{% endfor %}
+{#- A project's icon, or its first letter on its own color when it has none. -#}
+{% macro project_icon(s, p, cls='', size=48, loading='lazy') -%}
+{%- if p.icon -%}
+<img class="{{ cls }}" src="{{ p.icon }}" alt="" width="{{ size }}" height="{{ size }}" loading="{{ loading }}" decoding="async">
+{%- else -%}
+<span class="{{ cls }} p-letter" style="--p: {{ p.color }}; --p-ink: {{ s.ink(p.color) }}" aria-hidden="true">{{ p.name[:1]|upper }}</span>
+{%- endif -%}
 {%- endmacro %}
 
-{#- One release and its notes, for What's new and the release notes page.
-    `tag` is the version's heading level; `anchor` gives it an id to link to. #}
-{% macro release(s, r, tag='h3', extra='', anchor=false) -%}
-<li class="release{% if extra %} {{ extra }}{% endif %}"{% if anchor %} id="{{ r.anchor }}"{% endif %}>
-  <div class="release__head">
-    <{{ tag }} class="release__version">{{ r.version or 'Untitled build' }}</{{ tag }}>
-    {%- if r.channel == 'beta' %}<span class="release__chip">beta</span>{% endif %}
-    {%- if s.repo.arches|length > 1 and r.arches|length < s.repo.arches|length %}
-    <span class="release__chip">{% for a in r.arches %}{{ s.repo.arch_names.get(a, a) }}{% if not loop.last %}, {% endif %}{% endfor %} only</span>
-    {%- endif %}
-    <time class="release__date" datetime="{{ r.published_at }}">{{ r.published_at[:10] }}</time>
+{#- A project's colors as CSS variables, for its surface, card or page:
+    --p and --p-ink in light mode, --pd and --pd-ink in dark. -#}
+{% macro project_vars(s, p) -%}
+--p: {{ p.color }}; --p-ink: {{ s.ink(p.color) }}; --pd: {{ p.color_dark }}; --pd-ink: {{ s.ink(p.color_dark) }}
+{%- endmacro %}
+
+{#- The small facts about a project: its version, stars, language. -#}
+{% macro project_meta(s, p, cls='meta', stars=true, version=true, language=false) -%}
+{%- set facts = [] -%}
+{%- if version and p.version %}{% set _ = facts.append(('version', 'v' ~ p.version|replace('v', '', 1))) %}{% endif -%}
+{%- if language and p.language %}{% set _ = facts.append(('language', p.language)) %}{% endif -%}
+{%- if stars and p.stars %}{% set _ = facts.append(('stars', s.compact(p.stars))) %}{% endif -%}
+{%- if facts %}
+<ul class="{{ cls }}">
+  {%- for kind, text in facts %}
+  <li class="{{ cls }}__item {{ cls }}__item--{{ kind }}">
+    {%- if kind == 'stars' %}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.2 2.7 5.5 6 .9-4.35 4.25 1.03 6-5.38-2.83-5.38 2.83 1.03-6L3.3 9.6l6-.9L12 3.2Z"/></svg><span class="sr-only">Stars:</span>
+    {%- elif kind == 'language' %}<span class="{{ cls }}__dot" aria-hidden="true"></span>{% endif %}{{ text }}</li>
+  {%- endfor %}
+</ul>
+{%- endif %}
+{%- endmacro %}
+
+{#- The button that unfolds into a panel of projects: in the footer it
+    opens upward, in the header downward (down=true). site.js runs it. -#}
+{% macro projects_menu(s, projects, label, layout, id, down=false) -%}
+<div class="projects{% if down %} projects--down{% endif %}" data-projects>
+  <button class="projects__toggle" type="button" aria-expanded="false" aria-controls="{{ id }}">
+    <svg class="projects__glyph" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="1.5" width="5" height="5" rx="1.6"/><rect x="9.5" y="1.5" width="5" height="5" rx="1.6"/><rect x="1.5" y="9.5" width="5" height="5" rx="1.6"/><rect x="9.5" y="9.5" width="5" height="5" rx="1.6"/></svg>
+    <span>{{ label }}</span>
+    <svg class="projects__chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="{{ 'M4 6l4 4 4-4' if down else 'M4 10l4-4 4 4' }}"/></svg>
+  </button>
+  <div class="projects__panel" id="{{ id }}">
+    <div class="projects__sheet">
+      {%- set beside = layout == 'beside' %}
+      <ul class="projects__grid{% if beside %} projects__grid--beside{% endif %}" style="--cols: {{ [projects|length, 2 if beside else 3]|min }}" aria-label="{{ label }}">
+        {%- for p in projects %}
+        <li style="--i: {{ loop.index0 }}">
+          <a class="project" href="{{ s.project_href(p) }}"{% if p.external %} target="_blank" rel="noopener"{% endif %}>
+            {{ project_icon(s, p, 'project__icon') }}
+            <span class="project__text">
+              <span class="project__name">{{ p.name }}</span>
+              {%- if p.tagline %}<span class="project__desc">{{ p.tagline }}</span>{% endif %}
+            </span>
+          </a>
+        </li>
+        {%- endfor %}
+      </ul>
+    </div>
   </div>
-  {%- if r.notes %}<div class="prose release__notes">{{ s.md(r.notes) }}</div>{% endif %}
-</li>
+</div>
 {%- endmacro %}
 
 {#- A section's badge icon: the theme's Badge icons colors, or the section's

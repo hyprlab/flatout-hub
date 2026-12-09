@@ -3,7 +3,7 @@
 ## Reporting a problem
 
 Report security problems privately, through GitHub's
-[private vulnerability reporting](https://github.com/hyprlab/flatout/security/advisories/new)
+[private vulnerability reporting](https://github.com/hyprlab/flatout-hub/security/advisories/new)
 (Security, then "Report a vulnerability"), or by email to
 hyprlab@proton.me. Please don't open a public issue.
 
@@ -22,14 +22,15 @@ Only the latest stable release receives security fixes.
 | Cross-site request forgery | A per-session token on every POST, PUT, PATCH and DELETE a session authenticates, compared in constant time. API tokens are only ever sent deliberately, so requests that carry one need no CSRF token |
 | Cross-site scripting | Jinja autoescaping; user text rendered with `textContent` in JavaScript; the site's Markdown through an allowlist sanitizer; uploaded SVGs with script refused, and every SVG served with a sandboxing policy; and a Content-Security-Policy with a per-request nonce, so a missed injection still cannot run |
 | Clickjacking | `X-Frame-Options: DENY`, except the admin's preview of the draft, which only the admin itself may frame (`SAMEORIGIN`) |
-| Tampered updates | Every commit and the repository summary are signed with the repository's GPG key; Flatpak refuses anything else, and anything older than what is installed. Every Mac build is signed with the Sparkle key (Ed25519), whose public half is in the app; Sparkle refuses a download whose signature doesn't hold |
-| API tokens | Stored as SHA-256 hashes, shown once; each has scopes, optionally an expiry, and can be revoked. A token can't make tokens, and only an admin can mint one that can change the site or the repository. A token acts within its owner's account, so one owned by a plain account can't create or replace the signing key |
-| Server-side fetches | A release or package imported from a URL must be http(s) and must resolve to public addresses only, checked again on every redirect hop. The fetch connects to the address the check approved, so a DNS answer switched after the check can't redirect the download to the internal network. A download that declares too much, or stops short of its announced size, is refused, and no partial file is kept |
-| Resource exhaustion | A media body bigger than the limit is refused before it is read. Chunked uploads and URL imports check the free disk first, counting uploads that are still arriving, and a restore is checked as it unpacks, so a backup that would fill the disk never does |
-| A crafted backup | Entries that aren't files or folders, and a file count beyond what a Flatout backup ever holds, refuse the restore |
+| API tokens | Stored as SHA-256 hashes, shown once; each has scopes, optionally an expiry, and can be revoked. A token can't make tokens or backups, and only an admin can mint one that can change the site or the projects |
+| Server-side fetches | The Hub fetches only addresses its owner named: the GitHub API, each project's site and the blog feeds, never one a visitor or a webhook sends. Every fetch has timeouts and a 4 MB limit. A site on the owner's own network is allowed on purpose |
+| Resource exhaustion | A media body bigger than the limit is refused before it is read. A restore checks the free disk as it unpacks, so a backup that would fill it never does. A burst of webhooks queues one sync per project |
+| A crafted backup | Entries that aren't files or folders, and a file count beyond what a Hub backup ever holds, refuse the restore |
 | Job logs | A failed job's log shows the failing line, not a traceback; a chatty job's log is trimmed to its last 400 lines |
 | The database on disk | The SQLite file and its WAL companions are `0600`, readable only by the app's own user in the container |
 | DNS rebinding against `/mcp` | Requests whose `Origin` isn't this site are refused |
+| Forged webhooks | GitHub's deliveries must carry a valid HMAC-SHA256 signature made with the Hub's secret, compared in constant time. A Flatout site's ping can only queue a sync of a project whose site has that host |
+| Untrusted project content | A README, release notes and feature text from a source go through the allowlist sanitizer; a source's colors must be `#rrggbb`; its images are only ever used as `<img>` sources |
 | Password guessing | Salted hashes (scrypt at OWASP's work factor); a throttle of eight failures per account per fifteen minutes, three once an address has forty, shared with the change-password form; a wrong answer takes the same time whether the account exists; optional Cloudflare Turnstile, turned on in Settings > Security only after a challenge passes with the new keys |
 | Open redirects | The post-sign-in `next` must be a same-site path |
 | Session theft | `HttpOnly` and `SameSite=Lax` cookies; `Secure` with `SESSION_COOKIE_SECURE=1`, which also adds `Strict-Transport-Security`; remember-me lasts 30 days; sign-in ids carry a stamp of the password, so changing or resetting it ends every other session and remember-me cookie of the account |
@@ -48,16 +49,13 @@ Only the latest stable release receives security fixes.
 - The Turnstile secret is stored in the database unencrypted, like every other
   setting; whoever can read the volume can read it. It is never sent to a
   browser.
-- The repository's signing key and the Sparkle key have no passphrase,
-  because the server signs every update unattended. Whoever can read the
-  volume can sign updates; protect the volume and keep the keys' backups
-  elsewhere. Only an admin can create, replace or download either key, and
-  the private keys never go to an API token.
+- The GitHub token is stored in the database unencrypted, like every other
+  setting, and never sent to a browser; give it the fewest rights it needs.
 - Until the first account exists, whoever reaches a fresh install can set
   it up or restore a backup onto it, as with any first-run wizard. Set it up
   before exposing it.
-- A backup holds every account's password hash and the signing keys, so its
+- A backup holds every account's password hash and the GitHub token, so its
   passphrase is what protects them once the file leaves the server. Keep
   the passphrase apart from the file.
-- Every account can change the site and publish releases. Accounts are for
-  the people who run the site; sign-up is closed by default.
+- Every account can change the site and the projects. Accounts are for the
+  people who run the site; sign-up is closed by default.

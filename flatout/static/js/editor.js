@@ -300,10 +300,9 @@
   var GROUPS = [
     ["app", "Name and links", "Name, tagline, source and bug links, license"],
     ["images", "Images", "Icon, wordmark, social preview"],
-    ["nav", "Header", "Links and the install button"],
-    ["footer", "Footer", "Links, credit, buttons, other projects, small print"],
-    ["install", "Install dialog", "The ways to install it offered"],
-    ["install_beta", "Beta install dialog", "The beta's: the same as the release's, or its own"],
+    ["nav", "Header", "Links, the projects menu and a button"],
+    ["footer", "Footer", "Links, credit, buttons, the projects menu, small print"],
+    ["project_page", "Project pages", "What each project's page shows, and its wording"],
     ["seo", "Search and sharing", "Page title and description"],
     ["not_found", "Page not found", "What an address with nothing at it shows"]
   ];
@@ -804,7 +803,7 @@
   // The part of the page node is in, the parts of the document whose fields
   // it can show (most likely first), and the part to open if no field fits.
   function regionOf(node) {
-    var shared = [["app"], ["images"], ["pages"], ["docs"]];
+    var shared = [["app"], ["images"], ["pages"]];
     var sec = node.closest("[data-section]");
     if (sec) {
       var at = -1;
@@ -997,8 +996,6 @@
     status("");
     return call("GET", "/api/v1/site?version=draft").then(function (data) {
       E.doc = data.document;
-      if (!E.doc.install_beta) E.doc.install_beta = defaultFor(S.document.fields.install_beta);
-      if (!E.doc.footer.projects) E.doc.footer.projects = defaultFor(S.document.fields.footer.fields.projects);
       E.base = data.updated.updated_at;
       E.hasChanges = data.has_unpublished_changes;
       updateButtons();

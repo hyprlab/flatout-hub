@@ -1,6 +1,7 @@
 # Credits
 
-Flatout is made by [Hyprlab](https://hyprlab.co).
+Flatout Hub is made by [Hyprlab](https://hyprlab.co), as a fork of
+[Flatout](https://github.com/hyprlab/flatout).
 
 Names are kept in `data/CONTRIBUTORS`, one person per line; this page says
 what each person did. When outside work lands, add both

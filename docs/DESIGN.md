@@ -1,6 +1,6 @@
 # Design system
 
-Flatout has two looks. The **admin** uses the Hyprlab design described on
+Flatout Hub has two looks, as Flatout does. The **admin** uses the Hyprlab design described on
 this page: Hyprfeed's "electric editorial", Inter everywhere, true neutral
 greys,
 and one accent color spent sparingly, in `static/css/app.css`. The **public
@@ -134,12 +134,11 @@ once for light and once for dark:
 | Token | Design field |
 | --- | --- |
 | `--accent`, `--accent-ink` | Links, focus, highlights, and the text on them |
-| `--button`, `--button-ink` | The download button |
+| `--button`, `--button-ink` | The primary button |
 | `--highlight`, `--highlight-ink` | Checkmarks and the big number |
 | `--hero-bg`, `--hero-ink` | The hero and the header over it |
 | `--band-bg`, `--band-ink` | The highlight band |
 | `--bg`, `--bg-tint`, `--tint-strong`, `--surface` | Page, panels, tinted sections, cards |
-| `--chosen` | The chosen option in the install dialog's list of formats |
 | `--hover` | A hovered row, ghost button or Copy button |
 | `--card-hover-line` | The border of a card or screenshot frame under the pointer |
 | `--ink`, `--ink-soft`, `--line` | Text, secondary text, borders |
@@ -150,4 +149,31 @@ once for light and once for dark:
 Everything else (hover shades, gradients, washes) is derived from these with
 `color-mix()`, so a new color scheme never needs a stylesheet change. A new
 section type gets its markup in `templates/site/sections/` and its styles in
-the additions at the end of `site.css`, using the same tokens.
+`hub.css`, using the same tokens.
+
+### The projects' own colors
+
+A project's surface, card and page wear the project's colors, not the
+theme's. The `project_vars` macro sets them on the element:
+
+| Variable | What it is |
+| --- | --- |
+| `--p`, `--p-ink` | The project's color in light mode, and white or near-black, whichever reads on it |
+| `--pd`, `--pd-ink` | The same in dark mode |
+
+`surfaces.css` draws the showcase from them: each surface is the color with
+a lighter light from its top-left corner and a deeper shade at its foot, and
+its buttons are the ink on the color (solid) or a wash of it (clear). On a
+project's page the hero and the header take `--hero-bg` from the project, and
+the primary button takes the project's own button color when its Flatout site
+has one.
+
+### Motion
+
+`hub.js` writes CSS variables and nothing else, once per frame at most:
+`--mx`, `--my` put a light under the pointer on a surface, `--rx`, `--ry`
+tilt it by at most a few degrees, `--py` runs from 1 to -1 as a surface
+crosses the screen and moves its art against the scroll, and `--ox`, `--oy`
+lean the hero's floating icons away from the pointer. Surfaces rise and
+settle a touch larger as they are revealed. None of it runs on touch screens
+or for visitors who ask for less motion.
