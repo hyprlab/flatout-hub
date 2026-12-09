@@ -306,6 +306,7 @@
     ["nav", "Header", "Links, the projects menu and a button"],
     ["footer", "Footer", "Links, credit, buttons, the projects menu, small print"],
     ["project_page", "Project pages", "What each project's page shows, and its wording"],
+    ["blog_page", "Blog page", "The newest posts and topics at /blog, and its header link"],
     ["seo", "Search and sharing", "Page title and description"],
     ["cookies", "Cookie notice", "A banner asking visitors about cookies"],
     ["not_found", "Page not found", "What an address with nothing at it shows"]
@@ -416,6 +417,7 @@
     if (E.view && E.view.kind === "page") return "/admin/preview/" + encodeURIComponent(E.view.obj.slug);
     if (E.view && E.view.kind === "guide") return "/admin/preview/docs/" + encodeURIComponent(E.view.obj.slug);
     if (E.scope === "docs") return "/admin/preview/docs";
+    if (E.view && E.view.kind === "group" && E.view.key === "blog_page") return "/admin/preview/blog";
     return "/admin/preview";
   }
   function refreshPreview(scrollTarget) {
@@ -1026,7 +1028,7 @@
       var guide = E.doc.docs.guides.filter(function (g) { return parts[0] === "guide" && g.slug === parts[1]; })[0];
       return show(guide ? { kind: "guide", obj: guide } : { kind: "list" }, true);
     }
-    if (parts[0] === "group" && E.doc[parts[1]]) return show({ kind: "group", key: parts[1] }, true);
+    if (parts[0] === "group" && GROUPS.some(function (g) { return g[0] === parts[1]; })) return show({ kind: "group", key: parts[1] }, true);
     var sec = E.doc.sections.filter(function (s) { return parts[0] === "section" && s.id === parts[1]; })[0];
     show(sec ? { kind: "section", obj: sec } : { kind: "list" }, true);
   }
@@ -1372,6 +1374,8 @@
       title = g ? g[1] : v.key;
       fields = S.document.fields[v.key].fields;
       path = [v.key];
+      // A site saved before this part existed starts it from its defaults.
+      if (E.doc[v.key] == null) E.doc[v.key] = defaultFor(S.document.fields[v.key]);
     } else if (v.kind === "section") {
       var idx = E.doc.sections.indexOf(v.obj);
       title = S.section_types[v.obj.type].label;
