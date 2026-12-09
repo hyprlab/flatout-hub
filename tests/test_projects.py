@@ -245,3 +245,19 @@ def test_showcase_cards_link_to_github_and_can_stay_flat(app, client, csrf, admi
     client.patch("/api/v1/site/sections/projects", json={"github_label": "Source"}, headers=h(csrf))
     client.patch(f"/api/v1/projects/{p['id']}", json={"link_to": "github"}, headers=h(csrf))
     assert "surface__btn--github" not in client.get("/admin/preview").data.decode()
+
+
+def test_a_cards_main_button_says_where_it_goes(app, client, csrf, admin, no_sync):
+    p = add(client, csrf, github_repo="me/garage-logbook", site_url="https://garage.example.org")
+    give(app, p["id"], github=GH)
+
+    def buttons():
+        import re
+        page = client.get("/admin/preview").data.decode()
+        return [re.sub(r"<[^>]+>", "", b).strip()
+                for b in re.findall(r'<a class="btn surface__btn[^"]*"[^>]*>(.*?)</a>', page, re.S)]
+    assert buttons() == ["Learn more", "Visit site", "GitHub"]
+    client.patch(f"/api/v1/projects/{p['id']}", json={"link_to": "site"}, headers=h(csrf))
+    assert buttons() == ["Visit site", "GitHub"]
+    client.patch(f"/api/v1/projects/{p['id']}", json={"link_to": "github"}, headers=h(csrf))
+    assert buttons() == ["GitHub", "Visit site"]

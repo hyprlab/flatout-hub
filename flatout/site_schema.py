@@ -493,10 +493,11 @@ SECTION_TYPES: dict[str, SectionType] = {
                           "regular"),
             "alternate": boolean("Alternate sides", help="Every other wide surface puts its picture on the left."),
             "learn_label": text("Learn more button", "Learn more", max=40,
-                                help="Opens where the project links to: its page here, its site or GitHub."),
+                                help="Opens the project's page here. A project that links to its own site or "
+                                     "GitHub instead says Visit site or GitHub, as the buttons below are named."),
             "site_label": text("Site button", "Visit site", max=40,
-                               help="Shown beside it when the project has a site and links to its page here. "
-                                    "Empty hides it."),
+                               help="Shown beside Learn more when the project has a site. A project that links "
+                                    "to its site has this as its only button. Empty hides it beside Learn more."),
             "github_label": text("GitHub button", "GitHub", max=40,
                                  help="To the project's repository, when it has one. Cards three or four across "
                                       "show only its icon. Empty hides it."),

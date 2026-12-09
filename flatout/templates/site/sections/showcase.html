@@ -26,8 +26,13 @@
           {%- if line %}<p class="surface__headline">{{ line }}</p>{% endif %}
           {%- if p.tagline and p.tagline != line %}<p class="surface__tagline">{{ p.tagline }}</p>{% endif %}
           <div class="surface__actions">
+            {#- The main button says where it goes: Learn more for the project's
+                page here, Visit site when it goes to the project's own site. #}
+            {%- if p.site_url and p.href == p.site_url %}{% set main_label = s.fill(sec.site_label) or 'Visit site' %}
+            {%- elif p.source_url and p.href == p.source_url %}{% set main_label = s.fill(sec.get('github_label', 'GitHub')) or 'GitHub' %}
+            {%- else %}{% set main_label = s.fill(sec.learn_label) or 'Learn more' %}{% endif %}
             <a class="btn surface__btn surface__btn--solid" href="{{ s.project_href(p) }}"{% if p.external %} target="_blank" rel="noopener"{% endif %}>
-              {{- s.fill(sec.learn_label) or 'Learn more' }}<svg class="btn__arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></a>
+              {{- main_label }}<svg class="btn__arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></a>
             {%- if sec.site_label and p.site_url and p.href != p.site_url %}
             <a class="btn surface__btn surface__btn--clear" href="{{ p.site_url }}" target="_blank" rel="noopener">{{ s.fill(sec.site_label) }}</a>
             {%- endif %}
