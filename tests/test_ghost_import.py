@@ -56,6 +56,15 @@ def export(tmp_path):
 
 def test_a_ghost_export_comes_over_with_its_pictures(app, client, csrf, admin, tmp_path, monkeypatch):
     client.post("/api/v1/projects", json={"github_repo": "me/hylki"}, headers=h(csrf))
+    with app.app_context():                                          # the same person, with an account here
+        from flatout import blog
+        from flatout.models import User
+        user = User(username="jason@example.org", name="Jason M")
+        user.set_password("a-Long-Password-1")
+        db.session.add(user)
+        db.session.commit()
+        assert blog.author_for_user(user).slug == "jason-m"
+        db.session.commit()
     fetched = []
     monkeypatch.setattr(fetch, "get", lambda url, **kw: (fetched.append(url), FakeResp(PNG))[1])
     path = export(tmp_path)
@@ -70,6 +79,7 @@ def test_a_ghost_export_comes_over_with_its_pictures(app, client, csrf, admin, t
         assert [t.slug for t in post.tags] == ["linux", "hash-project"] and Tag.query.filter_by(slug="hash-project").first().internal
         assert post.meta_title == "A post, for search" and post.authors[0].bio == "Writes things"
         assert post.authors[0].profile_image.startswith("/media/")
+        assert post.authors[0].slug == "jason"                       # /author/jason/ keeps working
         assert post.published_at.isoformat().startswith("2026-08-10T12:00")
         draft = Post.query.filter_by(slug="old-draft").first()
         assert draft.status == "draft" and draft.lexical == "" and draft.html == "<p>From the old editor</p>"

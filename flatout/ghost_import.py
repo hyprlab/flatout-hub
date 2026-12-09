@@ -207,6 +207,11 @@ def import_authors(users: list, pics: Pictures, lines: list) -> dict[str, Author
             a = Author(name=u.get("name") or u.get("slug") or "Author", slug=blog.free_author_slug(u.get("slug") or u.get("name") or "author"))
             db.session.add(a)
         a.name = _text(u.get("name"), 191) or a.name
+        # Keep Ghost's address, so /author/<slug>/ links go on working, even
+        # for an account here whose byline had one of its own.
+        slug = u.get("slug")
+        if slug and a.slug != slug and Author.query.filter(Author.slug == slug, Author.id != a.id).first() is None:
+            a.slug = slug
         for key, limit in (("email", 191), ("bio", 2000), ("website", 2000), ("location", 150), ("facebook", 2000),
                            ("twitter", 2000), ("meta_title", 300), ("meta_description", 500)):
             if u.get(key):
