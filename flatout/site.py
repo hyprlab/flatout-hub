@@ -211,6 +211,27 @@ class Renderer:
         for key in ("app_tagline",):
             self.values[key] = self._fill(self.values[key])
 
+    def has_posts(self) -> bool:
+        """Whether the blog has anything published, for the feed link."""
+        if not hasattr(self, "_has_posts"):
+            from . import blog
+            try:
+                self._has_posts = blog.live_query("post").first() is not None
+            except Exception:
+                self._has_posts = False
+        return self._has_posts
+
+    def trusted(self, html: str) -> Markup:
+        """The owner's own HTML (a post, its code injection): scripts in it
+        get this page's nonce, so they run under the content policy as they
+        would on a Ghost site. Only people who can write posts can put it there."""
+        from flask import g
+        nonce = getattr(g, "csp_nonce", None)
+        if nonce is None:
+            from flask import current_app
+            nonce = current_app.jinja_env.globals["csp_nonce"]()
+        return Markup(re.sub(r"<script(?![^>]*\bnonce=)", f'<script nonce="{nonce}"', html or "", flags=re.I))
+
     def set_project(self, view: dict) -> None:
         self.project = view
         self.values["project_name"] = view["name"]

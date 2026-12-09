@@ -1,0 +1,31 @@
+{% extends "admin/shell.html" %}
+{% block styles %}<link rel="stylesheet" href="{{ static_url('css/posts.css') }}">{% endblock %}
+{% block actions %}
+<a class="btn btn--primary btn--xs" id="new-post" href="{{ url_for('admin.post_new') }}">New post</a>
+{% endblock %}
+{% block content %}
+<div class="page-body" id="posts-page">
+  <section class="panel">
+    <div class="posts-head">
+      <div class="seg" role="radiogroup" aria-label="Show">
+        <label><input type="radio" name="kind" value="post" checked><span>Posts</span></label>
+        <label><input type="radio" name="kind" value="page"><span>Pages</span></label>
+      </div>
+      <div class="posts-filters">
+        <select id="f-status" aria-label="Status">
+          <option value="">All</option><option value="draft">Drafts</option><option value="scheduled">Scheduled</option>
+          <option value="published">Published</option><option value="featured">Featured</option></select>
+        <select id="f-author" aria-label="Author"><option value="">All authors</option></select>
+        <select id="f-tag" aria-label="Tag"><option value="">All tags</option></select>
+        <select id="f-order" aria-label="Sort by">
+          <option value="newest">Newest first</option><option value="oldest">Oldest first</option>
+          <option value="updated">Recently updated</option></select>
+        <input type="search" id="f-q" placeholder="Search titles" aria-label="Search titles">
+      </div>
+    </div>
+    <ul class="post-rows" id="post-rows"><li class="hint">Loading…</li></ul>
+    <div class="posts-more" id="posts-more" hidden><button class="btn btn--ghost btn--xs" type="button" id="load-more">Show more</button></div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ static_url('js/posts.js') }}" defer></script>{% endblock %}

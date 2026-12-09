@@ -1,0 +1,18 @@
+{#- One post in a list (the blog, a tag, an author, Read next): `r` is a post view. -#}
+<article class="gh-card{% if r.featured %} featured{% endif %}{% if not r.feature_image %} no-image{% endif %}">
+  <a class="gh-card-link" href="{{ r.url }}">
+    {%- if r.feature_image %}
+    <figure class="gh-card-image"><img src="{{ r.feature_image }}" alt="{{ r.feature_image_alt or r.title }}" loading="lazy"></figure>
+    {%- endif %}
+    <div class="gh-card-wrapper">
+      {%- if r.primary_tag %}<span class="gh-card-tag">{{ r.primary_tag.name }}</span>{% endif %}
+      <h3 class="gh-card-title">{{ r.title }}</h3>
+      {%- if r.excerpt %}<p class="gh-card-excerpt">{{ r.excerpt }}</p>{% endif %}
+      <footer class="gh-card-footer">
+        {%- if r.primary_author %}<span class="gh-card-author">{{ r.primary_author.name }}</span>{% endif %}
+        {%- if r.published_at %}<time class="gh-card-date" datetime="{{ r.published_at[:10] }}">{{ s.date(r.published_at) }}</time>{% endif %}
+        <span>{{ r.reading_time }} min read</span>
+      </footer>
+    </div>
+  </a>
+</article>

@@ -246,3 +246,141 @@ class ApiToken(db.Model):
     @property
     def scope_set(self) -> set[str]:
         return set(self.scopes.split())
+
+
+# ———————————————————————————— The blog ————————————————————————————
+# Posts and pages as Ghost has them, so a Ghost export maps onto them field
+# for field: the editor's document (Lexical JSON) and the HTML it renders to,
+# tags (the first is the primary one; a name starting with # is internal),
+# authors (profiles, which may or may not belong to an account here),
+# revisions, and the editor's snippets.
+
+post_tags = db.Table(
+    "post_tags",
+    db.Column("post_id", db.Integer, db.ForeignKey("posts.id", ondelete="CASCADE"), primary_key=True),
+    db.Column("tag_id", db.Integer, db.ForeignKey("tags.id", ondelete="CASCADE"), primary_key=True),
+    db.Column("sort_order", db.Integer, default=0, nullable=False),
+)
+post_authors = db.Table(
+    "post_authors",
+    db.Column("post_id", db.Integer, db.ForeignKey("posts.id", ondelete="CASCADE"), primary_key=True),
+    db.Column("author_id", db.Integer, db.ForeignKey("authors.id", ondelete="CASCADE"), primary_key=True),
+    db.Column("sort_order", db.Integer, default=0, nullable=False),
+)
+
+
+class Post(db.Model):
+    __tablename__ = "posts"
+    id = db.Column(db.Integer, primary_key=True)
+    uuid = db.Column(db.String(36), unique=True, nullable=False)
+    type = db.Column(db.String(10), default="post", nullable=False, index=True)       # post | page
+    title = db.Column(db.String(255), default="", nullable=False)
+    slug = db.Column(db.String(191), unique=True, nullable=False)
+    lexical = db.Column(db.Text, default="", nullable=False)       # the editor's document
+    html = db.Column(db.Text, default="", nullable=False)          # what it renders to
+    plaintext = db.Column(db.Text, default="", nullable=False)     # for excerpts, search and reading time
+    feature_image = db.Column(db.String(2000), default="", nullable=False)
+    feature_image_alt = db.Column(db.String(191), default="", nullable=False)
+    feature_image_caption = db.Column(db.Text, default="", nullable=False)   # HTML
+    featured = db.Column(db.Boolean, default=False, nullable=False)
+    status = db.Column(db.String(10), default="draft", nullable=False, index=True)   # draft | published | scheduled
+    visibility = db.Column(db.String(10), default="public", nullable=False)
+    custom_excerpt = db.Column(db.String(300), default="", nullable=False)
+    meta_title = db.Column(db.String(300), default="", nullable=False)
+    meta_description = db.Column(db.String(500), default="", nullable=False)
+    og_image = db.Column(db.String(2000), default="", nullable=False)
+    og_title = db.Column(db.String(300), default="", nullable=False)
+    og_description = db.Column(db.String(500), default="", nullable=False)
+    twitter_image = db.Column(db.String(2000), default="", nullable=False)
+    twitter_title = db.Column(db.String(300), default="", nullable=False)
+    twitter_description = db.Column(db.String(500), default="", nullable=False)
+    canonical_url = db.Column(db.String(2000), default="", nullable=False)
+    codeinjection_head = db.Column(db.Text, default="", nullable=False)
+    codeinjection_foot = db.Column(db.Text, default="", nullable=False)
+    show_title_and_feature_image = db.Column(db.Boolean, default=True, nullable=False)   # pages
+    published_at = db.Column(db.DateTime, index=True)             # when it went out, or is to
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+    updated_at = db.Column(db.DateTime, default=utcnow, nullable=False)   # set by hand: autosaves count
+    created_by = db.Column(db.String(120))
+    updated_by = db.Column(db.String(120))
+
+    tags = db.relationship("Tag", secondary=post_tags, order_by=post_tags.c.sort_order, lazy="selectin",
+                           back_populates="posts")
+    authors = db.relationship("Author", secondary=post_authors, order_by=post_authors.c.sort_order,
+                              lazy="selectin", back_populates="posts")
+
+
+class Tag(db.Model):
+    __tablename__ = "tags"
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(191), nullable=False)
+    slug = db.Column(db.String(191), unique=True, nullable=False)
+    description = db.Column(db.String(500), default="", nullable=False)
+    feature_image = db.Column(db.String(2000), default="", nullable=False)
+    accent_color = db.Column(db.String(7), default="", nullable=False)
+    meta_title = db.Column(db.String(300), default="", nullable=False)
+    meta_description = db.Column(db.String(500), default="", nullable=False)
+    og_image = db.Column(db.String(2000), default="", nullable=False)
+    og_title = db.Column(db.String(300), default="", nullable=False)
+    og_description = db.Column(db.String(500), default="", nullable=False)
+    twitter_image = db.Column(db.String(2000), default="", nullable=False)
+    twitter_title = db.Column(db.String(300), default="", nullable=False)
+    twitter_description = db.Column(db.String(500), default="", nullable=False)
+    canonical_url = db.Column(db.String(2000), default="", nullable=False)
+    codeinjection_head = db.Column(db.Text, default="", nullable=False)
+    codeinjection_foot = db.Column(db.Text, default="", nullable=False)
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+
+    posts = db.relationship("Post", secondary=post_tags, back_populates="tags", lazy="select")
+
+    @property
+    def internal(self) -> bool:
+        return self.name.startswith("#")
+
+
+class Author(db.Model):
+    __tablename__ = "authors"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), unique=True)
+    name = db.Column(db.String(191), nullable=False)
+    slug = db.Column(db.String(191), unique=True, nullable=False)
+    email = db.Column(db.String(191), default="", nullable=False)
+    profile_image = db.Column(db.String(2000), default="", nullable=False)
+    cover_image = db.Column(db.String(2000), default="", nullable=False)
+    bio = db.Column(db.Text, default="", nullable=False)
+    website = db.Column(db.String(2000), default="", nullable=False)
+    location = db.Column(db.String(150), default="", nullable=False)
+    facebook = db.Column(db.String(2000), default="", nullable=False)
+    twitter = db.Column(db.String(2000), default="", nullable=False)
+    meta_title = db.Column(db.String(300), default="", nullable=False)
+    meta_description = db.Column(db.String(500), default="", nullable=False)
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+
+    posts = db.relationship("Post", secondary=post_authors, back_populates="authors", lazy="select")
+
+
+class PostRevision(db.Model):
+    """A saved state of a post, for its history: Ghost keeps one per explicit
+    save and one every ten minutes of autosaving."""
+    __tablename__ = "post_revisions"
+    id = db.Column(db.Integer, primary_key=True)
+    post_id = db.Column(db.Integer, db.ForeignKey("posts.id", ondelete="CASCADE"), nullable=False, index=True)
+    lexical = db.Column(db.Text, default="", nullable=False)
+    title = db.Column(db.String(255), default="", nullable=False)
+    feature_image = db.Column(db.String(2000), default="", nullable=False)
+    feature_image_alt = db.Column(db.String(191), default="", nullable=False)
+    feature_image_caption = db.Column(db.Text, default="", nullable=False)
+    post_status = db.Column(db.String(10), default="draft", nullable=False)
+    reason = db.Column(db.String(30), default="", nullable=False)   # initial_revision | explicit_save | background_save | published | unpublished | restored
+    created_by = db.Column(db.String(120))
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False, index=True)
+
+
+class Snippet(db.Model):
+    """A piece of the editor's content saved to insert again (Koenig snippets)."""
+    __tablename__ = "snippets"
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(191), unique=True, nullable=False)
+    lexical = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+    updated_at = db.Column(db.DateTime, default=utcnow, nullable=False)

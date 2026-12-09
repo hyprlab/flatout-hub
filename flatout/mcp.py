@@ -62,6 +62,22 @@ S = {"type": "string"}
 I = {"type": "integer"}
 B = {"type": "boolean"}
 
+POST_FIELDS = {
+    "type": {"type": "string", "enum": ["post", "page"]}, "title": S, "slug": S, "html": S, "lexical": S,
+    "status": {"type": "string", "enum": ["draft", "published", "scheduled"]}, "published_at": S, "featured": B,
+    "tags": {"type": "array", "items": {}}, "authors": {"type": "array", "items": {}},
+    "custom_excerpt": S, "feature_image": S, "feature_image_alt": S, "feature_image_caption": S,
+    "meta_title": S, "meta_description": S, "canonical_url": S, "og_image": S, "og_title": S, "og_description": S,
+    "twitter_image": S, "twitter_title": S, "twitter_description": S, "codeinjection_head": S,
+    "codeinjection_foot": S, "show_title_and_feature_image": B,
+}
+TAG_FIELDS = {k: S for k in ("name", "slug", "description", "feature_image", "accent_color", "meta_title",
+                             "meta_description", "og_image", "og_title", "og_description", "twitter_image",
+                             "twitter_title", "twitter_description", "canonical_url", "codeinjection_head",
+                             "codeinjection_foot")}
+AUTHOR_FIELDS = {k: S for k in ("name", "slug", "email", "profile_image", "cover_image", "bio", "website",
+                                "location", "facebook", "twitter", "meta_title", "meta_description")}
+
 # name: (description, input schema, method, path template, how to build the body, read-only?, destructive?)
 TOOLS = {
     "get_site": ("Read the site document: the draft (default) or the live version.",
@@ -151,6 +167,46 @@ TOOLS = {
                             "first, then every other one. Set one with update_project, overrides.<field> = its url.",
                             _obj({"id": I, "for": {"type": "string", "enum": ["icon", "screenshot", "screenshot_dark"]}},
                                  ["id"]), "GET", "/projects/{id}/images?for={for}", None, True, False),
+    "list_posts": ("Blog posts, or pages with type=page, newest first with scheduled and drafts on top. Filters: "
+                   "status (draft, published, scheduled, featured), tag and author (slugs), q (words in the title), "
+                   "order (newest, oldest, updated), page (50 a page). Content is left out; get_post has it.",
+                   _obj({"type": {"type": "string", "enum": ["post", "page"]}, "status": S, "tag": S, "author": S,
+                         "q": S, "order": S, "page": I}),
+                   "GET", "/posts?type={type}&status={status}&tag={tag}&author={author}&q={q}&order={order}&page={page}",
+                   None, True, False),
+    "get_post": ("One post or page, every field: its editor document (lexical), its HTML and its settings.",
+                 _obj({"id": I}, ["id"]), "GET", "/posts/{id}", None, True, False),
+    "create_post": ("Write a post (or a page with type=page), a draft unless status says otherwise. Give the "
+                    "content as html (the editor opens it from that) or as a Lexical document. tags and authors "
+                    "are lists of names, slugs or {\"id\"}; a new tag name makes the tag; the first tag is the "
+                    "primary one. status published publishes now (or at published_at, to backdate); scheduled "
+                    "needs a future published_at (ISO 8601).", _obj(POST_FIELDS),
+                    "POST", "/posts", "*", False, False),
+    "update_post": ("Change a post or page: any field create_post takes. Publishing, scheduling and unpublishing "
+                    "are a change of status.", _obj({"id": I, **POST_FIELDS}, ["id"]),
+                    "PATCH", "/posts/{id}", "*", False, False),
+    "delete_post": ("Delete a post or page and its history, for good.", _obj({"id": I}, ["id"]),
+                    "DELETE", "/posts/{id}", None, False, True),
+    "copy_post": ("Make a draft copy of a post, \"(Copy)\" after its title.", _obj({"id": I}, ["id"]),
+                  "POST", "/posts/{id}/copy", "*", False, False),
+    "list_post_revisions": ("A post's saved versions, newest first.", _obj({"id": I}, ["id"]),
+                            "GET", "/posts/{id}/revisions", None, True, False),
+    "restore_post_revision": ("Put a saved version of a post back (its title, content and feature image).",
+                              _obj({"id": I, "revision_id": I}, ["id", "revision_id"]),
+                              "POST", "/posts/{id}/revisions/{revision_id}/restore", "*", False, False),
+    "list_tags": ("The blog's tags, with how many published posts each has. A name starting with # is internal: "
+                  "never shown on the site.", _obj({}), "GET", "/tags", None, True, False),
+    "create_tag": ("Make a tag.", _obj(TAG_FIELDS, ["name"]), "POST", "/tags", "*", False, False),
+    "update_tag": ("Change a tag: its name, address (slug), description, image, color and sharing settings.",
+                   _obj({"id": I, **TAG_FIELDS}, ["id"]), "PATCH", "/tags/{id}", "*", False, False),
+    "delete_tag": ("Delete a tag; posts keep their other tags.", _obj({"id": I}, ["id"]),
+                   "DELETE", "/tags/{id}", None, False, True),
+    "list_authors": ("The blog's authors: the accounts here that write, and bylines of their own (guests, or "
+                     "authors brought over from Ghost).", _obj({}), "GET", "/authors", None, True, False),
+    "create_author": ("Make a byline that isn't an account here.", _obj(AUTHOR_FIELDS, ["name"]),
+                      "POST", "/authors", "*", False, False),
+    "update_author": ("Change an author's profile: name, address (slug), picture, cover, bio, website, location, "
+                      "social links.", _obj({"id": I, **AUTHOR_FIELDS}, ["id"]), "PATCH", "/authors/{id}", "*", False, False),
     "list_github_repos": ("The GitHub account's repositories, with which are already projects.",
                           _obj({"user": S}), "GET", "/github/repos?user={user}", None, True, False),
     "get_hub_settings": ("The GitHub account, the automatic import, webhooks, the public address and how often "

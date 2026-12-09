@@ -9,6 +9,7 @@
   {% include "site/head.html" %}
   <title>{% block title %}{{ s.fill(doc.seo.title) }}{% endblock %}</title>
   <meta name="description" content="{% block description %}{{ s.fill(doc.seo.description) }}{% endblock %}">
+  {%- block social %}
   <meta property="og:type" content="website">
   <meta property="og:title" content="{{ self.title() }}">
   <meta property="og:description" content="{{ self.description() }}">
@@ -19,6 +20,11 @@
   {%- else %}
   <meta name="twitter:card" content="summary">
   {%- endif %}
+  {%- endblock %}
+  {%- if s.has_posts() %}
+  <link rel="alternate" type="application/rss+xml" title="{{ app_name }}" href="{{ s.base }}/rss/">
+  {%- endif %}
+  {% block head %}{% endblock %}
 </head>
 <body class="{% block bodyclass %}{% endblock %}{% if s.preview %} is-preview{% endif %}">
   {%- if s.preview %}
@@ -91,6 +97,11 @@
         {%- endif %}
       </nav>
       <div class="nav__cta">
+        {%- if s.has_posts() %}
+        <button class="theme-toggle site-search-open" type="button" data-search-open aria-label="Search" title="Search (/)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3a7.5 7.5 0 0 1 5.96 12.06l4.24 4.23a1 1 0 0 1-1.41 1.42l-4.24-4.24A7.5 7.5 0 1 1 10.5 3Zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z"/></svg>
+        </button>
+        {%- endif %}
         {%- if doc.theme.show_toggle %}
         <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch to dark mode" title="Switch to dark mode">
           <svg class="theme-toggle__sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm0-5a1 1 0 0 1 1 1v2a1 1 0 1 1-2 0V3a1 1 0 0 1 1-1Zm0 17a1 1 0 0 1 1 1v2a1 1 0 1 1-2 0v-2a1 1 0 0 1 1-1ZM2 12a1 1 0 0 1 1-1h2a1 1 0 1 1 0 2H3a1 1 0 0 1-1-1Zm17 0a1 1 0 0 1 1-1h2a1 1 0 1 1 0 2h-2a1 1 0 0 1-1-1ZM4.9 4.9a1 1 0 0 1 1.4 0l1.5 1.5a1 1 0 0 1-1.4 1.4L4.9 6.3a1 1 0 0 1 0-1.4Zm11.3 11.3a1 1 0 0 1 1.4 0l1.5 1.5a1 1 0 0 1-1.4 1.4l-1.5-1.5a1 1 0 0 1 0-1.4Zm2.9-11.3a1 1 0 0 1 0 1.4l-1.5 1.5a1 1 0 1 1-1.4-1.4l1.5-1.5a1 1 0 0 1 1.4 0ZM7.8 16.2a1 1 0 0 1 0 1.4l-1.5 1.5a1 1 0 0 1-1.4-1.4l1.5-1.5a1 1 0 0 1 1.4 0Z"/></svg>
@@ -189,5 +200,19 @@
 
   <script src="{{ static_url('site/site.js') }}" defer></script>
   <script src="{{ static_url('site/hub.js') }}" defer></script>
+  {%- if s.has_posts() %}
+  <dialog class="site-search" id="site-search" aria-label="Search">
+    <div class="site-search__box">
+      <div class="site-search__field">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3a7.5 7.5 0 0 1 5.96 12.06l4.24 4.23a1 1 0 0 1-1.41 1.42l-4.24-4.24A7.5 7.5 0 1 1 10.5 3Zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z"/></svg>
+        <input type="search" id="site-search-q" placeholder="Search posts, tags and authors" autocomplete="off" aria-label="Search">
+        <button type="button" class="site-search__close" data-search-close>Cancel</button>
+      </div>
+      <div class="site-search__results" id="site-search-results" aria-live="polite"></div>
+    </div>
+  </dialog>
+  <script src="{{ static_url('site/search.js') }}" defer></script>
+  {%- endif %}
+  {% block foot %}{% endblock %}
 </body>
 </html>

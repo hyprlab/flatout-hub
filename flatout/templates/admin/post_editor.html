@@ -1,0 +1,201 @@
+{#- The post editor: Ghost's editor (Koenig) full screen, with the title and
+    feature image above it, Ghost's post settings beside it and its publish
+    flow. Koenig and React are vendored under static/vendor (MIT; see their
+    LICENSE files) and loaded through an import map: no build step. -#}
+{% extends "base.html" %}
+{% block title %}{{ page_title }} · {{ app_name }}{% endblock %}
+{% block bodyclass %}admin post-editing{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ static_url('vendor/koenig-2.4.0/style.css') }}">
+<link rel="stylesheet" href="{{ static_url('css/post-editor.css') }}">
+{% endblock %}
+{% block body %}
+<div class="pe" id="post-editor" data-id="{{ post_id }}" data-type="{{ kind }}"
+     data-site-title="{{ app_name }}" data-site-url="{{ request.host_url.rstrip('/') }}">
+  <header class="pe-bar">
+    <div class="pe-bar__left">
+      <a class="pe-back" href="{{ url_for('admin.posts_page') }}{% if kind == 'page' %}?type=page{% endif %}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6 8.5 12l6 6"/></svg>{{ 'Pages' if kind == 'page' else 'Posts' }}</a>
+      <span class="pe-state" id="pe-state" aria-live="polite">New</span>
+    </div>
+    <div class="pe-bar__right">
+      <button class="pe-link" type="button" id="pe-unpublish" hidden>Unpublish</button>
+      <button class="btn btn--ghost btn--xs" type="button" id="pe-preview">Preview</button>
+      <button class="btn btn--primary btn--xs" type="button" id="pe-publish"><span class="btn-label">Publish</span><span class="btn-busy" hidden>Saving…</span></button>
+      <button class="iconbtn" type="button" id="pe-settings-toggle" aria-label="{{ kind|title }} settings" aria-expanded="false" aria-controls="pe-settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M14.5 4.5v15"/></svg>
+      </button>
+    </div>
+  </header>
+  <p class="pe-error" id="pe-error" role="alert" hidden></p>
+
+  <div class="pe-body">
+    <main class="pe-scroll" id="pe-scroll">
+      <div class="pe-canvas">
+        <div class="pe-feature" id="pe-feature">
+          <button class="pe-feature__add" type="button" id="pe-feature-add">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add feature image</button>
+          <figure class="pe-feature__figure" id="pe-feature-figure" hidden>
+            <div class="pe-feature__frame">
+              <img id="pe-feature-img" alt="">
+              <button class="iconbtn pe-feature__remove" type="button" id="pe-feature-remove" aria-label="Remove the feature image">
+                <svg viewBox="0 0 24 24"><path d="M5 7h14M10 11v6M14 11v6M6.5 7l1 12.5h9l1-12.5M9.5 7V4.5h5V7"/></svg></button>
+            </div>
+            <div class="pe-feature__meta">
+              <input id="pe-feature-caption" placeholder="Add a caption to the feature image" autocomplete="off">
+              <input id="pe-feature-alt" placeholder="Alt text" autocomplete="off">
+            </div>
+          </figure>
+          <input type="file" id="pe-feature-file" accept="image/*" hidden>
+        </div>
+        <textarea class="pe-title" id="pe-title" rows="1" placeholder="{{ kind|title }} title" spellcheck="true"></textarea>
+        <div id="pe-koenig" class="pe-koenig"><p class="hint">Loading the editor…</p></div>
+      </div>
+    </main>
+
+    <aside class="pe-settings" id="pe-settings" hidden aria-label="{{ kind|title }} settings">
+      <div class="pe-pane" data-pane="main">
+        <div class="pe-pane__head"><h3>{{ kind|title }} settings</h3>
+          <button class="iconbtn" type="button" data-close-settings aria-label="Close settings"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+        <div class="pe-pane__body">
+          <label class="field"><span class="field-label">{{ kind|title }} URL</span>
+            <input id="ps-slug" spellcheck="false" autocomplete="off">
+            <span class="hint pe-url" id="ps-url"></span></label>
+          <div class="field"><span class="field-label">Publish date</span>
+            <div class="pe-datetime"><input type="date" id="ps-date"><input type="time" id="ps-time"></div>
+            <span class="hint" id="ps-date-hint">Times are in your timezone.</span></div>
+          <div class="field"><span class="field-label">Tags</span>
+            <div class="pe-tokens" id="ps-tags" data-kind="tags"></div></div>
+          <label class="field"><span class="field-label">{{ kind|title }} access</span>
+            <select disabled><option>Public</option></select></label>
+          <label class="field"><span class="field-label">Excerpt</span>
+            <textarea id="ps-excerpt" maxlength="300" rows="3"></textarea>
+            <span class="hint pe-count" data-count-for="ps-excerpt" data-max="300"></span></label>
+          <div class="field"><span class="field-label">Authors</span>
+            <div class="pe-tokens" id="ps-authors" data-kind="authors"></div></div>
+          <label class="pe-switch"><span>Feature this {{ kind }}</span><input class="switch" type="checkbox" id="ps-featured"></label>
+          {% if kind == 'page' %}
+          <label class="pe-switch"><span>Show title and feature image</span><input class="switch" type="checkbox" id="ps-show-title"></label>
+          {% endif %}
+          <nav class="pe-sublinks">
+            <button type="button" data-open-pane="history">{{ kind|title }} history</button>
+            <button type="button" data-open-pane="code">Code injection</button>
+            <button type="button" data-open-pane="meta">Meta data</button>
+            <button type="button" data-open-pane="twitter">X card</button>
+            <button type="button" data-open-pane="facebook">Facebook card</button>
+          </nav>
+          <div class="pe-danger">
+            <button class="btn btn--ghost btn--xs" type="button" id="ps-duplicate">Duplicate {{ kind }}</button>
+            <button class="btn btn--danger btn--xs" type="button" id="ps-delete">Delete {{ kind }}</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="pe-pane" data-pane="meta" hidden>
+        <div class="pe-pane__head"><button class="pe-pane__back" type="button" data-open-pane="main">‹ Meta data</button></div>
+        <div class="pe-pane__body">
+          <label class="field"><span class="field-label">Meta title</span><input id="ps-meta_title" maxlength="300">
+            <span class="hint pe-count" data-count-for="ps-meta_title" data-max="60" data-soft></span></label>
+          <label class="field"><span class="field-label">Meta description</span><textarea id="ps-meta_description" rows="3" maxlength="500"></textarea>
+            <span class="hint pe-count" data-count-for="ps-meta_description" data-max="145" data-soft></span></label>
+          <div class="pe-preview-card pe-preview-card--search" id="pv-search"></div>
+          <label class="field"><span class="field-label">Canonical URL</span><input id="ps-canonical_url" spellcheck="false" placeholder="https://"></label>
+        </div>
+      </div>
+
+      <div class="pe-pane" data-pane="twitter" hidden>
+        <div class="pe-pane__head"><button class="pe-pane__back" type="button" data-open-pane="main">‹ X card</button></div>
+        <div class="pe-pane__body">
+          <div class="field"><span class="field-label">Image</span><div class="pe-imgfield" data-image-field="twitter_image"></div></div>
+          <label class="field"><span class="field-label">X title</span><input id="ps-twitter_title" maxlength="300"></label>
+          <label class="field"><span class="field-label">X description</span><textarea id="ps-twitter_description" rows="3" maxlength="500"></textarea></label>
+          <div class="pe-preview-card" id="pv-twitter"></div>
+        </div>
+      </div>
+
+      <div class="pe-pane" data-pane="facebook" hidden>
+        <div class="pe-pane__head"><button class="pe-pane__back" type="button" data-open-pane="main">‹ Facebook card</button></div>
+        <div class="pe-pane__body">
+          <div class="field"><span class="field-label">Image</span><div class="pe-imgfield" data-image-field="og_image"></div></div>
+          <label class="field"><span class="field-label">Facebook title</span><input id="ps-og_title" maxlength="300"></label>
+          <label class="field"><span class="field-label">Facebook description</span><textarea id="ps-og_description" rows="3" maxlength="500"></textarea></label>
+          <div class="pe-preview-card" id="pv-facebook"></div>
+        </div>
+      </div>
+
+      <div class="pe-pane" data-pane="code" hidden>
+        <div class="pe-pane__head"><button class="pe-pane__back" type="button" data-open-pane="main">‹ Code injection</button></div>
+        <div class="pe-pane__body">
+          <label class="field"><span class="field-label">{{ kind|title }} header</span>
+            <span class="hint">Code here is injected into the {{ '{{ghost_head}}' }} of this {{ kind }}'s page: &lt;head&gt;.</span>
+            <textarea class="pe-code" id="ps-codeinjection_head" rows="8" spellcheck="false"></textarea></label>
+          <label class="field"><span class="field-label">{{ kind|title }} footer</span>
+            <span class="hint">Code here is injected at the end of this {{ kind }}'s page, before &lt;/body&gt;.</span>
+            <textarea class="pe-code" id="ps-codeinjection_foot" rows="8" spellcheck="false"></textarea></label>
+        </div>
+      </div>
+
+      <div class="pe-pane" data-pane="history" hidden>
+        <div class="pe-pane__head"><button class="pe-pane__back" type="button" data-open-pane="main">‹ {{ kind|title }} history</button></div>
+        <div class="pe-pane__body"><ul class="pe-history" id="ps-history"><li class="hint">Loading…</li></ul></div>
+      </div>
+    </aside>
+  </div>
+  <div class="pe-words" id="pe-words"></div>
+</div>
+
+<dialog class="modal modal--wide pe-publish" id="publish-modal" aria-labelledby="publish-title">
+  <div class="modal-head">
+    <h3 id="publish-title">Ready, set, publish.</h3>
+    <button class="iconbtn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="modal-body">
+    <div class="pe-publish__step" data-step="choose">
+      <p class="pe-publish__lede">Share it with the world.</p>
+      <div class="pe-publish__when">
+        <label class="check"><input type="radio" name="pub-when" value="now" checked> Right now</label>
+        <label class="check"><input type="radio" name="pub-when" value="later"> Schedule for later</label>
+        <div class="pe-datetime" id="pub-later" hidden><input type="date" id="pub-date"><input type="time" id="pub-time"></div>
+      </div>
+      <p class="form-error" id="pub-error" hidden></p>
+      <div class="row-actions"><button class="btn btn--primary" type="button" id="pub-continue">Continue, final review →</button></div>
+    </div>
+    <div class="pe-publish__step" data-step="confirm" hidden>
+      <p class="pe-publish__lede" id="pub-summary"></p>
+      <div class="row-actions">
+        <button class="btn btn--primary" type="button" id="pub-go"><span class="btn-label">Publish</span><span class="btn-busy" hidden>Publishing…</span></button>
+        <button class="btn btn--ghost" type="button" id="pub-back">Back to settings</button>
+      </div>
+    </div>
+    <div class="pe-publish__step" data-step="done" hidden>
+      <p class="pe-publish__lede" id="pub-done"></p>
+      <div class="row-actions">
+        <a class="btn btn--primary" id="pub-view" href="#" target="_blank" rel="noopener">View {{ kind }}</a>
+        <button class="btn btn--ghost" type="button" data-close>Back to editor</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="modal" id="confirm-modal" aria-labelledby="confirm-title">
+  <div class="modal-head"><h3 id="confirm-title"></h3></div>
+  <div class="modal-body"><p id="confirm-text"></p>
+    <div class="row-actions"><button class="btn btn--danger" type="button" id="confirm-yes"></button>
+      <button class="btn btn--ghost" type="button" data-close>Cancel</button></div></div>
+</dialog>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ static_url('vendor/react-18.3.1/react.production.min.js') }}"></script>
+<script src="{{ static_url('vendor/react-18.3.1/react-dom.production.min.js') }}"></script>
+<script type="importmap" nonce="{{ csp_nonce() }}">
+{"imports": {
+  "react": "{{ static_url('vendor/react-18.3.1/react.js') }}",
+  "react/jsx-runtime": "{{ static_url('vendor/react-18.3.1/jsx-runtime.js') }}",
+  "react-dom": "{{ static_url('vendor/react-18.3.1/react-dom.js') }}",
+  "react-dom/client": "{{ static_url('vendor/react-18.3.1/react-dom-client.js') }}",
+  "koenig": "{{ static_url('vendor/koenig-2.4.0/koenig-lexical.js') }}"
+}}
+</script>
+<script type="module" src="{{ static_url('js/post-editor.js') }}"></script>
+{% endblock %}

@@ -8,6 +8,7 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ### Added
 
+- A blog, written in Ghost's own editor: posts and pages with every card, Markdown shortcuts, snippets, tags, authors, a feature image, autosaved drafts, scheduling, history, code injection, and search and social settings. On the site, posts keep Ghost's addresses, with the blog, tag and author archives, RSS, search, and a look after Ghost's Source theme.
 - A homepage for every app a developer makes: each project on a large surface in its own color, with its icon, name, headline, buttons, version and stars, and the rest in a compact grid.
 - The site's icon can show beside its name in the header, at a size you choose.
 - A cookie notice: a banner with Accept and Decline and a link to the privacy policy, across the bottom or in a corner, with a Cookie settings link in the footer to change the answer.

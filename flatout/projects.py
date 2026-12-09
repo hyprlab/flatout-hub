@@ -55,8 +55,9 @@ def free_slug(wanted: str, taken_pages: set[str] | None = None, own_id: int | No
     base = re.sub(r"[^a-z0-9-]+", "-", (wanted or "project").lower()).strip("-")[:40] or "project"
     if not base[0].isalnum():
         base = "p-" + base
+    from .blog import post_slugs
     taken = {p.slug for p in Project.query.all() if p.id != own_id} | (taken_pages or set()) \
-        | site_schema.RESERVED_SLUGS
+        | site_schema.RESERVED_SLUGS | post_slugs()
     slug, n = base, 2
     while slug in taken:
         slug, n = f"{base}-{n}", n + 1
@@ -74,6 +75,9 @@ def slug_problem(slug: str, own_id: int | None, page_slugs: set[str]) -> str:
     other = Project.query.filter(Project.slug == slug, Project.id != own_id).first()
     if other:
         return f"/{slug} is used by another project."
+    from .blog import post_slugs
+    if slug in post_slugs():
+        return f"/{slug} is one of your posts."
     return ""
 
 

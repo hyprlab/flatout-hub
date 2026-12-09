@@ -243,13 +243,55 @@ redirect to another address. A new install is unpublished until its first
 publish. The API, the webhooks and the projects feed keep working whatever
 the status.
 
+## The blog
+
+Posts and pages are written under **Posts** in the sidebar, in Ghost's own
+editor (Koenig), so writing works as it does in Ghost: `/` or the + button for
+cards (images, galleries, embeds, bookmarks, callouts, toggles, buttons,
+headers, code, HTML, Markdown and the rest), Markdown shortcuts as you type,
+snippets, and links to other posts by searching for them. The title and the
+feature image (with its caption and alt text) sit above the content; the
+panel button at the top right opens the settings: the address, publish date,
+tags (the first is the primary one; a name starting with `#` is internal and
+never shown), excerpt, authors, featured, the post's history, code injection,
+meta data, and the X and Facebook cards.
+
+A draft saves itself three seconds after the last change. **Publish** offers
+right now or a time to schedule it for; once out, changes wait for
+**Update**, and **Unpublish** (or **Unschedule**) turns it back into a draft.
+Its settings save as soon as they change. **Preview** opens `/p/<id>`, the
+post as it will look, whatever its status; the address is unguessable and
+kept out of search engines. **Post history** keeps every save asked for and
+one every ten minutes of autosaving, fifty in all, and restores any of them.
+Two copies of a post open in different tabs can't overwrite each other: a
+save made from an older copy is refused, with a note to reload.
+
+On the site, addresses follow Ghost's, so links to a Ghost blog keep working
+when the Hub takes its place: a post or page at `/<address>` (sharing one set
+of addresses with projects and the site's pages; a project or page wins), the
+blog at `/blog`, `/tag/<address>`, `/author/<address>`, RSS at `/rss/` and for
+each tag and author at `…/rss/`, and Ghost's `/page/<n>/` sends visitors to
+`/blog/page/<n>`. A post looks as it did in Ghost's Source theme: the tag, the
+title, the byline beside it on a wide screen, the feature image, the content,
+and three more posts under the same tag. Each has its sharing tags, Article
+structured data and its code injection, and is listed in the sitemap.
+Scripts in a post (an HTML card, its code injection) run, as they do on a
+Ghost site: anyone who can write posts is trusted with that. The search
+button in the header, or `/` or Ctrl+K, looks through every published post,
+tag and author.
+
+The editor and React are included with the Hub (`static/vendor/`, MIT), so
+nothing is fetched from elsewhere. Pictures upload to Media; audio, video and
+file cards wait for those kinds of uploads.
+
 ## The API and MCP
 
 Every admin action goes through the JSON API at `/api/v1`, described at
 `/api/v1/openapi.json` and in the admin under API and agents. Tokens are made
 there, with scopes: **read**, **site** (change and publish the site, upload
-media) and **projects** (add, change, sync and remove projects, and change the
-GitHub settings).
+media), **projects** (add, change, sync and remove projects, and change the
+GitHub settings) and **posts** (write, publish and delete posts and pages,
+and change tags, authors and snippets).
 
 ```sh
 # Sync everything, from a release workflow:

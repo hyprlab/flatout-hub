@@ -108,6 +108,8 @@ def create_app(config_class=Config) -> Flask:
     app.register_blueprint(hooks.bp)
     app.register_blueprint(mcp.bp)
     # Last: its /<slug> pages must not shadow anything above.
+    from . import blog_public
+    app.register_blueprint(blog_public.bp)
     app.register_blueprint(public.bp)
     cli.register(app)
 
@@ -178,10 +180,14 @@ def create_app(config_class=Config) -> Flask:
             "default-src 'self'"
             f"; script-src 'self' 'nonce-{csp_nonce()}'{turnstile}"
             "; style-src 'self' 'unsafe-inline'"   # style attributes would need a nonce each
-            "; img-src 'self' data: https: http:"   # the owner may point images anywhere, as the schema allows
+            "; img-src 'self' data: blob: https: http:"   # the owner may point images anywhere, as the schema allows;
+                                                          # blob: is the post editor's preview of an upload
+            "; media-src 'self' blob: https:"        # a post's audio and video cards
             "; font-src 'self' data:"
             f"; connect-src 'self'{turnstile}"
-            f"; frame-src 'self'{turnstile}"        # the editor frames its own preview
+            # The editor frames its own preview, and a post's embeds (a video,
+            # a song) are frames from wherever they live.
+            f"; frame-src 'self' https:{turnstile}"
             "; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
         )
 

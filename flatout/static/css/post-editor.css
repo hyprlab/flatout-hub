@@ -1,0 +1,139 @@
+/* The post editor, after Ghost's: a bar along the top, the title and the
+   editor in a 740px column, the settings in a panel at the right. Koenig
+   styles its own content (vendor/koenig-*/style.css). */
+body.post-editing, html:has(body.post-editing) { background: var(--surface); }
+.pe { --pe-bar: 56px; --pe-settings: 400px; min-height: 100vh; background: var(--surface); }
+
+.pe-bar {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  height: var(--pe-bar); padding: 0 16px 0 12px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(8px);
+}
+.pe-bar__left, .pe-bar__right { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pe-back {
+  display: inline-flex; align-items: center; gap: 2px; padding: 6px 8px 6px 4px; border-radius: 8px;
+  color: var(--ink); font-weight: 650; font-size: 14px; text-decoration: none;
+}
+.pe-back:hover { background: var(--tint); text-decoration: none; }
+.pe-back svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pe-state { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pe-state[data-status="published"] { color: #30a46c; }
+.pe-state[data-status="scheduled"] { color: #d6911b; }
+.pe-link { background: none; border: 0; padding: 4px 6px; font: inherit; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; }
+.pe-link:hover { color: var(--danger); }
+.pe-error {
+  position: sticky; top: var(--pe-bar); z-index: 19; margin: 0; padding: 10px 16px;
+  background: color-mix(in srgb, var(--danger) 12%, var(--surface)); color: var(--danger); font-size: 13.5px; font-weight: 600;
+}
+
+.pe-body { display: flex; align-items: stretch; }
+.pe-scroll { flex: 1; min-width: 0; min-height: calc(100vh - var(--pe-bar)); padding: 6vmin 24px 30vh; cursor: text; }
+.pe-canvas { max-width: 740px; margin: 0 auto; cursor: auto; }
+
+/* The feature image, above the title. */
+.pe-feature { margin-bottom: 18px; }
+.pe-feature__add {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 0; border: 0; background: none;
+  font: inherit; font-size: 14px; font-weight: 600; color: var(--muted); cursor: pointer; opacity: .8;
+}
+.pe-feature__add:hover { color: var(--ink); opacity: 1; }
+.pe-feature__add svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.pe-feature__figure { margin: 0 0 8px; }
+.pe-feature__frame { position: relative; }
+.pe-feature__frame img { display: block; width: 100%; max-height: 520px; object-fit: cover; border-radius: 6px; }
+.pe-feature__remove { position: absolute; top: 10px; right: 10px; background: rgb(0 0 0 / .55); color: #fff; }
+.pe-feature__remove:hover { background: rgb(0 0 0 / .75); color: #fff; }
+.pe-feature__meta { display: grid; grid-template-columns: 1fr 200px; gap: 10px; margin-top: 8px; }
+.pe-feature__meta input {
+  border: 0; background: none; padding: 4px 0; font: inherit; font-size: 14px; color: var(--muted); outline: none;
+}
+.pe-feature__meta input:focus { color: var(--ink); }
+
+.pe-title {
+  display: block; width: 100%; margin: 0 0 18px; padding: 0; border: 0; background: none; resize: none; overflow: hidden;
+  font: 750 clamp(2.2rem, 4.2vw, 3rem)/1.15 var(--font); letter-spacing: -.022em; color: var(--ink); outline: none;
+}
+.pe-title::placeholder { color: var(--line-strong); }
+.pe-koenig { min-height: 50vh; }
+.pe-koenig .koenig-lexical { --kg-breakout-adjustment: 0px; }
+
+.pe-words {
+  position: fixed; left: 18px; bottom: 14px; z-index: 5; padding: 4px 9px; border-radius: 8px;
+  background: var(--surface); color: var(--muted); font-size: 12.5px; font-weight: 600;
+}
+
+/* Settings: a panel at the right, Ghost's post settings menu. */
+.pe-settings {
+  flex: none; width: var(--pe-settings); position: sticky; top: var(--pe-bar); align-self: flex-start;
+  height: calc(100vh - var(--pe-bar)); overflow-y: auto;
+  border-left: 1px solid var(--line); background: var(--surface);
+}
+.pe-pane__head {
+  position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between;
+  padding: 16px 20px 10px; background: var(--surface);
+}
+.pe-pane__head h3 { font-size: 17px; font-weight: 750; letter-spacing: -.02em; }
+.pe-pane__back { border: 0; background: none; padding: 4px 0; font: inherit; font-size: 15px; font-weight: 700; color: var(--ink); cursor: pointer; }
+.pe-pane__body { display: flex; flex-direction: column; gap: 18px; padding: 6px 20px 28px; }
+.pe-pane__body .field textarea { min-height: 84px; }
+.pe-url { display: block; margin-top: 6px; word-break: break-all; }
+.pe-count { display: block; margin-top: 5px; }
+.pe-count.is-over { color: var(--danger); }
+.pe-datetime { display: flex; gap: 8px; }
+.pe-datetime input { flex: 1; min-width: 0; }
+.pe-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; font-weight: 600; color: var(--ink); cursor: pointer; }
+.pe-sublinks { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.pe-sublinks button {
+  display: flex; justify-content: space-between; padding: 13px 0; border: 0; border-bottom: 1px solid var(--line);
+  background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); cursor: pointer; text-align: left;
+}
+.pe-sublinks button::after { content: "›"; color: var(--muted); font-size: 18px; line-height: 1; }
+.pe-sublinks button:hover { color: var(--accent); }
+html[data-theme="dark"] .pe-sublinks button:hover { color: var(--ink); }
+.pe-danger { display: flex; gap: 8px; flex-wrap: wrap; }
+.pe-code { font-family: var(--mono); font-size: 12.5px; min-height: 160px; }
+
+.pe-tokens {
+  display: flex; flex-wrap: wrap; gap: 6px; padding: 6px; min-height: 40px;
+  border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--field);
+}
+.pe-tokens:focus-within { border-color: var(--accent); }
+.pe-tokens input { flex: 1; min-width: 100px; border: 0; background: none; padding: 4px; font: inherit; font-size: 14px; color: var(--ink); outline: none; }
+.pe-token {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 9px; border-radius: 6px;
+  background: var(--surface); border: 1px solid var(--line-strong); font-size: 13px; font-weight: 600; color: var(--ink);
+}
+.pe-token.is-primary { border-color: var(--accent); }
+.pe-token button { border: 0; background: none; padding: 0 4px; font: inherit; font-size: 15px; line-height: 1; color: var(--muted); cursor: pointer; }
+.pe-token button:hover { color: var(--danger); }
+
+.pe-imgfield { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.pe-imgfield img { width: 100%; max-height: 180px; object-fit: cover; border-radius: 8px; }
+
+.pe-preview-card {
+  display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: var(--field);
+}
+.pe-preview-card img { width: 100%; aspect-ratio: 1.91; object-fit: cover; }
+.pe-preview-card > div { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; font-size: 13px; color: var(--muted); }
+.pe-preview-card strong { color: var(--ink); font-size: 14px; }
+.pe-preview-card .pv-host { font-size: 12px; }
+.pe-preview-card--search { background: var(--surface); }
+.pe-preview-card--search strong { color: #1a0dab; font-weight: 500; font-size: 17px; }
+html[data-theme="dark"] .pe-preview-card--search strong { color: #8ab4f8; }
+
+.pe-history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.pe-history li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.pe-history li > div { display: flex; flex-direction: column; gap: 2px; font-size: 13.5px; }
+
+.pe-publish__lede { font-size: 15px; color: var(--muted); margin: 0 0 6px; }
+.pe-publish__when { display: flex; flex-direction: column; gap: 10px; margin: 6px 0 4px; }
+.pe-publish__step .row-actions { margin-top: 14px; }
+
+@media (max-width: 900px) {
+  .pe-settings { position: fixed; top: var(--pe-bar); right: 0; bottom: 0; height: auto; width: min(var(--pe-settings), 100vw);
+    z-index: 30; box-shadow: var(--shadow-2); }
+  .pe-scroll { padding-inline: 18px; }
+  .pe-feature__meta { grid-template-columns: 1fr; }
+}

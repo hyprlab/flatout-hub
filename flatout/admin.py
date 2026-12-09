@@ -47,6 +47,35 @@ def home():
                  last_sync=last_sync)
 
 
+@bp.route("/posts")
+def posts_page():
+    return _page("admin/posts.html", "posts", "Posts")
+
+
+@bp.route("/tags")
+def tags_page():
+    return _page("admin/tags.html", "tags", "Tags")
+
+
+@bp.route("/authors")
+def authors_page():
+    return _page("admin/authors.html", "authors", "Authors")
+
+
+@bp.route("/posts/new")
+def post_new():
+    kind = "page" if request.args.get("type") == "page" else "post"
+    return render_template("admin/post_editor.html", post_id="", kind=kind, page_title="New " + kind)
+
+
+@bp.route("/posts/<int:post_id>")
+def post_edit(post_id):
+    from .models import Post, db
+    p = db.session.get(Post, post_id) or abort(404)
+    return render_template("admin/post_editor.html", post_id=p.id, kind=p.type,
+                           page_title=p.title or "Untitled")
+
+
 @bp.route("/projects")
 def projects_page():
     return _page("admin/projects.html", "projects", "Projects", base_url=site.base_url())

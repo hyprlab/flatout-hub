@@ -1,0 +1,35 @@
+/* The posts list. */
+.posts-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.posts-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.posts-filters select, .posts-filters input {
+  padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--field);
+  font: inherit; font-size: 13px; color: var(--ink);
+}
+.posts-filters input { width: 180px; }
+.post-rows { list-style: none; margin: 0; padding: 0; }
+.post-row { display: flex; align-items: center; gap: 14px; border-bottom: 1px solid var(--line); }
+.post-row:last-child { border-bottom: 0; }
+.post-row__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding: 14px 6px; color: var(--ink); text-decoration: none; }
+.post-row__main:hover { text-decoration: none; }
+.post-row__main:hover strong { color: var(--accent); }
+html[data-theme="dark"] .post-row__main:hover strong { color: var(--ink); text-decoration: underline; }
+.post-row__main strong { font-size: 15px; font-weight: 650; }
+.post-row__side { display: flex; align-items: center; gap: 12px; flex: none; }
+.post-row__side img { width: 64px; height: 42px; object-fit: cover; border-radius: 6px; }
+.post-status { font-size: 12px; font-weight: 650; padding: 2px 8px; border-radius: 999px; background: var(--field); color: var(--muted); }
+.post-status--published { color: #30a46c; background: rgb(48 164 108 / .12); }
+.post-status--scheduled { color: #d6911b; background: rgb(214 145 27 / .14); }
+.post-star { color: #f0b429; font-size: 15px; }
+.posts-empty { padding: 18px 6px; }
+.posts-more { display: flex; justify-content: center; padding-top: 12px; }
+@media (max-width: 700px) { .post-row__side img { display: none; } .posts-filters input { width: 100%; } }
+.tag-row { border: 0; background: none; text-align: left; font: inherit; cursor: pointer; }
+.tag-dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; vertical-align: 1px; }
+a.post-status { text-decoration: none; }
+.tag-more { margin-top: 4px; }
+.tag-more > summary { cursor: pointer; margin-bottom: 12px; }
+.pe-code { font-family: var(--mono); font-size: 12.5px; }
+.author-row { flex-direction: row; align-items: center; gap: 12px; }
+.author-row > span:last-child { display: flex; flex-direction: column; gap: 3px; }
+.author-pic { width: 40px; height: 40px; flex: none; border-radius: 50%; object-fit: cover; display: grid; place-items: center;
+  background: var(--field); color: var(--muted); font-weight: 750; }

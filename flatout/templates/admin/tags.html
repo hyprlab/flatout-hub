@@ -1,0 +1,55 @@
+{% extends "admin/shell.html" %}
+{% block styles %}<link rel="stylesheet" href="{{ static_url('css/posts.css') }}">{% endblock %}
+{% block actions %}<button class="btn btn--primary btn--xs" type="button" id="new-tag">New tag</button>{% endblock %}
+{% block content %}
+<div class="page-body">
+  <section class="panel">
+    <div class="posts-head">
+      <div class="seg" role="radiogroup" aria-label="Show">
+        <label><input type="radio" name="tag-kind" value="public" checked><span>Public tags</span></label>
+        <label><input type="radio" name="tag-kind" value="internal"><span>Internal tags</span></label>
+      </div>
+    </div>
+    <p class="hint" id="tags-hint">Shown on posts and with a page each at /tag/&lt;address&gt;.</p>
+    <ul class="post-rows" id="tag-rows"><li class="hint">Loading…</li></ul>
+  </section>
+</div>
+
+<dialog class="modal modal--wide" id="tag-modal" aria-labelledby="tag-title">
+  <div class="modal-head"><h3 id="tag-title">Tag</h3>
+    <button class="iconbtn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="modal-body">
+    <form id="tag-form" class="stack" autocomplete="off">
+      <div class="settings-grid">
+        <label class="field"><span class="field-label">Name</span><input name="name" maxlength="191" required></label>
+        <label class="field"><span class="field-label">Address</span><span class="prefixed"><span class="hint">/tag/</span><input name="slug" spellcheck="false"></span></label>
+        <label class="field"><span class="field-label">Color</span><input name="accent_color" placeholder="#15171a" maxlength="7"></label>
+        <label class="field"><span class="field-label">Image</span><input name="feature_image" placeholder="/media/… or https://"></label>
+        <label class="field settings-grid__wide"><span class="field-label">Description</span><textarea name="description" maxlength="500" rows="3"></textarea></label>
+      </div>
+      <details class="tag-more"><summary class="setting-label">Meta data, X and Facebook cards, code injection</summary>
+        <div class="settings-grid">
+          <label class="field"><span class="field-label">Meta title</span><input name="meta_title" maxlength="300"></label>
+          <label class="field"><span class="field-label">Canonical URL</span><input name="canonical_url" placeholder="https://"></label>
+          <label class="field settings-grid__wide"><span class="field-label">Meta description</span><textarea name="meta_description" maxlength="500" rows="2"></textarea></label>
+          <label class="field"><span class="field-label">X title</span><input name="twitter_title" maxlength="300"></label>
+          <label class="field"><span class="field-label">X image</span><input name="twitter_image"></label>
+          <label class="field settings-grid__wide"><span class="field-label">X description</span><textarea name="twitter_description" maxlength="500" rows="2"></textarea></label>
+          <label class="field"><span class="field-label">Facebook title</span><input name="og_title" maxlength="300"></label>
+          <label class="field"><span class="field-label">Facebook image</span><input name="og_image"></label>
+          <label class="field settings-grid__wide"><span class="field-label">Facebook description</span><textarea name="og_description" maxlength="500" rows="2"></textarea></label>
+          <label class="field settings-grid__wide"><span class="field-label">Tag header (code injection)</span><textarea class="pe-code" name="codeinjection_head" rows="4" spellcheck="false"></textarea></label>
+          <label class="field settings-grid__wide"><span class="field-label">Tag footer (code injection)</span><textarea class="pe-code" name="codeinjection_foot" rows="4" spellcheck="false"></textarea></label>
+        </div>
+      </details>
+      <p class="form-error" id="tag-error" hidden></p>
+      <div class="row-actions">
+        <button class="btn btn--primary" type="submit">Save</button>
+        <a class="btn btn--ghost" id="tag-view" href="#" target="_blank" rel="noopener">View tag</a>
+        <button class="btn btn--danger" type="button" id="tag-delete">Delete tag</button>
+      </div>
+    </form>
+  </div>
+</dialog>
+{% endblock %}
+{% block scripts %}<script src="{{ static_url('js/tags.js') }}" defer></script>{% endblock %}

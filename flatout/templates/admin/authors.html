@@ -1,0 +1,43 @@
+{% extends "admin/shell.html" %}
+{% block styles %}<link rel="stylesheet" href="{{ static_url('css/posts.css') }}">{% endblock %}
+{% block actions %}<button class="btn btn--primary btn--xs" type="button" id="new-author">New author</button>{% endblock %}
+{% block content %}
+<div class="page-body">
+  <section class="panel">
+    <h3 class="panel-title">Authors</h3>
+    <p class="hint">The bylines on posts. Everyone who can sign in here gets one when they first write; others, such as
+      guest writers or authors brought over from Ghost, are bylines alone. Each has a page at /author/&lt;address&gt;.</p>
+    <ul class="post-rows" id="author-rows"><li class="hint">Loading…</li></ul>
+  </section>
+</div>
+
+<dialog class="modal modal--wide" id="author-modal" aria-labelledby="author-title">
+  <div class="modal-head"><h3 id="author-title">Author</h3>
+    <button class="iconbtn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="modal-body">
+    <form id="author-form" class="stack" autocomplete="off">
+      <div class="settings-grid">
+        <label class="field"><span class="field-label">Name</span><input name="name" maxlength="191" required></label>
+        <label class="field"><span class="field-label">Address</span><span class="prefixed"><span class="hint">/author/</span><input name="slug" spellcheck="false"></span></label>
+        <label class="field"><span class="field-label">Profile picture</span><input name="profile_image" placeholder="/media/… or https://"></label>
+        <label class="field"><span class="field-label">Cover image</span><input name="cover_image" placeholder="/media/… or https://"></label>
+        <label class="field"><span class="field-label">Email</span><input name="email" type="email"></label>
+        <label class="field"><span class="field-label">Location</span><input name="location" maxlength="150"></label>
+        <label class="field"><span class="field-label">Website</span><input name="website" placeholder="https://"></label>
+        <label class="field"><span class="field-label">X profile</span><input name="twitter" placeholder="https://x.com/…"></label>
+        <label class="field"><span class="field-label">Facebook profile</span><input name="facebook" placeholder="https://facebook.com/…"></label>
+        <label class="field"><span class="field-label">Meta title</span><input name="meta_title" maxlength="300"></label>
+        <label class="field settings-grid__wide"><span class="field-label">Bio</span><textarea name="bio" maxlength="2000" rows="3"></textarea></label>
+        <label class="field settings-grid__wide"><span class="field-label">Meta description</span><textarea name="meta_description" maxlength="500" rows="2"></textarea></label>
+      </div>
+      <p class="form-error" id="author-error" hidden></p>
+      <div class="row-actions">
+        <button class="btn btn--primary" type="submit">Save</button>
+        <a class="btn btn--ghost" id="author-view" href="#" target="_blank" rel="noopener">View page</a>
+        <button class="btn btn--danger" type="button" id="author-delete">Delete author</button>
+      </div>
+    </form>
+  </div>
+</dialog>
+{% endblock %}
+{% block scripts %}<script src="{{ static_url('js/authors.js') }}" defer></script>{% endblock %}

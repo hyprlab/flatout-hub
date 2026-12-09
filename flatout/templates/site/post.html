@@ -1,0 +1,115 @@
+{% extends "site/layout.html" %}
+{#- A post or a page from the blog, in the shape of Ghost's Source theme (the
+    one hyprlab.co used): tag, title, byline beside it, feature image, then
+    the content as the editor rendered it. Sharing tags, Article structured
+    data and the post's code injection go in the head and the foot. -#}
+{%- set p = post %}
+{%- set app_name = s.fill(s.doc.app.name) %}
+{%- set canonical = p.canonical_url or (s.base ~ '/' ~ p.slug) %}
+{%- macro abs(url) -%}{{ url if url.startswith('http') else s.base ~ url }}{%- endmacro %}
+{%- set share_image = p.og_image or p.feature_image %}
+{% block title %}{{ p.meta_title or p.title or 'Untitled' }}{% endblock %}
+{% block description %}{{ p.meta_description or p.excerpt[:300] }}{% endblock %}
+{% block bodyclass %}post-page {{ 'page-template' if p.type == 'page' else 'post-template' }}{% endblock %}
+{% block social %}
+  <link rel="canonical" href="{{ canonical }}">
+  <meta property="og:site_name" content="{{ app_name }}">
+  <meta property="og:type" content="{{ 'article' if p.type == 'post' else 'website' }}">
+  <meta property="og:title" content="{{ p.og_title or p.meta_title or p.title }}">
+  <meta property="og:description" content="{{ p.og_description or p.meta_description or p.excerpt[:300] }}">
+  <meta property="og:url" content="{{ canonical }}">
+  {%- if share_image %}<meta property="og:image" content="{{ abs(share_image) }}">{% endif %}
+  {%- if p.type == 'post' %}
+  {%- if p.published_at %}<meta property="article:published_time" content="{{ p.published_at }}">{% endif %}
+  {%- if p.updated_at %}<meta property="article:modified_time" content="{{ p.updated_at }}">{% endif %}
+  {%- for t in p.tags if t.visibility == 'public' %}<meta property="article:tag" content="{{ t.name }}">{% endfor %}
+  {%- endif %}
+  <meta name="twitter:card" content="{{ 'summary_large_image' if (p.twitter_image or share_image) else 'summary' }}">
+  <meta name="twitter:title" content="{{ p.twitter_title or p.meta_title or p.title }}">
+  <meta name="twitter:description" content="{{ p.twitter_description or p.meta_description or p.excerpt[:300] }}">
+  <meta name="twitter:url" content="{{ canonical }}">
+  {%- if p.twitter_image or share_image %}<meta name="twitter:image" content="{{ abs(p.twitter_image or share_image) }}">{% endif %}
+  {%- if p.type == 'post' and p.primary_author %}
+  <meta name="twitter:label1" content="Written by"><meta name="twitter:data1" content="{{ p.primary_author.name }}">
+  {%- if p.primary_tag %}<meta name="twitter:label2" content="Filed under"><meta name="twitter:data2" content="{{ p.tags|selectattr('visibility', 'eq', 'public')|map(attribute='name')|join(', ') }}">{% endif %}
+  {%- endif %}
+  {%- if preview %}<meta name="robots" content="noindex">{% endif %}
+{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{{ static_url('vendor/ghost-cards/cards.min.css') }}">
+  <link rel="stylesheet" href="{{ static_url('site/blog.css') }}">
+  <script type="application/ld+json" nonce="{{ csp_nonce() }}">{{ {
+    "@context": "https://schema.org",
+    "@type": "Article" if p.type == 'post' else "WebPage",
+    "publisher": {"@type": "Organization", "name": app_name, "url": s.base ~ "/"},
+    "author": (p.authors|map(attribute='name')|list),
+    "headline": p.title, "url": canonical,
+    "datePublished": p.published_at, "dateModified": p.updated_at,
+    "image": abs(share_image) if share_image else None,
+    "description": p.meta_description or p.excerpt[:300],
+    "mainEntityOfPage": canonical
+  }|tojson }}</script>
+  {{ s.trusted(p.codeinjection_head) }}
+{% endblock %}
+{% block body %}
+<main id="main" class="gh-main">
+  {%- if preview and p.status != 'published' %}
+  <div class="preview-flag" role="note">Preview: this {{ p.type }} is {{ p.status }}</div>
+  {%- endif %}
+  <article class="gh-article {{ p.type }}{% for t in p.tags %} tag-{{ t.slug }}{% endfor %}{% if not p.feature_image %} no-image{% endif %}">
+    {%- if p.type == 'post' or p.show_title_and_feature_image %}
+    <header class="gh-article-header gh-canvas">
+      {%- if p.type == 'post' and p.primary_tag %}
+      <a class="gh-article-tag" href="{{ p.primary_tag.url }}">{{ p.primary_tag.name }}</a>
+      {%- endif %}
+      <h1 class="gh-article-title">{{ p.title }}</h1>
+      {%- if p.custom_excerpt %}<p class="gh-article-excerpt">{{ p.custom_excerpt }}</p>{% endif %}
+      {%- if p.type == 'post' %}
+      <aside class="gh-article-sidebar">
+        <div class="gh-author-image-list">
+          {%- for a in p.authors %}
+          <a class="gh-author-image{% if not a.profile_image %} gh-author-image--letter{% endif %}" href="{{ a.url }}">
+            {%- if a.profile_image %}<img src="{{ a.profile_image }}" alt="{{ a.name }}">{% else %}{{ a.name[:1]|upper }}{% endif -%}
+          </a>
+          {%- endfor %}
+        </div>
+        <div class="gh-author-name-list">
+          {%- for a in p.authors %}<h4 class="gh-author-name"><a href="{{ a.url }}">{{ a.name }}</a></h4>{% endfor %}
+        </div>
+        <div class="gh-article-meta">
+          <div class="gh-article-meta-inner">
+            {%- if p.published_at %}<time class="gh-article-date" datetime="{{ p.published_at[:10] }}">{{ s.date(p.published_at) }}</time>{% endif %}
+            <span class="gh-article-meta-sep"></span>
+            <span class="gh-article-length">{{ p.reading_time }} min</span>
+          </div>
+        </div>
+      </aside>
+      {%- endif %}
+      {%- if p.feature_image %}
+      <figure class="gh-article-image">
+        <img src="{{ p.feature_image }}" alt="{{ p.feature_image_alt or p.title }}">
+        {%- if p.feature_image_caption %}<figcaption>{{ s.trusted(p.feature_image_caption) }}</figcaption>{% endif %}
+      </figure>
+      {%- endif %}
+    </header>
+    {%- endif %}
+    <section class="gh-content gh-canvas">
+      {{ s.trusted(p.html) }}
+    </section>
+  </article>
+  {%- if related %}
+  <section class="gh-read-next gh-canvas">
+    <div>
+      <h2 class="gh-pagehead-title">Read next</h2>
+      <div class="gh-feed">
+        {%- for r in related %}{% include "site/post_card.html" %}{% endfor %}
+      </div>
+    </div>
+  </section>
+  {%- endif %}
+</main>
+{% endblock %}
+{% block foot %}
+  <script src="{{ static_url('vendor/ghost-cards/cards.min.js') }}" defer></script>
+  {{ s.trusted(p.codeinjection_foot) }}
+{% endblock %}

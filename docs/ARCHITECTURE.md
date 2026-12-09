@@ -185,6 +185,18 @@ mode and topic, the sync cadence, the webhook secret, and the blog feeds as
 last read. They live there rather than in the site document, so they take
 effect at once instead of on the next publish.
 
+**The blog uses Ghost's editor, and renders like Ghost.** Posts are written
+in Koenig, Ghost's own editor, vendored with React under `static/vendor/` and
+loaded through an import map, so there is still no build step. A post keeps
+the editor's document (Lexical JSON); the server turns it into HTML with
+`lexical_html.py`, a port of Ghost's renderer, as Ghost does. The browser
+could export HTML itself, but its cards with editors inside them (a
+callout's text, a caption) export what they were opened with, not what was
+typed. A post given as HTML alone (through the API, or imported) keeps that
+HTML, and the editor opens it from the HTML. Rows, not the site document,
+for the same reason as projects: a post is published on its own, not with
+the site.
+
 **The first account is the admin.** No seeded account, no default password.
 While there are no accounts every page goes to `/setup`, and the API and MCP
 answer 503.

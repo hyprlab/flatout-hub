@@ -30,6 +30,7 @@ SCOPES = {
     "read": "Read the site, the projects, media and settings",
     "site": "Change and publish the site, and upload or delete media",
     "projects": "Add, change, sync and remove projects, and change the GitHub settings",
+    "posts": "Write, publish and delete blog posts and pages, and change tags, authors and snippets",
 }
 TOKEN_PREFIX = "fh_"
 
@@ -601,3 +602,4 @@ def openapi():
 
 # The project endpoints live in their own module, on this blueprint.
 from . import api_projects  # noqa: E402,F401
+from . import api_posts  # noqa: E402,F401

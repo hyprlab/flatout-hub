@@ -1750,3 +1750,25 @@ a.status__powered:hover { color: var(--hero-ink); text-decoration: underline; te
 @media (prefers-reduced-motion: reduce) {
   .consent { transition: none; }
 }
+
+/* --------------------------- the blog's search --------------------------- */
+.nav__cta .site-search-open svg { width: 18px; height: 18px; fill: currentColor; }
+@media (max-width: 960px) { .nav__cta .site-search-open { display: inline-grid; margin-right: 2px; } }
+.site-search {
+  width: min(640px, calc(100vw - 24px)); max-height: min(640px, calc(100vh - 80px)); margin: 10vh auto auto; padding: 0;
+  border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); color: var(--ink);
+  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .45);
+}
+.site-search::backdrop { background: rgba(10, 8, 20, .45); backdrop-filter: blur(3px); }
+.site-search__box { display: flex; flex-direction: column; max-height: inherit; }
+.site-search__field { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.site-search__field svg { width: 20px; height: 20px; fill: var(--ink-soft); flex: none; }
+.site-search__field input { flex: 1; min-width: 0; border: 0; background: none; font: inherit; font-size: 1.1rem; color: var(--ink); outline: none; }
+.site-search__close { border: 0; background: none; padding: 4px; font: inherit; font-size: .9rem; font-weight: 600; color: var(--ink-soft); cursor: pointer; }
+.site-search__results { overflow-y: auto; padding: 6px 8px 12px; }
+.site-search__group h3 { margin: 12px 8px 6px; font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); }
+.site-search__post, .site-search__link { display: flex; flex-direction: column; gap: 2px; padding: 9px 10px; border-radius: 10px; color: var(--ink); text-decoration: none; }
+.site-search__post:hover, .site-search__link:hover, .site-search__post:focus-visible, .site-search__link:focus-visible { background: var(--hover, var(--bg-tint)); text-decoration: none; }
+.site-search__post strong { font-weight: 650; }
+.site-search__post span { font-size: .88rem; color: var(--ink-soft); display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.site-search__none { margin: 14px 10px; color: var(--ink-soft); }

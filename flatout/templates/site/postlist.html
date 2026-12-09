@@ -1,0 +1,56 @@
+{% extends "site/layout.html" %}
+{#- A list of posts: the blog (/blog), a tag (/tag/<slug>) or an author
+    (/author/<slug>), twelve to a page. -#}
+{%- set app_name = s.fill(s.doc.app.name) %}
+{% block title %}
+  {%- if kind == 'tag' %}{{ tag.meta_title or tag.name }} - {{ app_name }}
+  {%- elif kind == 'author' %}{{ author.meta_title or author.name }} - {{ app_name }}
+  {%- else %}Blog - {{ app_name }}{% endif %}{% if paging.page > 1 %} (Page {{ paging.page }}){% endif %}
+{%- endblock %}
+{% block description %}
+  {%- if kind == 'tag' %}{{ tag.meta_description or tag.description }}
+  {%- elif kind == 'author' %}{{ author.meta_description or author.bio }}
+  {%- else %}{{ s.fill(s.doc.seo.description) }}{% endif %}
+{%- endblock %}
+{% block bodyclass %}postlist-page {{ kind }}-template{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{{ static_url('site/blog.css') }}">
+  {%- if kind == 'tag' %}<link rel="alternate" type="application/rss+xml" title="{{ tag.name }}" href="{{ s.base }}{{ base }}/rss/">
+  {%- elif kind == 'author' %}<link rel="alternate" type="application/rss+xml" title="{{ author.name }}" href="{{ s.base }}{{ base }}/rss/">{% endif %}
+  {%- if kind == 'tag' and tag.codeinjection_head %}{{ s.trusted(tag.codeinjection_head) }}{% endif %}
+{% endblock %}
+{% block body %}
+<main id="main" class="postlist gh-canvas">
+  <div>
+    <header class="gh-pagehead">
+      {%- if kind == 'tag' %}
+      {%- if tag.feature_image %}<img class="gh-pagehead-image" src="{{ tag.feature_image }}" alt="">{% endif %}
+      <h1 class="gh-pagehead-title">{{ tag.name }}</h1>
+      {%- if tag.description %}<p class="gh-pagehead-description">{{ tag.description }}</p>{% endif %}
+      <p class="gh-pagehead-meta">{{ tag.count.posts }} post{{ '' if tag.count.posts == 1 else 's' }} · <a href="{{ base }}/rss/">RSS</a></p>
+      {%- elif kind == 'author' %}
+      {%- if author.profile_image %}<img class="gh-pagehead-image" src="{{ author.profile_image }}" alt="{{ author.name }}">{% endif %}
+      <h1 class="gh-pagehead-title">{{ author.name }}</h1>
+      {%- if author.bio %}<p class="gh-pagehead-description">{{ author.bio }}</p>{% endif %}
+      <p class="gh-pagehead-meta">
+        {%- if author.location %}{{ author.location }} · {% endif %}
+        {%- if author.website %}<a href="{{ author.website }}" rel="noopener">Website</a> · {% endif %}
+        <a href="{{ base }}/rss/">RSS</a></p>
+      {%- else %}
+      <h1 class="gh-pagehead-title">Blog</h1>
+      {%- if s.doc.app.tagline %}<p class="gh-pagehead-description">{{ s.fill(s.doc.app.tagline) }}</p>{% endif %}
+      {%- endif %}
+    </header>
+    <div class="gh-feed">
+      {%- for r in posts %}{% include "site/post_card.html" %}{% else %}<p class="gh-pagehead-description">Nothing here yet.</p>{% endfor %}
+    </div>
+    {%- if paging.pages > 1 %}
+    <nav class="gh-pagination" aria-label="Pages">
+      {%- if paging.page > 1 %}<a href="{{ base }}{% if paging.page > 2 %}/page/{{ paging.page - 1 }}{% endif %}">← Newer posts</a>{% else %}<span></span>{% endif %}
+      <span>Page {{ paging.page }} of {{ paging.pages }}</span>
+      {%- if paging.page < paging.pages %}<a href="{{ base }}/page/{{ paging.page + 1 }}">Older posts →</a>{% else %}<span></span>{% endif %}
+    </nav>
+    {%- endif %}
+  </div>
+</main>
+{% endblock %}

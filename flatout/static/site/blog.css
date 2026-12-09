@@ -1,0 +1,167 @@
+/* =========================================================
+   The blog: a post or page, and lists of posts, after Ghost's Source theme
+   (the one hyprlab.co used): a 720px column on a grid that lets wide and
+   full-width cards break out, the byline beside the title on wide screens,
+   Inter for the words. Ghost's own card styles are vendor/ghost-cards.
+   Colors come from the site's theme tokens.
+   ========================================================= */
+.post-page, .postlist-page { --ghost-accent-color: var(--accent); }
+
+.gh-canvas {
+  --gap: 20px;
+  --main: min(720px, 100% - var(--gap) * 2);
+  --wide: minmax(0, calc((1200px - 720px) / 2));
+  --full: minmax(var(--gap), 1fr);
+  display: grid;
+  grid-template-columns: [full-start] var(--full) [wide-start] var(--wide) [main-start] var(--main) [main-end] var(--wide) [wide-end] var(--full) [full-end];
+}
+.gh-canvas > * { grid-column: main; }
+.gh-canvas > .kg-width-wide, .gh-canvas > .kg-content-wide > div { grid-column: wide; }
+.gh-canvas > .kg-width-full { grid-column: full; }
+.kg-width-full img { width: 100%; }
+
+.gh-article { padding: 72px 0 96px; font-family: "Inter", var(--font-body); color: var(--ink); }
+.gh-article-header { position: relative; justify-items: start; }
+.gh-article-tag {
+  margin-bottom: 12px; font-size: 13px; font-weight: 600; letter-spacing: .01em; text-transform: uppercase;
+  color: var(--accent); text-decoration: none;
+}
+.gh-article-tag:hover { text-decoration: none; opacity: .8; }
+.gh-article-title {
+  margin: 0; font-family: "Inter", var(--font-body); font-size: clamp(32px, 4.6vw, 44px); font-weight: 800;
+  line-height: 1.15; letter-spacing: -.02em; color: var(--ink); word-break: break-word;
+}
+.gh-article-excerpt { margin-top: 20px; font-size: 19px; line-height: 1.5; color: var(--ink-soft); }
+.gh-article-image { grid-column: main-start / main-end; width: 100%; margin: 40px 0 0; }
+.gh-article-image img { display: block; width: 100%; height: auto; border-radius: 4px; }
+.gh-article-image figcaption, .gh-content figcaption {
+  margin-top: 16px; font-size: 13px; line-height: 1.4; text-align: center; color: var(--ink-soft);
+}
+.gh-content figcaption a { color: var(--ink); text-decoration: none; }
+
+/* The byline: beside the title on a wide screen, under it on a narrow one. */
+.gh-article-sidebar { position: absolute; left: 0; grid-column: wide-start / main-start; padding-right: 32px; }
+.gh-author-image-list { display: flex; margin-left: -2px; }
+.gh-author-image {
+  position: relative; display: block; width: 64px; height: 64px; margin-bottom: 16px; overflow: hidden;
+  border-radius: 50%; border: 2px solid var(--bg); background: var(--bg-tint);
+}
+.gh-author-image:only-child { width: 68px; height: 68px; }
+.gh-author-image + .gh-author-image { margin-left: -20px; }
+.gh-author-image img { position: absolute; width: 100%; height: 100%; object-fit: cover; }
+.gh-author-image--letter { display: grid; place-items: center; font-weight: 800; font-size: 24px; color: var(--ink-soft); }
+.gh-author-name-list { display: flex; flex-wrap: wrap; font-weight: 800; line-height: 1.35; }
+.gh-author-name { margin: 0; font-size: 18px; letter-spacing: -.01em; line-height: 1.35; }
+.gh-author-name a { color: var(--ink); text-decoration: none; }
+.gh-author-name + .gh-author-name::before { content: ","; margin-right: 4px; }
+.gh-article-meta { margin-top: 3px; font-size: 13px; letter-spacing: -.003em; color: var(--ink-soft); }
+.gh-article-meta-inner { display: flex; align-items: center; }
+.gh-article-meta-sep { width: 2px; height: 2px; margin: 0 6px; border-radius: 50%; background-color: currentColor; }
+
+/* The content. */
+.gh-content {
+  margin-top: 40px; font-size: 18px; line-height: 1.6; letter-spacing: 0; color: var(--ink); word-break: break-word;
+}
+.gh-content > * + * { margin-top: 1.6em; margin-bottom: 0; }
+.gh-content > [id] { margin: 0; }
+.gh-content > [id]:not(:first-child) { margin-top: 1.6em; }
+.gh-content > [id] + * { margin-top: .8em; }
+.gh-content > .kg-card + [id] { margin-top: 2em !important; }
+.gh-content :not(.kg-card):not(table):not([id]) + :is(.kg-card, table) { margin-top: 2em; }
+.gh-content :is(.kg-card, table) + :not(.kg-card):not(table):not([id]) { margin-top: 2em; }
+.gh-content > blockquote, .gh-content > hr { position: relative; }
+.gh-content > blockquote, .gh-content > blockquote + *, .gh-content > hr, .gh-content > hr + * { margin-top: 2.4em; }
+.gh-content p, .gh-content li, .gh-content blockquote { margin-bottom: 0; }
+.gh-content h1, .gh-content h2, .gh-content h3, .gh-content h4, .gh-content h5, .gh-content h6 {
+  font-family: "Inter", var(--font-body); color: var(--ink); letter-spacing: -.02em; line-height: 1.15; font-weight: 700;
+}
+.gh-content h1 { font-size: 1.9em; }
+.gh-content h2 { font-size: 1.6em; }
+.gh-content h3 { font-size: 1.4em; }
+.gh-content h4 { font-size: 1.2em; }
+.gh-content h5 { font-size: 1.1em; }
+.gh-content h6 { font-size: 1em; }
+.gh-content a { color: var(--accent); text-decoration: underline; word-break: break-word; }
+.gh-content dl, .gh-content ol, .gh-content ul { padding-left: 28px; }
+.gh-content li + li { margin-top: 8px; }
+.gh-content hr { width: 100%; height: 1px; border: 0; background-color: var(--line); }
+.gh-content blockquote:not([class]) { margin-left: 0; margin-right: 0; padding-left: 20px; border-left: 4px solid var(--accent); }
+.gh-content blockquote.kg-blockquote-alt { font-style: normal; font-weight: 400; color: var(--ink-soft); }
+.gh-content code {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: .86em;
+  padding: .1em .35em; border-radius: 4px; background: var(--bg-tint);
+}
+.gh-content pre {
+  overflow-x: auto; padding: 16px 24px; border-radius: 6px; line-height: 1.5; white-space: pre; hyphens: none;
+  background: var(--code-bg); color: var(--code-fg); font-size: 15px;
+}
+.gh-content pre code { padding: 0; background: none; font-size: inherit; color: inherit; }
+.gh-content table:not(.gist table) {
+  display: inline-block; max-width: 100%; overflow-x: auto; border-collapse: collapse; border-spacing: 0;
+  font-size: 15px; white-space: nowrap; vertical-align: top;
+}
+.gh-content table:not(.gist table) th {
+  font-size: 12px; font-weight: 700; letter-spacing: .2px; text-align: left; text-transform: uppercase; color: var(--ink);
+}
+.gh-content table:not(.gist table) td, .gh-content table:not(.gist table) th { padding: 6px 12px; border: 1px solid var(--line); }
+.gh-content .kg-callout-card .kg-callout-text, .gh-content .kg-toggle-card .kg-toggle-content > :is(p, ol, ul) { font-size: .95em; }
+.gh-content img { max-width: 100%; height: auto; }
+
+/* Read more: other posts under the same tag. */
+.gh-read-next { padding: 0 0 96px; }
+.gh-read-next .gh-pagehead-title {
+  display: flex; align-items: center; margin: 0 0 40px; font-size: 18px; letter-spacing: -.01em; text-transform: uppercase;
+}
+.gh-read-next .gh-pagehead-title::after { content: ""; flex-grow: 1; height: 1px; margin-left: 16px; background-color: var(--line); }
+
+/* Lists of posts: the blog, a tag, an author. */
+.gh-pagehead { display: flex; flex-direction: column; max-width: 560px; margin-bottom: 40px; }
+.gh-pagehead-image { width: 96px; height: 96px; margin-bottom: 20px; border-radius: 50%; object-fit: cover; }
+.gh-pagehead-title { margin: 0; font-family: "Inter", var(--font-body); font-size: 24px; letter-spacing: -.01em; text-transform: uppercase; color: var(--ink); }
+.gh-pagehead-description { margin-top: 12px; font-size: 17px; color: var(--ink-soft); }
+.gh-pagehead-meta { margin-top: 10px; font-size: 14px; color: var(--ink-soft); }
+.gh-pagehead-meta a { color: var(--ink-soft); }
+.postlist { padding: 72px 0 96px; font-family: "Inter", var(--font-body); }
+.gh-feed { display: grid; grid-template-columns: 1fr; gap: 0; }
+.gh-card { word-break: break-word; border-bottom: 1px solid var(--line); }
+.gh-card:last-child { border-bottom: 0; }
+.gh-card-link { display: flex; gap: 24px; padding: 28px 0; color: var(--ink); text-decoration: none; }
+.gh-card-link:hover { text-decoration: none; }
+.gh-card-link:hover .gh-card-title { opacity: .8; }
+.gh-card-image { position: relative; flex-shrink: 0; width: 160px; }
+.gh-card-image::before { content: ""; display: block; padding-bottom: 70%; }
+.gh-card-image img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 4px; }
+.gh-card-wrapper { flex: 1; min-width: 0; margin-top: -3px; }
+.gh-card-tag { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 600; letter-spacing: .01em; text-transform: uppercase; color: var(--accent); }
+.gh-card-title { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.015em; line-height: 1.3; color: var(--ink); }
+.gh-card-excerpt { margin-top: 8px; font-size: 16px; color: var(--ink-soft);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.gh-card-footer { display: flex; align-items: center; gap: 6px; margin-top: 14px; font-size: 12px; font-weight: 500; text-transform: uppercase; color: var(--ink-soft); }
+.gh-card-footer > * + *::before { content: ""; display: inline-block; width: 2px; height: 2px; margin-right: 6px; border-radius: 50%; background: currentColor; vertical-align: middle; }
+.gh-card.featured .gh-card-title::before { content: "★ "; color: var(--accent); }
+.gh-pagination { display: flex; justify-content: space-between; align-items: center; margin-top: 40px; font-size: 14px; font-weight: 600; }
+.gh-pagination a { color: var(--ink); }
+.gh-pagination span { color: var(--ink-soft); }
+
+@media (max-width: 1199px) {
+  .gh-article-sidebar {
+    position: static; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 12px;
+    grid-column: main-start / main-end; margin-top: 24px; padding-right: 0;
+  }
+  .gh-article-sidebar .gh-author-image-list { grid-row: 1 / 3; }
+  .gh-article-sidebar .gh-author-image { width: 48px; height: 48px; margin-bottom: 0; }
+  .gh-author-image + .gh-author-image { margin-left: -16px; }
+  .gh-author-name-list { font-weight: 600; }
+  .gh-author-name { font-size: 17px; font-weight: 600; }
+  .gh-article-meta { margin-top: -2px; line-height: 1.2; }
+}
+@media (max-width: 767px) {
+  .gh-article { padding: 48px 0 72px; }
+  .gh-article-image { margin-top: 24px; }
+  .gh-content { margin-top: 32px; font-size: 17px; }
+  .gh-content h2 { font-size: 1.45em; }
+  .gh-content h3 { font-size: 1.3em; }
+  .gh-card-image { width: 100px; }
+  .gh-card-title { font-size: 18px; }
+  .gh-card-excerpt { display: none; }
+}

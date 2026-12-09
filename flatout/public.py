@@ -99,8 +99,11 @@ def _gate():
         if state == "off" and request.endpoint == "public.page":
             slug = (request.view_args or {}).get("slug")
             from . import projects
+            from .blog import is_live
+            from .models import Post
+            post = Post.query.filter_by(slug=slug).first()
             if not any(p["slug"] == slug and p["published"] for p in site.get("live")["pages"]) \
-                    and projects.by_slug(slug) is None:
+                    and projects.by_slug(slug) is None and not (post and is_live(post)):
                 return None   # nothing here: the 404 handler answers with the page, as a 404
         if state:
             return render_status(state)
@@ -144,8 +147,18 @@ def sitemap():
     base = site.base_url()
     doc = site.get("live")
     from . import projects
+    from . import blog
+    from .models import Author, Tag
+    posts = blog.live_query("post").all() + blog.live_query("page").all()
     urls = [base + "/"] + [f"{base}/{p.slug}" for p in projects.ordered()] \
-        + [f"{base}/{p['slug']}" for p in doc["pages"] if p["published"]]
+        + [f"{base}/{p['slug']}" for p in doc["pages"] if p["published"]] \
+        + [f"{base}/{p.slug}" for p in posts]
+    if posts:
+        live_ids = {p.id for p in posts}
+        urls += [base + "/blog"]
+        urls += [f"{base}/tag/{t.slug}" for t in Tag.query.all()
+                 if not t.internal and any(p.id in live_ids for p in t.posts)]
+        urls += [f"{base}/author/{a.slug}" for a in Author.query.all() if any(p.id in live_ids for p in a.posts)]
     if site.status() != "published":
         urls = []
     body = "".join(f"<url><loc>{_xml_escape(u)}</loc></url>" for u in urls)
@@ -160,8 +173,9 @@ def sitemap():
 # a page can't share a slug either; the project is looked for first.
 @bp.route("/<slug>")
 def page(slug):
+    from .blog_public import render_post
     doc = site.get("live")
-    resp = render_project(doc, slug) or render_page(doc, slug)
+    resp = render_project(doc, slug) or render_page(doc, slug) or render_post(slug)
     if resp is None:
         abort(404)
     return resp
