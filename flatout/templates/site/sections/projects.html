@@ -2,6 +2,8 @@
 <section id="{{ sec.id }}" class="section project-grid{% if sec.tinted %} section--tint{% endif %}" data-section="{{ sec.id }}">
   <div class="container">
     {{ head(s, sec) }}
+  </div>
+  <div class="container container--{{ sec.width or 'page' }}">
     <ul class="tiles tiles--{{ sec.columns }}">
       {%- for p in s.projects_for(sec) %}
       <li class="tile reveal-me{% if not p.visible %} is-hidden-project{% endif %}" style="{{ project_vars(s, p) }}">

@@ -189,6 +189,11 @@ def items(label, item, default=None, max=50, item_label="item", title_field="", 
 
 # ———————————————————————————— Shared pieces ————————————————————————————
 
+SECTION_WIDTH = select("Width", [("page", "The page's width"), ("wide", "Wider than the page"),
+                                  ("full", "The whole screen")], "page",
+                       help="The whole screen keeps a small margin at the edges.")
+
+
 BUTTON_STYLES = [
     ("primary", "Primary"), ("ghost", "Outline"), ("dark", "Dark"),
     ("discord", "Discord blurple"), ("coffee", "Buy me a coffee yellow"),
@@ -458,6 +463,7 @@ SECTION_TYPES: dict[str, SectionType] = {
                             "featured", help="Feature a project on the Projects page to give it a surface."),
             "layout": select("Layout", SHOWCASE_LAYOUTS, "mixed",
                              help="Rows of one wide surface, or two, three or four side by side."),
+            "width": SECTION_WIDTH,
             "rows": text("My own rows", "1 3 2", max=60, regex=r"[1-4](?:[\s,\-]+[1-4]){0,19}",
                          regex_help="numbers from 1 to 4 with spaces between, such as 1 3 2",
                          help="With the layout My own rows: how many projects share each row, top to bottom. "
@@ -496,7 +502,9 @@ SECTION_TYPES: dict[str, SectionType] = {
             "lead": markdown("Introduction", max=600),
             "which": select("Projects", [("all", "Every visible project"),
                                          ("others", "Only those not featured")], "all"),
-            "columns": select("Columns on wide screens", [("2", "Two"), ("3", "Three"), ("4", "Four")], "3"),
+            "columns": select("Columns on wide screens", [("2", "Two"), ("3", "Three"), ("4", "Four"),
+                                                          ("5", "Five"), ("6", "Six")], "3"),
+            "width": SECTION_WIDTH,
             "show_meta": boolean("Show the language and stars", True),
             "tinted": boolean("Tinted background"),
         },
@@ -675,7 +683,12 @@ THEME = group("Design", {
     "font_size": integer("Base text size (px)", 16, 13, 22, help="Everything on the page scales with it."),
     "heading_weight": select("Heading weight", [("600", "Semibold"), ("700", "Bold"), ("800", "Extra bold"), ("900", "Black")], "800"),
     "radius": integer("Corner rounding (px)", 18, 0, 32),
-    "width": integer("Content width (px)", 1120, 880, 1440),
+    "width": integer("Content width (px)", 1120, 880, 2400),
+    "wide_screens": select("On wide screens", [("fixed", "Keep the content width"),
+                                               ("grow", "Grow with the screen, up to the widest width")], "fixed",
+                           help="Growing, the content takes nine tenths of a wide screen."),
+    "max_width": integer("Widest content width (px)", 1600, 1000, 3200,
+                         help="How far the content grows on wide screens, when it grows."),
     "custom_css": textarea("Custom CSS", "", max=20000,
                            help="Added after the theme's colors, for touches the settings don't reach: "
                                 "a hand-picked shade, a font stack. The page's own variables, such as "

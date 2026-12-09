@@ -191,3 +191,17 @@ def test_a_showcase_lays_out_its_rows(app, client, csrf, admin, no_sync):
     client.patch("/api/v1/site/sections/projects", json={"layout": "wide", "limit": 3}, headers=h(csrf))
     page = client.get("/admin/preview").data.decode()
     assert page.count("surface--wide") == 3 and page.count("surface--flip") == 1
+
+
+def test_wide_screens_and_full_width_sections(app, client, csrf, admin, no_sync):
+    add(client, csrf, github_repo="me/a")
+    b = add(client, csrf, github_repo="me/b")
+    client.patch(f"/api/v1/projects/{b['id']}", json={"featured": False}, headers=h(csrf))   # for the grid
+    page = client.get("/admin/preview").data.decode()
+    assert "--maxw: 1120px" in page and "container container--page" in page
+    client.patch("/api/v1/site", json={"theme": {"wide_screens": "grow", "max_width": 2000}}, headers=h(csrf))
+    client.patch("/api/v1/site/sections/projects", json={"width": "full"}, headers=h(csrf))
+    client.patch("/api/v1/site/sections/everything", json={"width": "wide", "columns": "6"}, headers=h(csrf))
+    page = client.get("/admin/preview").data.decode()
+    assert "--maxw: max(1120px, min(2000px, 90vw))" in page
+    assert "container container--full" in page and "container container--wide" in page and "tiles--6" in page

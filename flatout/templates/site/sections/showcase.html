@@ -6,6 +6,8 @@
 <section id="{{ sec.id }}" class="section showcase{% if sec.tinted %} section--tint{% endif %}" data-section="{{ sec.id }}">
   <div class="container">
     {{ head(s, sec) }}
+  </div>
+  <div class="container container--{{ sec.width or 'page' }}">
     <div class="surfaces surfaces--{{ sec.size or 'regular' }} surfaces--gap-{{ sec.gap or 'regular' }}">
       {%- for row in s.showcase_rows(sec, shown) %}
       <div class="surface-row surface-row--{{ row.cols }} surface-row--{{ row.align }}" style="--cols: {{ row.cols }}">

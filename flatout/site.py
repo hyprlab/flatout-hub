@@ -520,10 +520,14 @@ def theme_css(theme: dict) -> str:
     # Each palette color with the ink that reads on it: dark on light colors
     # (the yellow), white on the rest.
     palette = " ".join(f"--c-{k}: {v}; --c-{k}-ink: {_ink_for(v)};" for k, v in theme["palette"].items())
+    # Growing, the content takes 90% of a screen wider than the content
+    # width, up to the widest width.
+    maxw = (f"max({theme['width']}px, min({max(theme['max_width'], theme['width'])}px, 90vw))"
+            if theme.get("wide_screens") == "grow" else f"{theme['width']}px")
     shared = (
         f"--font-body: {body}; --font-heading: {heading}; "
         f"--font-size: {theme['font_size']}px; --heading-weight: {theme['heading_weight']}; "
-        f"--radius: {theme['radius']}px; --maxw: {theme['width']}px; {palette}"
+        f"--radius: {theme['radius']}px; --maxw: {maxw}; {palette}"
     )
     light, dark = colors(theme["light"]), colors(theme["dark"])
     # data-theme is always set by the head script; the media query covers a

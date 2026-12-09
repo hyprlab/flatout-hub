@@ -163,7 +163,9 @@ The homepage's sections that show projects:
   row, centered or at the start), at most how many to show, the surfaces'
   height and spacing, alternating the picture's side on wide surfaces, and
   screenshots on two side by side as well. Phones show one per row; four
-  across becomes two on narrower screens.
+  across becomes two on narrower screens. **Width** sets it to the page's
+  width, wider than the page, or the whole screen with a small margin; the
+  project grid has the same setting, and up to six columns.
 - **Project grid**: a compact card for every visible project, or only those
   not featured, with its language and stars.
 - **Hero**: **Float the projects' icons around the headline** sets up to ten
@@ -172,6 +174,10 @@ The homepage's sections that show projects:
 Others: feature cards, screenshots, highlight band, text, questions, people,
 a call to action, and **Blog**, which shows the newest posts from an RSS or
 Atom feed, such as a Ghost blog's `/rss/`, read with every sync.
+
+**Design** sets the content's width; with **On wide screens: Grow with the
+screen**, the whole page widens with a wide screen, taking nine tenths of
+it, up to the widest width set there.
 
 **Content > Header** sets the **Projects menu**, a button that unfolds into a
 panel of every visible project; on phones the projects are listed in the
