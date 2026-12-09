@@ -8,7 +8,7 @@
     {{ head(s, sec) }}
   </div>
   <div class="container container--{{ sec.width or 'page' }}">
-    <div class="surfaces surfaces--{{ sec.size or 'regular' }} surfaces--gap-{{ sec.gap or 'regular' }}">
+    <div class="surfaces surfaces--{{ sec.size or 'regular' }} surfaces--gap-{{ sec.gap or 'regular' }}{% if not sec.get('tilt', true) %} surfaces--flat{% endif %}">
       {%- for row in s.showcase_rows(sec, shown) %}
       <div class="surface-row surface-row--{{ row.cols }} surface-row--{{ row.align }}" style="--cols: {{ row.cols }}">
       {%- for p in row['items'] %}
@@ -30,6 +30,11 @@
               {{- s.fill(sec.learn_label) or 'Learn more' }}<svg class="btn__arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></a>
             {%- if sec.site_label and p.site_url and p.href != p.site_url %}
             <a class="btn surface__btn surface__btn--clear" href="{{ p.site_url }}" target="_blank" rel="noopener">{{ s.fill(sec.site_label) }}</a>
+            {%- endif %}
+            {%- set gh_label = s.fill(sec.get('github_label', 'GitHub')) %}
+            {%- if gh_label and p.source_url and p.href != p.source_url %}
+            <a class="btn surface__btn surface__btn--clear surface__btn--github" href="{{ p.source_url }}" target="_blank" rel="noopener"
+               aria-label="{{ gh_label }}: {{ p.name }}" title="{{ p.github_repo }}">{{ s.icon('github', 'btn__icon') }}<span class="surface__btn-text">{{ gh_label }}</span></a>
             {%- endif %}
           </div>
           {%- if sec.show_meta %}{{ project_meta(s, p, 'surface__meta') }}{% endif %}

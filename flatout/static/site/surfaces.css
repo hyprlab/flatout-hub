@@ -159,6 +159,15 @@
   color: inherit;
   border-color: color-mix(in srgb, currentColor 38%, transparent);
 }
+.surface__btn--github .btn__icon { width: 18px; height: 18px; min-width: 18px; flex: none; fill: currentColor; }
+/* Three or four across: the GitHub button is its icon alone. */
+.surface-row--3 .surface__btn--github, .surface-row--4 .surface__btn--github {
+  width: 2.45em; height: 2.45em; padding: 0; justify-content: center; flex: none; }
+.surface-row--3 .surface__btn-text, .surface-row--4 .surface__btn-text {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.surface-row--4 .surface__btn--github { display: inline-flex; }
+/* "Tilt the cards toward the pointer" off: the card stays flat. */
+.surfaces--flat .surface, .surfaces--flat .surface:hover { transform: none; }
 .surface__btn--clear:hover { background: color-mix(in srgb, currentColor 20%, transparent); box-shadow: none; }
 .btn__arrow { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
   transition: transform .3s cubic-bezier(.16, 1, .3, 1); }
@@ -250,7 +259,8 @@
 .surface-row--3 .surface__headline { font-size: clamp(1rem, 1.3vw, 1.15rem); }
 .surface-row--3 .surface__tagline { font-size: .94rem; }
 .surface-row--3 .surface__actions { margin-top: 22px; gap: 8px; }
-.surface-row--3 .surface__btn, .surface-row--4 .surface__btn { padding: .6em 1.05em; font-size: .9rem; }
+.surface-row--3 .surface__btn, .surface-row--4 .surface__btn { padding: .6em .95em; font-size: .88rem; gap: 6px; }
+.surface-row--3 .surface__actions, .surface-row--4 .surface__actions { gap: 6px; }
 .surface-row--3 .surface__hero-icon { width: 70%; }
 
 /* Four across: smaller still, the tagline and second button left out. */
@@ -258,7 +268,7 @@
 .surface-row--4 .surface__icon { width: 64px; height: 64px; margin-bottom: 16px; }
 .surface-row--4 .surface__name { font-size: clamp(1.5rem, 2.1vw, 1.95rem); margin-bottom: 8px; }
 .surface-row--4 .surface__headline { font-size: 1rem; }
-.surface-row--4 .surface__tagline, .surface-row--4 .surface__btn--clear { display: none; }
+.surface-row--4 .surface__tagline, .surface-row--4 .surface__btn--clear:not(.surface__btn--github) { display: none; }
 .surface-row--4 .surface__actions { margin-top: 18px; }
 .surface-row--4 .surface__meta { margin-top: 16px; }
 .surface-row--4 .surface__hero-icon { width: 78%; }

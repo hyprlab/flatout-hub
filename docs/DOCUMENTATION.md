@@ -166,7 +166,10 @@ The homepage's sections that show projects:
   across becomes two on narrower screens. **Width** is **Same as the
   page**, **Extra wide** (30% wider than the page) or **Edge to edge** (the
   whole screen, with a small margin at its sides); the project grid has the
-  same setting, and up to six columns.
+  same setting, and up to six columns. Each card has a **GitHub button** to
+  the project's repository (its icon alone on cards three or four across;
+  an empty label hides it), and **Tilt the cards toward the pointer** can be
+  turned off to keep the cards flat while their screenshots still lean.
 - **Project grid**: a compact card for every visible project, or only those
   not featured, with its language and stars.
 - **Hero**: **Float the projects' icons around the headline** sets up to ten

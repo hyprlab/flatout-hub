@@ -230,3 +230,18 @@ def test_the_floating_icons_can_ignore_the_pointer(app, client, csrf, admin, no_
     client.patch(f"/api/v1/site/sections/{hero}", json={"orbit_pointer": "ignore"}, headers=h(csrf))
     page = client.get("/admin/preview").data.decode()
     assert 'class="orbit orbit--still"' in page and "data-orbit" not in page
+
+
+def test_showcase_cards_link_to_github_and_can_stay_flat(app, client, csrf, admin, no_sync):
+    p = add(client, csrf, github_repo="me/garage-logbook")
+    give(app, p["id"], github=GH)
+    page = client.get("/admin/preview").data.decode()
+    assert 'surface__btn--github" href="https://github.com/me/garage-logbook"' in page
+    assert "surfaces--flat" not in page
+    client.patch("/api/v1/site/sections/projects", json={"github_label": "", "tilt": False}, headers=h(csrf))
+    page = client.get("/admin/preview").data.decode()
+    assert "surface__btn--github" not in page and "surfaces--flat" in page
+    # A project whose buttons already go to GitHub gets no second one.
+    client.patch("/api/v1/site/sections/projects", json={"github_label": "Source"}, headers=h(csrf))
+    client.patch(f"/api/v1/projects/{p['id']}", json={"link_to": "github"}, headers=h(csrf))
+    assert "surface__btn--github" not in client.get("/admin/preview").data.decode()

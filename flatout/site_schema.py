@@ -497,6 +497,12 @@ SECTION_TYPES: dict[str, SectionType] = {
             "site_label": text("Site button", "Visit site", max=40,
                                help="Shown beside it when the project has a site and links to its page here. "
                                     "Empty hides it."),
+            "github_label": text("GitHub button", "GitHub", max=40,
+                                 help="To the project's repository, when it has one. Cards three or four across "
+                                      "show only its icon. Empty hides it."),
+            "tilt": boolean("Tilt the cards toward the pointer", True,
+                            help="Off, the cards stay flat; the light still follows the pointer and screenshots "
+                                 "still lean."),
             "show_screenshot": boolean("Show screenshots", True,
                                        help="On wide surfaces, when the project has a screenshot."),
             "pair_screenshots": boolean("Screenshots on two side by side too",
