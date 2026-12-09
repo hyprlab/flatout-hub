@@ -75,7 +75,7 @@
 .surface-row--center { justify-content: center; }
 .surface-row--start { justify-content: flex-start; }
 .surface {
-  --sr: clamp(24px, calc(var(--radius) * 2), 40px);
+  --sr: clamp(22px, calc(var(--radius) * 1.7), 32px);   /* the same corners at every width */
   --mx: 50%; --my: 0%;      /* the light, under the pointer */
   --rx: 0deg; --ry: 0deg;   /* the tilt */
   --py: 0;                  /* scroll progress across the screen, -1 to 1 */
@@ -241,7 +241,7 @@
 .surface-row--2 .surface--shot:hover .surface__shot { transform: translateY(calc(var(--py) * -24px - 6px)) perspective(1600px) rotateX(6deg); }
 
 /* Three across: smaller words, a smaller icon. */
-.surface-row--3 .surface { min-height: calc(470px * var(--sz)); padding: clamp(24px, 2.6vw, 36px); --sr: clamp(22px, calc(var(--radius) * 1.7), 32px); }
+.surface-row--3 .surface { min-height: calc(470px * var(--sz)); padding: clamp(24px, 2.6vw, 36px); }
 .surface-row--3 .surface__icon { width: 80px; height: 80px; margin-bottom: 20px; }
 .surface-row--3 .surface__name { font-size: clamp(1.8rem, 2.8vw, 2.5rem); margin-bottom: 10px; }
 .surface-row--3 .surface__headline { font-size: clamp(1rem, 1.3vw, 1.15rem); }
@@ -251,7 +251,7 @@
 .surface-row--3 .surface__hero-icon { width: 70%; }
 
 /* Four across: smaller still, the tagline and second button left out. */
-.surface-row--4 .surface { min-height: calc(400px * var(--sz)); padding: clamp(20px, 2vw, 28px); --sr: clamp(20px, calc(var(--radius) * 1.5), 28px); }
+.surface-row--4 .surface { min-height: calc(400px * var(--sz)); padding: clamp(20px, 2vw, 28px); }
 .surface-row--4 .surface__icon { width: 64px; height: 64px; margin-bottom: 16px; }
 .surface-row--4 .surface__name { font-size: clamp(1.5rem, 2.1vw, 1.95rem); margin-bottom: 8px; }
 .surface-row--4 .surface__headline { font-size: 1rem; }
