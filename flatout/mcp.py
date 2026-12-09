@@ -142,6 +142,11 @@ TOOLS = {
                       "blog feeds. Runs as a job; see get_job.", _obj({}), "POST", "/sync", "*", False, False),
     "sync_project": ("Ask one project's repository and site for changes.", _obj({"id": I}, ["id"]),
                      "POST", "/projects/{id}/sync", "*", False, False),
+    "list_project_images": ("Pictures to set as a project's icon or screenshot (for: icon, screenshot or "
+                            "screenshot_dark): what its sources offer, the pictures in its repository likeliest "
+                            "first, then every other one. Set one with update_project, overrides.<field> = its url.",
+                            _obj({"id": I, "for": {"type": "string", "enum": ["icon", "screenshot", "screenshot_dark"]}},
+                                 ["id"]), "GET", "/projects/{id}/images?for={for}", None, True, False),
     "list_github_repos": ("The GitHub account's repositories, with which are already projects.",
                           _obj({"user": S}), "GET", "/github/repos?user={user}", None, True, False),
     "get_hub_settings": ("The GitHub account, the automatic import, webhooks, the public address and how often "

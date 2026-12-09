@@ -181,6 +181,69 @@ def project_sync(project_id):
     return jsonify(job=_job_json(_queue(_get(project_id).id))), 202
 
 
+IMAGE_FIELDS = ("icon", "screenshot", "screenshot_dark")
+LIKELY_KEPT, OTHERS_KEPT = 24, 400
+
+
+@bp.route("/projects/<int:project_id>/images")
+@needs("read")
+def project_images(project_id):
+    """Pictures to choose from for a project's icon or screenshot
+    (?for=icon|screenshot|screenshot_dark): what its sources offer, the
+    pictures in its repository likeliest first, and every other picture
+    there."""
+    p = _get(project_id)
+    want = request.args.get("for") or "icon"
+    if want not in IMAGE_FIELDS:
+        raise ApiError(400, "for is icon, screenshot or screenshot_dark.")
+    synced = json.loads(p.synced or "{}")
+    gh, site_data = synced.get("github", {}), synced.get("site", {})
+    readme, tree = synced.get("readme", {}), synced.get("tree", {})
+    flatout_site = site_data.get("kind") == "flatout"
+    offered = {
+        "icon": [("Its Flatout site", site_data.get("icon") if flatout_site else ""),
+                 ("Its README", readme.get("icon")), ("Found in its files", tree.get("icon")),
+                 ("Its site's page head", "" if flatout_site else site_data.get("icon"))],
+        "screenshot": [("Its Flatout site", site_data.get("screenshot") if flatout_site else ""),
+                       ("Its README", readme.get("screenshot")),
+                       ("Its site's sharing image", site_data.get("social_image"))],
+        "screenshot_dark": [("Its Flatout site", site_data.get("screenshot_dark") if flatout_site else ""),
+                            ("Its light screenshot", projects.view(p, sources_only=True)["screenshot"])],
+    }[want]
+    seen, sources = set(), []
+    for label, url in offered:
+        if url and url not in seen:
+            seen.add(url)
+            sources.append({"label": label, "url": url})
+
+    repo = projects.github_repo(p, site_data)
+    out = {"for": want, "sources": sources, "repo": repo, "likely": [], "others": [], "error": ""}
+    if not repo:
+        out["error"] = "No GitHub repository is set, so only what its sources offer is listed."
+        return jsonify(out)
+    branch = gh.get("default_branch") or "main"
+    try:
+        paths = github.images(repo, branch)
+    except fetch.FetchError as err:
+        out["error"] = ("GitHub's rate limit was reached; a token raises it." if err.status in (403, 429)
+                        else f"The repository's files couldn't be listed: {err}")
+        return jsonify(out)
+    ranked = (github._icon_candidates(paths, repo) if want == "icon"
+              else github._screenshot_candidates(paths, dark=want == "screenshot_dark"))
+    likely = [path for _, path in ranked][:LIKELY_KEPT]
+    taken = set(likely)
+    out["likely"] = [{"path": path, "url": github.raw_url(repo, branch, path)} for path in likely]
+    # Bitmaps before drawings for a screenshot; UI glyph sets last either way.
+    def order(path: str):
+        glyphs = bool(re.search(r"(^|/)(icons?|glyphs|symbols?|emoji|flags)/", path.lower()))
+        drawing = path.lower().endswith(".svg") and want != "icon"
+        return glyphs, drawing, path.lower()
+    out["others"] = [{"path": path, "url": github.raw_url(repo, branch, path)}
+                     for path in sorted(paths, key=order) if path not in taken][:OTHERS_KEPT]
+    out["more"] = max(0, len(paths) - len(taken) - OTHERS_KEPT)
+    return jsonify(out)
+
+
 @bp.route("/sync", methods=["POST"])
 @needs("projects")
 def sync_everything():

@@ -16,6 +16,7 @@ All notable changes to Flatout Hub are documented here. The format follows
 - A project whose README doesn't open with its icon finds one among its repository's files: a Linux app icon, an icon or logo file, an apple-touch-icon or a favicon. An opaque square icon gets rounded corners.
 - Sync now, and each project's sync button, show a spinner while the sync runs, including one the schedule or a webhook started.
 - Any value a project shows can be set by hand and handed back to its sources later.
+- A chooser for a project's icon and screenshots: what its sources offer, the pictures in its repository with the likeliest first, a filter, and an upload.
 - A project's buttons can go to its page here, its own site, its repository or another address.
 - A Projects menu in the header and a More projects menu in the footer, both filled from the projects.
 - The projects' icons floating around the homepage's headline.

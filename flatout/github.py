@@ -153,7 +153,7 @@ def tree_icon(full_name: str, branch: str, etags: dict) -> dict:
     paths = [t["path"] for t in tree.get("tree", []) if t.get("type") == "blob"]
     best, best_score = None, 0
     for score, path in _icon_candidates(paths, full_name)[:6]:
-        url = f"https://raw.githubusercontent.com/{full_name}/{quote(branch)}/{quote(path)}"
+        url = raw_url(full_name, branch, path)
         try:
             shape = _measure(fetch.get(url).content, path)
         except fetch.FetchError:
@@ -164,6 +164,62 @@ def tree_icon(full_name: str, branch: str, etags: dict) -> dict:
         if score > best_score:
             best, best_score = {"icon": url, "opaque": not shape["alpha"]}, score
     return best or {"icon": "", "opaque": False}
+
+
+def raw_url(full_name: str, branch: str, path: str) -> str:
+    return f"https://raw.githubusercontent.com/{full_name}/{quote(branch)}/{quote(path)}"
+
+
+_trees: dict[str, tuple[str, list[str]]] = {}     # tree URL -> (ETag, its image paths)
+IMAGE_EXTS = ("png", "svg", "webp", "jpg", "jpeg", "gif", "avif")
+_NOT_PICTURES = re.compile(r"(^|/)(node_modules|vendor|third[_-]?party|\.git|site-packages|venv|\.venv)(/|$)")
+
+
+def images(full_name: str, branch: str) -> list[str]:
+    """Every picture in the repository, by path, for the admin's image
+    chooser. The tree is kept between calls and asked for again with its
+    ETag, which GitHub doesn't count against the rate limit when it hasn't
+    changed."""
+    url = f"{API}/repos/{full_name}/git/trees/{quote(branch)}?recursive=1"
+    etag, known = _trees.get(url, ("", []))
+    try:
+        resp = fetch.get(url, headers=dict(_headers(), **({"If-None-Match": etag} if etag else {})))
+    except fetch.Unchanged:
+        return known
+    found = [t["path"] for t in resp.json().get("tree", []) if t.get("type") == "blob"
+             and t["path"].lower().rsplit(".", 1)[-1] in IMAGE_EXTS and not _NOT_PICTURES.search(t["path"])]
+    if resp.headers.get("ETag"):
+        if len(_trees) > 64:
+            _trees.clear()
+        _trees[url] = (resp.headers["ETag"], found)
+    return found
+
+
+def _screenshot_candidates(paths: list[str], dark: bool = False) -> list[tuple[int, str]]:
+    """Pictures that may be screenshots, likeliest first: named so, or kept
+    where READMEs keep theirs. Icons and logos are left out. For the dark
+    screenshot, ones named dark come first."""
+    out = []
+    for path in paths:
+        low = path.lower()
+        folder, _, file = low.rpartition("/")
+        stem, _, ext = file.rpartition(".")
+        if ext in ("svg", "gif") or re.search(r"icon|logo|favicon|badge|wordmark|hicolor", low):
+            continue
+        if "screenshot" in stem:
+            score = 60
+        elif re.search(r"screenshots?|screens", folder):
+            score = 55
+        elif re.search(r"screen|shot|preview|hero|demo|window|overview|main", stem):
+            score = 40
+        elif re.search(r"(^|/)(\.github|data/repo|docs?|assets|media|images?)(/|$)", folder):
+            score = 15
+        else:
+            continue
+        is_dark = bool(re.search(r"dark|night", stem))
+        score += (20 if is_dark else -5) if dark else (-15 if is_dark else 0)
+        out.append((score - low.count("/"), path))
+    return sorted(out, key=lambda c: -c[0])
 
 
 _NOT_ICONS = re.compile(r"(^|/)(node_modules|vendor|third[_-]?party|tests?|fixtures|examples?|brands?|tech|flags|"

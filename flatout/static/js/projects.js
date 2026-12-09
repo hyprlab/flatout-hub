@@ -27,7 +27,9 @@
   }
   function call(method, url, body) {
     var opts = { method: method, headers: { "X-CSRF": F.csrf, "Accept": "application/json" } };
-    if (body !== undefined) {
+    if (body instanceof FormData) {
+      opts.body = body;
+    } else if (body !== undefined) {
       opts.headers["Content-Type"] = "application/json";
       opts.body = JSON.stringify(body);
     }
@@ -265,9 +267,9 @@
   /* ————— Editing one ————— */
   var FIELDS = [
     ["name", "Name", "text"], ["tagline", "Tagline", "text"], ["headline", "Headline", "text", true],
-    ["description", "Description (Markdown)", "textarea", true], ["icon", "Icon", "url"],
-    ["screenshot", "Screenshot", "url"], ["color", "Color", "color"], ["color_dark", "Color in dark mode", "color"],
-    ["screenshot_dark", "Screenshot in dark mode", "url"]
+    ["description", "Description (Markdown)", "textarea", true], ["color", "Color", "color"],
+    ["color_dark", "Color in dark mode", "color"], ["icon", "Icon", "image", true],
+    ["screenshot", "Screenshot", "image", true], ["screenshot_dark", "Screenshot in dark mode", "image", true]
   ];
   var editForm = document.getElementById("edit-form");
   var linkSel = document.getElementById("ed-link");
@@ -286,6 +288,24 @@
       picker.addEventListener("input", function () { input.value = picker.value; });
       input.addEventListener("input", function () { if (/^#[0-9a-f]{6}$/i.test(input.value)) picker.value = input.value; });
       parts = [el("span", { class: "color-row" }, [picker, input])];
+    }
+    if (kind === "image") {
+      var thumb = el("button", { class: "image-thumb" + (key === "icon" ? " image-thumb--icon" : ""), type: "button",
+                                 title: "Choose from the repository", "aria-label": "Choose the " + f[1].toLowerCase() });
+      var showThumb = function () {
+        var url = input.value.trim() || from;
+        thumb.textContent = "";
+        thumb.classList.toggle("is-empty", !url);
+        thumb.classList.toggle("is-following", !input.value.trim());
+        if (url) thumb.appendChild(el("img", { src: url, alt: "" }));
+      };
+      thumb.addEventListener("click", function () { openChooser(p, f, input); });
+      input.addEventListener("input", showThumb);
+      input.addEventListener("change", showThumb);
+      showThumb();
+      parts = [el("span", { class: "image-row" }, [thumb, input,
+        el("button", { class: "btn btn--ghost btn--xs", type: "button", text: "Choose…",
+                       onclick: function () { openChooser(p, f, input); } })])];
     }
     var reset = el("button", { class: "link hint", type: "button", text: "Follow the sources",
                                onclick: function () { input.value = ""; reset.hidden = true; } });
@@ -314,6 +334,121 @@
     document.getElementById("ed-log").textContent = p.sync_error || (p.synced_at ? "Synced " + ago(p.synced_at) + " without a problem." : "Not synced yet.");
     F.openDialog("edit-modal");
   }
+  /* ————— Choosing a picture: what the sources offer and the repository's files ————— */
+  var chooser = document.getElementById("chooser-modal");
+  var chooserBody = document.getElementById("chooser-body");
+  var chooserFilter = document.getElementById("chooser-filter");
+  var chooserFile = document.getElementById("chooser-file");
+  var choosing = null;   // { p, key, label, input }
+
+  function openChooser(p, f, input) {
+    choosing = { p: p, key: f[0], label: f[1], input: input };
+    document.getElementById("chooser-title").textContent = "Choose the " + f[1].toLowerCase() + " for " + p.name;
+    chooser.classList.toggle("is-icons", f[0] === "icon");
+    chooserFilter.value = "";
+    chooserBody.textContent = "";
+    chooserBody.appendChild(el("p", { class: "hint chooser-loading" }, [
+      el("span", { class: "spinner", "aria-hidden": "true" }),
+      p.github_repo ? "Looking through " + p.github_repo + "…" : "Looking at its sources…"]));
+    F.openDialog("chooser-modal");
+    var asked = choosing;
+    call("GET", "/api/v1/projects/" + p.id + "/images?for=" + f[0]).then(function (data) {
+      if (choosing === asked) fillChooser(data);
+    }, function (err) {
+      if (choosing !== asked) return;
+      chooserBody.textContent = "";
+      chooserBody.appendChild(el("p", { class: "form-error", text: err.message }));
+    });
+  }
+  function fillChooser(data) {
+    var c = choosing, current = c.input.value.trim(), fromSources = c.p.sources[c.key] || "";
+    chooserBody.textContent = "";
+    var auto = [{ url: fromSources, label: fromSources ? "Follow the sources" : "Follow the sources (none yet)",
+                  auto: true }];
+    chooserBody.appendChild(group("Automatic", "Whatever the sources say, now and after later syncs.", auto));
+    if (data.sources.length) {
+      chooserBody.appendChild(group("From its sources", "", data.sources.map(function (x) {
+        return { url: x.url, label: x.label };
+      })));
+    }
+    if (data.error) chooserBody.appendChild(el("p", { class: "hint", text: data.error }));
+    if (data.repo && !data.error) {
+      var likely = data.likely.map(function (x) { return { url: x.url, path: x.path }; });
+      chooserBody.appendChild(likely.length
+        ? group("Likely in " + data.repo, "", likely)
+        : el("p", { class: "hint", text: "Nothing in " + data.repo + " looks like " +
+                    (c.key === "icon" ? "an icon" : "a screenshot") + " by its name; every picture is below." }));
+      if (data.others.length) {
+        var more = el("details", { class: "chooser-more" }, [
+          el("summary", { text: "Every other picture in " + data.repo + " (" + (data.others.length + (data.more || 0)) + ")" })]);
+        more.appendChild(group("", data.more ? "The first " + data.others.length + " by path." : "",
+                               data.others.map(function (x) { return { url: x.url, path: x.path }; })));
+        more.open = !likely.length;
+        chooserBody.appendChild(more);
+      } else if (!likely.length) {
+        chooserBody.appendChild(el("p", { class: "hint", text: data.repo + " has no pictures." }));
+      }
+    }
+    function group(title, hint, items) {
+      var grid = el("div", { class: "chooser-grid" }, items.map(function (item) {
+        return tile(item, item.auto ? !current : (current && item.url === current));
+      }));
+      return el("section", { class: "chooser-group" }, [
+        title ? el("h4", { class: "setting-label", text: title }) : null,
+        hint ? el("p", { class: "hint", text: hint }) : null, grid]);
+    }
+    applyFilter();
+  }
+  function tile(item, selected) {
+    var name = item.path ? item.path.split("/").pop() : item.label;
+    var size = el("span", { class: "chooser-tile__size" });
+    var pic = el("span", { class: "chooser-tile__pic" + (item.auto ? " is-auto" : "") });
+    if (item.url) {
+      var img = el("img", { src: item.url, alt: "", loading: "lazy", decoding: "async" });
+      img.addEventListener("load", function () {
+        if (img.naturalWidth) size.textContent = img.naturalWidth + " × " + img.naturalHeight;
+      });
+      img.addEventListener("error", function () { btn.classList.add("is-broken"); size.textContent = "Doesn't load"; });
+      pic.appendChild(img);
+    }
+    var btn = el("button", { class: "chooser-tile" + (selected ? " is-selected" : ""), type: "button",
+                             title: item.path || item.url || item.label, "data-path": (item.path || item.label || "").toLowerCase() }, [
+      pic,
+      el("span", { class: "chooser-tile__name", text: name }),
+      item.path && item.path.indexOf("/") > -1
+        ? el("span", { class: "chooser-tile__path", text: item.path.slice(0, item.path.lastIndexOf("/")) }) : null,
+      size
+    ]);
+    btn.addEventListener("click", function () { choose(item.auto ? "" : item.url); });
+    return btn;
+  }
+  function choose(url) {
+    var input = choosing.input;
+    input.value = url;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    F.closeDialog(chooser);
+  }
+  function applyFilter() {
+    var q = chooserFilter.value.trim().toLowerCase();
+    chooserBody.querySelectorAll(".chooser-tile").forEach(function (t) {
+      t.hidden = !!q && t.getAttribute("data-path").indexOf(q) === -1;
+    });
+    if (q) chooserBody.querySelectorAll(".chooser-more").forEach(function (d) { d.open = true; });
+  }
+  chooserFilter.addEventListener("input", applyFilter);
+  chooserFile.addEventListener("change", function () {
+    var file = chooserFile.files[0], label = chooserFile.closest("label");
+    if (!file || !choosing) return;
+    var form = new FormData();
+    form.append("file", file);
+    F.setBusy(label, true);
+    call("POST", "/api/v1/media", form).then(function (d) {
+      F.setBusy(label, false);
+      chooserFile.value = "";
+      choose(d.media.url);
+    }, function (err) { F.setBusy(label, false); chooserFile.value = ""; F.toastError(err); });
+  });
+
   editForm.addEventListener("submit", function (e) {
     e.preventDefault();
     var p = state.editing, overrides = {};

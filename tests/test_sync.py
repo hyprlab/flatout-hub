@@ -258,3 +258,29 @@ def test_blog_feeds_are_read_and_shown(app, client, csrf, admin, monkeypatch):
     jobs.run_all_queued(app)
     page = client.get("/admin/preview").data.decode()
     assert "From the blog" in page and "https://blog.example.org/hello/" in page and "Dec 8, 2026" in page
+
+
+def test_the_chooser_lists_a_projects_pictures(app, client, csrf, admin, sources, monkeypatch):
+    sources["repos"]["me/garage-logbook"] = dict(GH, homepage="https://garage.example.org")
+    sources["sites"]["https://garage.example.org"] = CARD
+    p = add(client, csrf, github_repo="me/garage-logbook")
+    run(app)
+    files = ["static/img/apple-touch-icon.png", "docs/screenshots/main.png", "docs/screenshots/main-dark.png",
+             "static/img/tech/python.svg", "static/img/logo.png"]
+    monkeypatch.setattr(github, "images", lambda full_name, branch: files)
+    icons = client.get(f"/api/v1/projects/{p['id']}/images").get_json()
+    assert icons["sources"] == [{"label": "Its Flatout site", "url": CARD["icon"]}]
+    assert [x["path"] for x in icons["likely"]][:2] == ["static/img/logo.png", "static/img/apple-touch-icon.png"]
+    assert icons["likely"][0]["url"] == "https://raw.githubusercontent.com/me/garage-logbook/main/static/img/logo.png"
+    assert {x["path"] for x in icons["others"]} == set(files) - {x["path"] for x in icons["likely"]}
+    shots = client.get(f"/api/v1/projects/{p['id']}/images?for=screenshot").get_json()
+    assert shots["likely"][0]["path"] == "docs/screenshots/main.png"
+    assert shots["sources"][0]["url"] == CARD["screenshot"]
+    dark = client.get(f"/api/v1/projects/{p['id']}/images?for=screenshot_dark").get_json()
+    assert dark["likely"][0]["path"] == "docs/screenshots/main-dark.png"
+    assert client.get(f"/api/v1/projects/{p['id']}/images?for=banner").status_code == 400
+
+    def limited(full_name, branch):
+        raise fetch.FetchError("rate limited", 403)
+    monkeypatch.setattr(github, "images", limited)
+    assert "rate limit" in client.get(f"/api/v1/projects/{p['id']}/images").get_json()["error"]

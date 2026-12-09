@@ -87,7 +87,11 @@ the project's row says why.
 **Edit** opens every value the project shows: its name, tagline, headline,
 description (Markdown), icon, colors for light and dark, and screenshots. Each
 field shows what the sources say in grey; writing in it overrides them, and
-**Follow the sources** hands it back. The same window sets the project's
+**Follow the sources** hands it back. The icon and screenshot fields have
+**Choose…**, which shows what the sources offer and every picture in the
+project's repository, the likeliest first, with a filter by name and an
+upload; `GET /api/v1/projects/{id}/images?for=icon` (or `screenshot`,
+`screenshot_dark`) gives the same list. The same window sets the project's
 address on the site (`/hylki`), its repository and site, and where its buttons
 go: its page here, its own site, its repository, or another address.
 

@@ -119,5 +119,20 @@
     <details class="sync-log"><summary class="hint">Last sync</summary><pre id="ed-log"></pre></details>
   </div>
 </dialog>
+
+<dialog class="modal modal--chooser" id="chooser-modal" aria-labelledby="chooser-title">
+  <div class="modal-head">
+    <h3 id="chooser-title">Choose a picture</h3>
+    <button class="iconbtn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="modal-body">
+    <div class="chooser-tools">
+      <label class="field"><input id="chooser-filter" type="search" placeholder="Filter by file name or folder" spellcheck="false" aria-label="Filter by file name or folder"></label>
+      <label class="btn btn--ghost btn--xs chooser-upload"><input id="chooser-file" type="file" accept="image/*" hidden>
+        <span class="btn-label">Upload one</span><span class="btn-busy" hidden>Uploading…</span></label>
+    </div>
+    <div id="chooser-body" class="chooser-body"></div>
+  </div>
+</dialog>
 {% endblock %}
 {% block scripts %}<script src="{{ static_url('js/projects.js') }}" defer></script>{% endblock %}
