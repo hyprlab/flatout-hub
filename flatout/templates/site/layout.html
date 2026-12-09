@@ -101,7 +101,7 @@
         {%- endif %}
       </nav>
       <div class="nav__cta">
-        {%- if s.has_posts() %}
+        {%- if s.has_posts() or s.all_projects %}
         <button class="theme-toggle site-search-open" type="button" data-search-open aria-label="Search" title="Search (/)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3a7.5 7.5 0 0 1 5.96 12.06l4.24 4.23a1 1 0 0 1-1.41 1.42l-4.24-4.24A7.5 7.5 0 1 1 10.5 3Zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z"/></svg>
         </button>
@@ -204,12 +204,12 @@
 
   <script src="{{ static_url('site/site.js') }}" defer></script>
   <script src="{{ static_url('site/hub.js') }}" defer></script>
-  {%- if s.has_posts() %}
+  {%- if s.has_posts() or s.all_projects %}
   <dialog class="site-search" id="site-search" aria-label="Search">
     <div class="site-search__box">
       <div class="site-search__field">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3a7.5 7.5 0 0 1 5.96 12.06l4.24 4.23a1 1 0 0 1-1.41 1.42l-4.24-4.24A7.5 7.5 0 1 1 10.5 3Zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z"/></svg>
-        <input type="search" id="site-search-q" placeholder="Search posts, tags and authors" autocomplete="off" aria-label="Search">
+        <input type="search" id="site-search-q" placeholder="{{ 'Search apps and posts' if s.has_posts() else 'Search apps' }}" autocomplete="off" aria-label="Search">
         <button type="button" class="site-search__close" data-search-close>Cancel</button>
       </div>
       <div class="site-search__results" id="site-search-results" aria-live="polite"></div>

@@ -8,7 +8,8 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ### Added
 
-- A blog, written in Ghost's own editor: posts and pages with every card, Markdown shortcuts, snippets, tags, authors, a feature image, autosaved drafts, scheduling, history, code injection, and search and social settings. On the site, posts keep Ghost's addresses, with the blog, tag and author archives, RSS, search, and a look after Ghost's Source theme.
+- A blog, written in Ghost's own editor: posts and pages with every card, Markdown shortcuts, snippets, tags, authors, a feature image, autosaved drafts, scheduling, history, code injection, and search and social settings. On the site, posts keep Ghost's addresses, with the blog, tag and author archives, RSS, and a look after Ghost's Source theme.
+- A search of the site, from the header or with `/` or Ctrl+K: apps with their icons, and posts with their picture and date.
 - The header stays at the top and trims as the page scrolls on every page, not only those with a hero.
 - A page for the whole blog at `/blog`, laid out like a Ghost home: every recent post, then posts by topic, with a Blog link in the header. Content > Blog page chooses the topics.
 - Import from Ghost, from the site with an Admin API key or from an export file: authors, tags, posts and pages, with their pictures, audio, video and files copied into Media. Running it again updates what it brought over.
@@ -42,9 +43,9 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ### Fixed
 
+- A short page no longer scrolls a little on phones because of the closed menu.
 - Content opens and saves a group of settings added since the site was last saved, such as the cookie notice.
 - A fading hero blends into the section below it even when that section is tinted, and a project page's screenshot keeps its whole glow instead of being cut off where the next section starts.
-- A short page no longer scrolls a little on phones because of the closed menu.
 - A project's Edit window shows every value as text you can edit or clear, marked Synced while it follows the project's sources. A cleared field stays empty, and a site or repository a source names (such as a repository's homepage) can be removed.
 - A project's Edit window no longer drops changes when it's closed: a bar at its bottom appears with the first change, with Discard and Save, and the window stays open until one is chosen.
 

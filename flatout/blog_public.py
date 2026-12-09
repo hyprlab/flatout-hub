@@ -10,7 +10,7 @@ from datetime import timezone
 from email.utils import format_datetime
 from xml.sax.saxutils import escape as xml_escape
 
-from flask import Blueprint, Response, abort, redirect, render_template, request, url_for
+from flask import Blueprint, Response, abort, jsonify, redirect, render_template, request, url_for
 
 from . import blog, site
 from .models import Author, Post, Tag, db
@@ -214,24 +214,28 @@ def author_rss(slug):
                 blog.live_query("post").filter(Post.authors.any(Author.id == a.id)))
 
 
-@bp.route("/blog/search.json")
+@bp.route("/search.json")
 def search_index():
-    """What the site's search looks through, in the visitor's browser: every
-    published post's title, excerpt and tags, and the tags and authors with
-    posts. Small enough for a personal blog; Ghost's search does the same."""
-    from flask import jsonify
+    """What the site's search looks through, in the visitor's browser: the
+    projects shown on the site, every published post, and the tags and
+    authors with posts. Small enough for a developer's site to send whole;
+    Ghost's search does the same."""
+    s = _renderer()
     posts = blog.live_query("post").all()
     live = {p.id for p in posts}
     out = {
+        "projects": [{"name": p["name"], "url": p["href"], "external": p["external"],
+                      "text": p["tagline"] or p["headline"], "topics": p["topics"], "icon": p["icon"],
+                      "round": p["icon_round"], "color": p["color"], "ink": str(s.ink(p["color"]))}
+                     for p in s.all_projects],
         "posts": [{"title": p.title, "url": f"/{p.slug}", "excerpt": blog.excerpt_of(p, 200),
-                   "tags": [t.name for t in p.tags if not t.internal],
-                   "date": p.published_at.date().isoformat() if p.published_at else ""} for p in posts],
+                   "tags": [t.name for t in p.tags if not t.internal], "image": p.feature_image,
+                   "date": s.date(blog.iso(p.published_at)) if p.published_at else ""} for p in posts],
         "tags": [{"name": t.name, "url": f"/tag/{t.slug}"} for t in Tag.query.order_by(Tag.name)
                  if not t.internal and any(x.id in live for x in t.posts)],
-        "authors": [{"name": a.name, "url": f"/author/{a.slug}", "image": a.profile_image}
+        "authors": [{"name": a.name, "url": f"/author/{a.slug}"}
                     for a in Author.query.order_by(Author.name) if any(x.id in live for x in a.posts)],
     }
     resp = jsonify(out)
     resp.headers["Cache-Control"] = "public, max-age=300"
     return resp
-

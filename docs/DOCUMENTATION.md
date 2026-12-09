@@ -288,8 +288,9 @@ and three more posts under the same tag. Each has its sharing tags, Article
 structured data and its code injection, and is listed in the sitemap.
 Scripts in a post (an HTML card, its code injection) run, as they do on a
 Ghost site: anyone who can write posts is trusted with that. The search
-button in the header, or `/` or Ctrl+K, looks through every published post,
-tag and author.
+button in the header, or `/` or Ctrl+K, looks through the projects shown on the
+site, every published post, and the blog's tags and authors, in the visitor's
+browser (`/search.json`).
 
 The editor and React are included with the Hub (`static/vendor/`, MIT), so
 nothing is fetched from elsewhere. Uploads go to Media: pictures, video

@@ -237,3 +237,27 @@ def test_text_for_excerpts_reads_as_written():
     from flatout.blog import text_of
     assert text_of('<p>I use <a href="/x">Bluesky</a>, the <b>app</b>.</p><ul><li>One</li><li>Two</li></ul>') == \
         "I use Bluesky, the app.\nOne\nTwo"
+
+
+def test_the_search_covers_apps_and_posts(app, client, csrf, admin):
+    from flatout.models import Project, db
+    _go_live(client, csrf)
+    visitor = app.test_client()
+    assert "data-search-open" not in visitor.get("/").get_data(as_text=True)         # nothing to find yet
+    for repo in ("me/hylki", "me/secret"):
+        client.post("/api/v1/projects", json={"github_repo": repo}, headers=h(csrf))
+    with app.app_context():
+        shown, hidden = Project.query.order_by(Project.id).all()
+        shown.overrides = json.dumps({"name": "Hylki", "tagline": "An email client", "icon": "https://example.org/i.png"})
+        hidden.visible = False
+        db.session.commit()
+    assert "data-search-open" in visitor.get("/").get_data(as_text=True)
+    make(client, csrf, title="Found", html="<p>Body</p>", status="published", tags=["Linux", "#x"],
+         feature_image="https://example.org/p.jpg", published_at="2026-08-10T12:00:00Z")
+    make(client, csrf, title="A draft")
+    index = visitor.get("/search.json").get_json()
+    assert [(p["name"], p["text"], p["url"]) for p in index["projects"]] == [("Hylki", "An email client", "/hylki")]
+    assert index["projects"][0]["icon"] == "https://example.org/i.png"
+    assert [(p["title"], p["image"], p["date"]) for p in index["posts"]] == \
+        [("Found", "https://example.org/p.jpg", "Aug 10, 2026")]
+    assert [t["name"] for t in index["tags"]] == ["Linux"]
