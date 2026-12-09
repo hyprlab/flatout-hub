@@ -170,7 +170,10 @@ The homepage's sections that show projects:
 - **Project grid**: a compact card for every visible project, or only those
   not featured, with its language and stars.
 - **Hero**: **Float the projects' icons around the headline** sets up to ten
-  of the projects' icons drifting around it; phones show a row of them. With
+  of the projects' icons drifting around it; phones show a row of them.
+  They move a little with the pointer, unless **The floating icons and the
+  pointer** is set to stay put, when they only drift; either way an icon
+  sharpens under the pointer and opens its project when clicked. With
   **Fade into the page** and no screenshot, **Lift the next section into
   the fade** (100% by default) raises the section below into the first
   screen, up through the blend, where a screenshot would otherwise rise.

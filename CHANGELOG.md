@@ -19,7 +19,7 @@ All notable changes to Flatout Hub are documented here. The format follows
 - A chooser for a project's icon and screenshots: what its sources offer, the pictures in its repository with the likeliest first, a filter, and an upload.
 - A project's buttons can go to its page here, its own site, its repository or another address.
 - A Projects menu in the header and a More projects menu in the footer, both filled from the projects.
-- The projects' icons floating around the homepage's headline.
+- The projects' icons floating around the homepage's headline. They can move with the pointer or stay put.
 - A hero that fades into the page without a screenshot lifts the next section up through the fade, into the first screen. How far is a setting.
 - Showcase layouts in rows of one wide surface or two, three or four across: a dozen presets, such as one wide then three across or a mosaic of one, three and two, or your own rows such as `1 3 2`. Also where a last row's projects go, how many to show, the surfaces' height and spacing, alternating sides and screenshots on pairs.
 - The page can grow with a wide screen, up to a width you set, and the header, the showcase and the project grid can each be extra wide (30% wider than the page) or run edge to edge. The project grid can have five or six columns.

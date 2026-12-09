@@ -306,6 +306,10 @@ SECTION_TYPES: dict[str, SectionType] = {
             "orbit": boolean("Float the projects' icons around the headline", False,
                              help="Up to ten, drifting gently and following the pointer a little. Still for "
                                   "visitors who ask for less motion."),
+            "orbit_pointer": select("The floating icons and the pointer", [
+                ("follow", "Move with the pointer"),
+                ("ignore", "Stay put: they only drift")], "follow",
+                help="Either way, an icon sharpens under the pointer and opens its project when clicked."),
             "title": text("Headline", max=160, help="*Words between asterisks* are set apart."),
             "subtitle": markdown("Subheading", max=600),
             "buttons": buttons("Buttons"),

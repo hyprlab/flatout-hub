@@ -10,7 +10,8 @@
   {%- if sec.fade %} style="--hero-fade-len: {{ sec.fade_length|int }}px{% if lift %}; --hero-lift: {{ lift / 100 }}{% endif %}"{% endif %}>
   {%- set floating = s.all_projects[:slots|length] if sec.get('orbit') else [] %}
   {%- if floating %}
-  <div class="orbit" aria-hidden="true" data-orbit>
+  {%- set still = sec.get('orbit_pointer') == 'ignore' %}
+  <div class="orbit{% if still %} orbit--still{% endif %}" aria-hidden="true"{% if not still %} data-orbit{% endif %}>
     {%- for p in floating %}
     {%- set x, y, size = slots[loop.index0] %}
     <a class="orbit__item" href="{{ s.project_href(p) }}" tabindex="-1" title="{{ p.name }}"

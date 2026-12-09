@@ -219,3 +219,14 @@ def test_a_fading_hero_lifts_the_next_section(app, client, csrf, admin, no_sync)
     assert "hero--lift" not in client.get("/admin/preview").data.decode()     # the screenshot rises instead
     client.patch(f"/api/v1/site/sections/{hero}", json={"screenshot": "", "lift": 0}, headers=h(csrf))
     assert "hero--lift" not in client.get("/admin/preview").data.decode()
+
+
+def test_the_floating_icons_can_ignore_the_pointer(app, client, csrf, admin, no_sync):
+    add(client, csrf, github_repo="me/a")
+    hero = next(x["id"] for x in client.get("/api/v1/site/sections").get_json()["sections"] if x["type"] == "hero")
+    client.patch(f"/api/v1/site/sections/{hero}", json={"orbit": True}, headers=h(csrf))
+    page = client.get("/admin/preview").data.decode()
+    assert 'class="orbit" aria-hidden="true" data-orbit' in page
+    client.patch(f"/api/v1/site/sections/{hero}", json={"orbit_pointer": "ignore"}, headers=h(csrf))
+    page = client.get("/admin/preview").data.decode()
+    assert 'class="orbit orbit--still"' in page and "data-orbit" not in page
