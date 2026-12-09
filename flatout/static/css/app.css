@@ -140,6 +140,15 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .iconbtn--danger:hover { background: rgb(220 70 60 / .12); color: var(--danger); }
 .iconbtn.is-busy svg { animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+/* A button at work: its busy label ("Syncing…") with a spinner before it. */
+.btn-busy { display: inline-flex; align-items: center; gap: 7px; }
+.btn-busy[hidden] { display: none; }
+.btn-busy::before, .spinner {
+  content: ""; display: inline-block; width: .95em; height: .95em; flex: none; border-radius: 50%;
+  border: 2px solid currentColor; border-right-color: transparent; opacity: .85;
+  animation: spin .7s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) { .btn-busy::before, .spinner { animation-duration: 2.4s; } }
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;

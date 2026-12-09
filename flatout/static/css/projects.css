@@ -36,6 +36,12 @@
 .chip--flatout { background: color-mix(in srgb, #2f5bea 14%, var(--surface)); color: color-mix(in srgb, #2f5bea 80%, var(--ink)); }
 .prow__status { font-size: 12px; color: var(--muted); max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prow__status.is-error { color: var(--danger); }
+#sync-state.is-syncing { display: inline-flex; align-items: center; gap: 8px; }
+.prow__status.is-syncing { display: inline-flex; align-items: center; gap: 6px; color: var(--accent, var(--ink)); }
+.prow__status.is-syncing::before {
+  content: ""; width: 11px; height: 11px; flex: none; border-radius: 50%;
+  border: 2px solid currentColor; border-right-color: transparent; animation: spin .7s linear infinite;
+}
 .prow__controls { display: flex; align-items: center; gap: 16px; }
 .prow__toggle { font-size: 13px; }
 .prow__buttons { display: flex; align-items: center; gap: 4px; }

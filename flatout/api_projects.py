@@ -45,9 +45,12 @@ def _queue(project_id: int | None = None, discover: bool = False) -> Job:
 @needs("read")
 def projects_list():
     rows = Project.query.order_by(Project.position, Project.id).all()
+    running = Job.query.filter(Job.kind == "sync", Job.project_id.is_(None),
+                               Job.status.in_(("queued", "running"))).order_by(Job.id).first()
     return jsonify(projects=[_project_json(p) for p in rows if not p.removed],
                    removed=[{"id": p.id, "name": projects.view(p)["name"], "github_repo": p.github_repo}
-                            for p in rows if p.removed])
+                            for p in rows if p.removed],
+                   sync=_job_json(running, with_log=False) if running else None)
 
 
 @bp.route("/projects/<int:project_id>")

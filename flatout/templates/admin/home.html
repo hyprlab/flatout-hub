@@ -47,7 +47,8 @@
       <p class="tile-big">Not yet</p>
       <p class="hint">The Hub checks GitHub and each project's site on a schedule, and at once on a webhook.</p>
       {%- endif %}
-      <div class="tile-actions"><button class="btn btn--ghost btn--xs" type="button" data-sync-all>Sync now</button></div>
+      <div class="tile-actions"><button class="btn btn--ghost btn--xs" type="button" data-sync-all
+        {%- if last_sync and last_sync.status in ('queued', 'running') %} data-job="{{ last_sync.id }}"{% endif %}><span class="btn-label">Sync now</span><span class="btn-busy" hidden>Syncing…</span></button></div>
     </section>
     {%- set errors = projects|selectattr('sync_error')|list %}
     <section class="panel tile">

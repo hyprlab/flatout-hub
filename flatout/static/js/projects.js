@@ -58,7 +58,11 @@
   }
 
   /* ————— Sync now (the Overview and this page) ————— */
-  // Queues a sync and follows it until it ends, then reloads what it shows.
+  var page = document.getElementById("projects-page");
+  var state = { projects: [], editing: null, syncingAll: false, following: {} };
+  var syncButtons = [].slice.call(document.querySelectorAll("[data-sync-all]"));
+
+  // Asks for a job until it ends, then hands it over (null if asking failed).
   function followJob(job, done) {
     call("GET", "/api/v1/jobs/" + job.id).then(function (data) {
       if (data.job.status === "queued" || data.job.status === "running") {
@@ -68,30 +72,50 @@
       }
     }, function (err) { F.toastError(err); done(null); });
   }
-  document.querySelectorAll("[data-sync-all]").forEach(function (btn) {
+  // A sync of everything, started here or elsewhere (the schedule, a
+  // webhook): the Sync now buttons and every row show it running.
+  function followSyncAll(job, mine) {
+    if (state.following[job.id]) return;
+    state.following[job.id] = true;
+    state.syncingAll = true;
+    syncButtons.forEach(function (b) { F.setBusy(b, true); });
+    syncState(true);
+    if (page) render();
+    followJob(job, function (done) {
+      delete state.following[job.id];
+      state.syncingAll = false;
+      syncButtons.forEach(function (b) { F.setBusy(b, false); });
+      syncState(false);
+      if (done && done.status === "failed") {
+        F.toast("The sync failed: " + done.log.split("\n").slice(-2, -1)[0], null, null, true);
+      }
+      if (page) loadProjects();
+      else if (done && done.status !== "failed" && mine) F.reloadWith("Synced.");
+    });
+  }
+  function syncState(on) {
+    var box = document.getElementById("sync-state");
+    if (!box) return;
+    box.textContent = "";
+    if (on) box.append(el("span", { class: "spinner", "aria-hidden": "true" }), "Syncing every project and looking for new ones…");
+    box.classList.toggle("is-syncing", on);
+  }
+  syncButtons.forEach(function (btn) {
     btn.addEventListener("click", function () {
       F.setBusy(btn, true);
-      call("POST", "/api/v1/sync").then(function (data) {
-        followJob(data.job, function (job) {
-          F.setBusy(btn, false);
-          if (!job) return;
-          if (job.status === "failed") F.toast("The sync failed: " + job.log.split("\n").slice(-2, -1)[0], null, null, true);
-          else if (page) { F.toast("Synced."); loadProjects(); }
-          else F.reloadWith("Synced.");
-        });
-      }, function (err) { F.setBusy(btn, false); F.toastError(err); });
+      call("POST", "/api/v1/sync").then(function (data) { followSyncAll(data.job, true); },
+                                         function (err) { F.setBusy(btn, false); F.toastError(err); });
     });
+    if (btn.dataset.job) followSyncAll({ id: btn.dataset.job }, false);
   });
 
-  var page = document.getElementById("projects-page");
   if (!page) return;
 
   /* ————— The list ————— */
   var rows = document.getElementById("project-rows");
-  var state = { projects: [], editing: null };
 
   function iconOf(p) {
-    if (p.icon) return el("img", { class: "prow__icon", src: p.icon, alt: "", width: 44, height: 44, loading: "lazy" });
+    if (p.icon) return el("img", { class: "prow__icon" + (p.icon_round ? " p-round" : ""), src: p.icon, alt: "", width: 44, height: 44, loading: "lazy" });
     var letter = el("span", { class: "prow__icon prow__icon--letter", text: (p.name || "?").charAt(0).toUpperCase() });
     letter.style.background = p.color;
     return letter;
@@ -119,8 +143,10 @@
     return el("label", { class: "check prow__toggle" }, [input, el("span", { text: label })]);
   }
   function row(p) {
-    var status = p.sync_error ? el("span", { class: "prow__status is-error", title: p.sync_error, text: p.sync_error })
-                              : el("span", { class: "prow__status", text: p.synced_at ? "Synced " + ago(p.synced_at) : "Waiting for its first sync" });
+    var busy = syncing(p);
+    var status = busy ? el("span", { class: "prow__status is-syncing", role: "status", text: "Syncing…" })
+               : p.sync_error ? el("span", { class: "prow__status is-error", title: p.sync_error, text: p.sync_error })
+               : el("span", { class: "prow__status", text: p.synced_at ? "Synced " + ago(p.synced_at) : "Waiting for its first sync" });
     var li = el("li", { class: "prow", draggable: "true", "data-id": p.id }, [
       el("span", { class: "prow__grip", "aria-hidden": "true", title: "Drag to reorder" }),
       iconOf(p),
@@ -137,8 +163,9 @@
         toggle(p, "featured", "Featured"),
         el("div", { class: "prow__buttons" }, [
           el("button", { class: "btn btn--ghost btn--xs", type: "button", text: "Edit", onclick: function () { openEdit(p); } }),
-          el("button", { class: "iconbtn iconbtn--sm", type: "button", title: "Sync this project", "aria-label": "Sync " + p.name,
-                         onclick: function (e) { syncOne(p, e.currentTarget); } },
+          el("button", { class: "iconbtn iconbtn--sm" + (busy ? " is-spinning" : ""), type: "button", disabled: busy,
+                         title: "Sync this project", "aria-label": "Sync " + p.name,
+                         onclick: function () { syncOne(p); } },
              [svg("M20 12a8 8 0 1 1-2.3-5.6M20 4v4.5h-4.5")]),
           el("button", { class: "iconbtn iconbtn--sm", type: "button", title: "Remove from the Hub", "aria-label": "Remove " + p.name,
                          onclick: function () { remove(p); } },
@@ -177,15 +204,30 @@
   function loadProjects() {
     return call("GET", "/api/v1/projects").then(function (data) {
       state.projects = data.projects;
+      if (data.sync) followSyncAll(data.sync, false);
       render();
       renderRemoved(data.removed);
+      followRows();
     }, F.toastError);
   }
-  function syncOne(p, btn) {
-    btn.classList.add("is-spinning");
+  function syncing(p) {
+    return state.syncingAll || !!(p.job && (p.job.status === "queued" || p.job.status === "running"));
+  }
+  // Follows each project's own sync that is running, then shows its result.
+  function followRows() {
+    state.projects.forEach(function (p) {
+      if (!p.job || state.following[p.job.id] || !(p.job.status === "queued" || p.job.status === "running")) return;
+      state.following[p.job.id] = true;
+      followJob(p.job, function () { delete state.following[p.job.id]; loadProjects(); });
+    });
+  }
+  function syncOne(p) {
+    p.job = { status: "queued" };
+    render();
     call("POST", "/api/v1/projects/" + p.id + "/sync").then(function (data) {
-      followJob(data.job, function () { btn.classList.remove("is-spinning"); loadProjects(); });
-    }, function (err) { btn.classList.remove("is-spinning"); F.toastError(err); });
+      p.job = data.job;
+      followRows();
+    }, function (err) { p.job = null; render(); F.toastError(err); });
   }
   function remove(p) {
     call("DELETE", "/api/v1/projects/" + p.id).then(function () {
