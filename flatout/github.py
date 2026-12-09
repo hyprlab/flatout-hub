@@ -103,6 +103,11 @@ def releases(full_name: str, etags: dict) -> list[dict]:
     return out[:RELEASES_KEPT]
 
 
+# Raised when what readme() stores changes, so the next sync fetches every
+# README again rather than keep the old shape behind an unchanged ETag.
+README_FORMAT = 2
+
+
 def readme(full_name: str, branch: str, etags: dict) -> dict:
     """The README as GitHub renders it, cleaned for the project page, and
     the pictures it opens with: projects often start their README with
@@ -116,7 +121,21 @@ def readme(full_name: str, branch: str, etags: dict) -> dict:
                   lambda m: f'{m.group(1)}https://github.com/{full_name}/blob/{branch}/{m.group(2).lstrip("./")}"',
                   html)
     icon, shot = _pictures(html)
-    return {"html": _body(html), "icon": icon, "screenshot": shot}
+    return {"html": _body(_code_languages(html)), "icon": icon, "screenshot": shot, "format": README_FORMAT}
+
+
+_HIGHLIGHT = re.compile(r'(<div class="highlight highlight-(?:source|text)-([a-z0-9+#.-]+)[^"]*"[^>]*>\s*<pre)[^>]*>(.*?)</pre>',
+                        re.S)
+
+
+def _code_languages(html: str) -> str:
+    """GitHub names a code block's language on the box around it
+    (highlight-source-yaml); keep it on the block itself, as
+    <code class="language-yaml">, where the site's coloring looks for it."""
+    def keep(m):
+        lang = "shell" if m.group(2).startswith("shell") else m.group(2)        # shell-session too
+        return f'{m.group(1)}><code class="language-{lang}">{m.group(3)}</code></pre>'
+    return _HIGHLIGHT.sub(keep, html)
 
 
 def _pictures(html: str) -> tuple[str, str]:

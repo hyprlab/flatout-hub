@@ -284,3 +284,31 @@ def test_the_chooser_lists_a_projects_pictures(app, client, csrf, admin, sources
         raise fetch.FetchError("rate limited", 403)
     monkeypatch.setattr(github, "images", limited)
     assert "rate limit" in client.get(f"/api/v1/projects/{p['id']}/images").get_json()["error"]
+
+
+def test_a_readme_keeps_its_code_blocks_languages():
+    from flatout.github import _body, _code_languages
+    html = ('<h2>Install</h2><div class="highlight highlight-source-yaml notranslate" dir="auto"><pre>'
+            '<span class="pl-ent">services</span>: {}</pre><div class="zeroclipboard-container"></div></div>'
+            '<div class="highlight highlight-text-shell-session"><pre>$ make</pre></div><pre>plain</pre>')
+    out = _body(_code_languages(html))
+    assert '<pre><code class="language-yaml">services: {}</code></pre>' in out
+    assert '<pre><code class="language-shell">$ make</code></pre>' in out and "<pre>plain</pre>" in out
+
+
+def test_a_readme_in_an_older_shape_is_fetched_again(monkeypatch):
+    from flatout import github, sync
+    seen = {}
+    monkeypatch.setattr(github, "repo", lambda repo, etags: {"default_branch": "main"})
+    monkeypatch.setattr(github, "releases", lambda repo, etags: [])
+    def readme(repo, branch, etags):
+        seen["etag"] = etags.get(f"{github.API}/repos/{repo}/readme")
+        return {"html": "", "icon": "", "screenshot": "", "format": github.README_FORMAT}
+    monkeypatch.setattr(github, "readme", readme)
+    monkeypatch.setattr(sync, "_tree_icon_part", lambda *a: None)
+    synced, etags = {"readme": {"html": "old"}}, {f"{github.API}/repos/me/a/readme": '"abc"'}
+    sync._github_part("me/a", synced, etags, [])
+    assert seen["etag"] is None                                   # asked afresh
+    etags[f"{github.API}/repos/me/a/readme"] = '"def"'
+    sync._github_part("me/a", synced, etags, [])
+    assert seen["etag"] == '"def"'                                # the new shape is kept with its ETag

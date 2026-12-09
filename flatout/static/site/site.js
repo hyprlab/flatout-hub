@@ -484,6 +484,7 @@
     if (lang && lang !== "text" && lang !== "plain") code.innerHTML = color(code.textContent, lang.toLowerCase());
   });
   on(".prose pre", function (pre) {
+    if (pre.parentNode.classList.contains("code-block")) return;      // done already
     var btn = document.createElement("button");
     btn.type = "button";
     btn.className = "code-btn";
@@ -497,7 +498,13 @@
       }
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () {});
     });
-    pre.appendChild(btn);
+    // The button sits in a box around the block, so it stays in the corner
+    // while a long line scrolls under it.
+    var box = document.createElement("div");
+    box.className = "code-block";
+    pre.parentNode.insertBefore(box, pre);
+    box.appendChild(pre);
+    box.appendChild(btn);
   });
 
   /* ————— The cookie notice ————— */

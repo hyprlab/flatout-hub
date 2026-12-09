@@ -12,6 +12,7 @@ All notable changes to Flatout Hub are documented here. The format follows
 - The site's icon can show beside its name in the header, at a size you choose.
 - A cookie notice: a banner with Accept and Decline and a link to the privacy policy, across the bottom or in a corner, with a Cookie settings link in the footer to change the answer.
 - A text section can show a photo above its title, such as a portrait in an about section.
+- Design > Code boxes: colors for README code blocks in light and dark (background, text, border, and comments, strings, numbers, keys and keywords). Blocks are colored by the language the README names, and each has a Copy button in its corner.
 - Bluesky and Reddit icons for buttons and header links.
 - The menu on phones and tablets drops down the way the Projects menu opens, its rows lined up with the site's name.
 - A GitHub button on each showcase card, and a switch to stop the cards tilting toward the pointer.

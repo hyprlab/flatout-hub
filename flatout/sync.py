@@ -73,6 +73,8 @@ def sync_project(p: Project, lines: list) -> None:
 
 
 def _github_part(repo: str, synced: dict, etags: dict, errors: list) -> None:
+    if (synced.get("readme") or {}).get("format") != github.README_FORMAT:
+        etags.pop(f"{github.API}/repos/{repo}/readme", None)      # fetch it again in the new shape
     steps = (("github", lambda: github.repo(repo, etags)),
              ("releases", lambda: github.releases(repo, etags)),
              ("readme", lambda: github.readme(repo, synced.get("github", {}).get("default_branch", "main"), etags)))

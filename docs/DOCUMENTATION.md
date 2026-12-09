@@ -198,6 +198,12 @@ description for screen readers.
 screen**, the whole page widens with a wide screen, taking nine tenths of
 it, up to the widest width set there.
 
+**Design > Code boxes** colors the code blocks of a project's README, for
+light and dark separately: the background, the text and the border, and the
+colors of comments, strings, numbers, keys and keywords. A block whose
+language the README names (```` ```yaml ````) is colored by it; each has a
+**Copy** button in its corner.
+
 **Content > Header** has the same **Width**, which sets how far apart the
 site's name and the menu sit; **Show the icon beside the name**, with its
 size, for the icon set under Images; and the **Projects menu**, a button that unfolds into a

@@ -838,14 +838,45 @@ html:has(.nav--hero) { scroll-padding-top: 72px; }
   padding: 1px 6px;
   font-size: .9em;
 }
+/* Code boxes: the theme's code colors (Design > Code boxes), a copy button
+   the script adds in the box's corner, and light coloring by the language the
+   block names (```yaml). */
+.code-block { position: relative; margin: 1em 0; }
+.code-block > pre { margin: 0; }
 .prose pre {
-  background: var(--bg-tint);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 16px 18px;
+  background: var(--code-bg);
+  color: var(--code-fg);
+  border: 1px solid var(--code-line, color-mix(in srgb, var(--code-fg) 12%, transparent));
+  border-radius: calc(var(--radius) * .7);
+  padding: 18px 20px;
+  font-size: .88rem;
+  line-height: 1.65;
   overflow-x: auto;
 }
-.prose pre code { background: none; border: none; padding: 0; }
+.prose pre code {
+  background: none; border: none; padding: 0; color: inherit; font-size: 1em;
+  font-family: ui-monospace, "SFMono-Regular", "JetBrains Mono", "DejaVu Sans Mono", monospace;
+}
+.code-btn {
+  position: absolute; top: 10px; right: 10px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--code-fg) 22%, transparent);
+  background: color-mix(in srgb, var(--code-bg) 88%, var(--code-fg));
+  color: var(--code-fg);
+  font: 600 .74rem/1 var(--font-body);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity .15s ease, background-color .15s ease;
+}
+.code-btn:hover { background: color-mix(in srgb, var(--code-bg) 78%, var(--code-fg)); }
+.code-block:hover .code-btn, .code-btn:focus-visible, .code-btn.is-copied { opacity: 1; }
+@media (hover: none) { .code-btn { opacity: 1; } }
+.tok-c { color: var(--tok-comment); font-style: italic; }
+.tok-s { color: var(--tok-string); }
+.tok-n { color: var(--tok-number); }
+.tok-p { color: var(--tok-property); }
+.tok-k { color: var(--tok-keyword); }
 .prose hr { border: none; border-top: 1px solid var(--line); margin: 32px 0; }
 .prose blockquote {
   margin: 18px 0;

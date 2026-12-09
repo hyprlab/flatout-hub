@@ -427,7 +427,9 @@ COLOR_VARS = {
     "hero": "--hero-bg", "hero_text": "--hero-ink", "band": "--band-bg", "band_text": "--band-ink",
     "background": "--bg", "background_alt": "--bg-tint", "hover": "--hover", "chosen": "--chosen", "section_alt": "--tint-strong",
     "surface": "--surface", "text": "--ink", "text_muted": "--ink-soft", "border": "--line", "card_hover": "--card-hover-line",
-    "code": "--code-bg", "code_text": "--code-fg",
+    "code": "--code-bg", "code_text": "--code-fg", "code_border": "--code-line",
+    "code_comment": "--tok-comment", "code_string": "--tok-string", "code_number": "--tok-number",
+    "code_property": "--tok-property", "code_keyword": "--tok-keyword",
     "secondary": "--secondary", "secondary_text": "--secondary-ink", "secondary_border": "--secondary-line",
     "badge": "--badge", "badge_text": "--badge-ink",
     "hero_pill": "--hero-pill", "hero_pill_text": "--hero-pill-ink", "hero_pill_border": "--hero-pill-line",
@@ -537,7 +539,9 @@ def theme_css(theme: dict) -> str:
         f"--font-size: {theme['font_size']}px; --heading-weight: {theme['heading_weight']}; "
         f"--radius: {theme['radius']}px; --maxw: {maxw}; {palette}"
     )
-    light, dark = colors(theme["light"]), colors(theme["dark"])
+    # A color the site hasn't saved yet (one added since) takes its default.
+    light = colors({**site_schema.LIGHT, **theme["light"]})
+    dark = colors({**site_schema.DARK, **theme["dark"]})
     # data-theme is always set by the head script; the media query covers a
     # visitor with scripts off, who still gets dark when the system is dark.
     # The owner's own CSS comes last, so it can override the theme. It sits

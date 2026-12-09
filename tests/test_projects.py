@@ -289,3 +289,16 @@ def test_a_text_section_can_show_a_photo(app, client, csrf, admin, no_sync):
     assert 'src="https://example.org/me.jpg" alt="Me"' in page and "--photo: 200px" in page
     assert client.patch(f"/api/v1/site/sections/{sid}", json={"photo_size": 900},
                         headers=h(csrf)).status_code == 422
+
+
+def test_code_boxes_take_their_colors_from_the_theme(app, client, csrf, admin, no_sync):
+    page = client.get("/admin/preview").data.decode()
+    assert "--code-line: #3d334c" in page and "--tok-string: #69cfa4" in page      # the defaults
+    client.patch("/api/v1/site", json={"theme": {"light": {"code": "#ffffff", "code_text": "#111111",
+                                                           "code_border": "#dddddd", "code_keyword": "#aa00aa"}}},
+                 headers=h(csrf))
+    page = client.get("/admin/preview").data.decode()
+    assert "--code-bg: #ffffff" in page and "--code-fg: #111111" in page
+    assert "--code-line: #dddddd" in page and "--tok-keyword: #aa00aa" in page
+    assert client.patch("/api/v1/site", json={"theme": {"dark": {"code_comment": "grey"}}},
+                        headers=h(csrf)).status_code == 422
