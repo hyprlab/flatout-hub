@@ -136,3 +136,28 @@
 .chooser-tile__size:empty { display: none; }
 @keyframes tile-in { from { opacity: 0; transform: translateY(6px) scale(.98); } }
 @media (prefers-reduced-motion: reduce) { .chooser-tile { animation: none; } }
+
+/* ————— The edit dialog's save bar ————— */
+/* Pinned to the bottom of the dialog's scroll from the first change until it
+   is saved or discarded. */
+.modal-head__actions { display: flex; align-items: center; gap: 8px; }
+.save-bar {
+  position: sticky; bottom: 0; z-index: 2; align-self: stretch;
+  display: flex; align-items: center; gap: 8px;
+  margin: 4px -20px 0; padding: 12px 20px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  box-shadow: 0 -10px 24px -18px rgba(0, 0, 0, .35);
+  animation: save-bar-in .22s cubic-bezier(.2, .9, .3, 1.1) both;
+}
+.save-bar[hidden] { display: none; }
+.save-bar__text { flex: 1; min-width: 0; font-size: 13px; font-weight: 650; color: var(--ink); }
+.save-bar__text .form-error { margin: 4px 0 0; font-weight: 500; }
+.save-bar.is-nudged { animation: save-bar-nudge .4s ease both; }
+.save-bar.is-nudged .save-bar__text > span { color: var(--danger, #c0392b); }
+@keyframes save-bar-in { from { transform: translateY(100%); opacity: 0; } }
+@keyframes save-bar-nudge {
+  20% { transform: translateX(-6px); } 40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); } 80% { transform: translateX(3px); }
+}
+@media (prefers-reduced-motion: reduce) { .save-bar, .save-bar.is-nudged { animation: none; } }

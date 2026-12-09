@@ -93,7 +93,10 @@ project's repository, the likeliest first, with a filter by name and an
 upload; `GET /api/v1/projects/{id}/images?for=icon` (or `screenshot`,
 `screenshot_dark`) gives the same list. The same window sets the project's
 address on the site (`/hylki`), its repository and site, and where its buttons
-go: its page here, its own site, its repository, or another address.
+go: its page here, its own site, its repository, or another address. Nothing
+is kept until **Save**: from the first change, a bar at the bottom of the
+window says there are unsaved changes and offers **Discard** and **Save**,
+and the window won't close until one of them is chosen.
 
 A project taken off with the bin button is kept as removed, so the automatic
 import doesn't bring it back; **Bring back** under Removed projects undoes it.

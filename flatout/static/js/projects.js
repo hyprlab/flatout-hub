@@ -308,7 +308,10 @@
                        onclick: function () { openChooser(p, f, input); } })])];
     }
     var reset = el("button", { class: "link hint", type: "button", text: "Follow the sources",
-                               onclick: function () { input.value = ""; reset.hidden = true; } });
+                               onclick: function () {
+                                 input.value = ""; reset.hidden = true;
+                                 input.dispatchEvent(new Event("input", { bubbles: true }));
+                               } });
     reset.hidden = !value;
     input.addEventListener("input", function () { reset.hidden = !input.value; });
     return el("label", { class: "field" + (f[3] ? " settings-grid__wide" : "") },
@@ -332,8 +335,45 @@
     syncLinkField();
     showError("edit-error", null);
     document.getElementById("ed-log").textContent = p.sync_error || (p.synced_at ? "Synced " + ago(p.synced_at) + " without a problem." : "Not synced yet.");
-    F.openDialog("edit-modal");
+    editSaved = editState();
+    checkDirty();
+    if (!editModal.open) F.openDialog("edit-modal");
   }
+
+  /* ————— Saving it: a bar that appears with the first change ————— */
+  // Every field's value, to tell an edited form from the one opened. Closing
+  // the dialog with changes in it keeps it open and points at the bar instead,
+  // so a change is never lost by the close button, Escape or a click outside.
+  var editModal = document.getElementById("edit-modal");
+  var saveBar = document.getElementById("ed-savebar");
+  var saveState = document.getElementById("ed-save-state");
+  var editSaved = "";
+  function editState() {
+    var values = ["ed-slug", "ed-link", "ed-link-url", "ed-repo", "ed-site"].map(function (id) {
+      return document.getElementById(id).value.trim();
+    });
+    editForm.querySelectorAll("[data-key]").forEach(function (input) { values.push(input.value.trim()); });
+    return JSON.stringify(values);
+  }
+  function isDirty() { return editModal.open && editState() !== editSaved; }
+  function checkDirty() {
+    var dirty = editState() !== editSaved;
+    saveBar.hidden = !dirty;
+    saveBar.classList.remove("is-nudged");
+    if (dirty) saveState.textContent = "Unsaved changes";
+    else showError("edit-error", null);
+  }
+  editForm.addEventListener("input", checkDirty);
+  editForm.addEventListener("change", checkDirty);
+  document.getElementById("ed-discard").addEventListener("click", function () { openEdit(state.editing); });
+  editModal.guardClose = function () {
+    if (!isDirty()) return false;
+    saveState.textContent = "Save or discard your changes first";
+    saveBar.classList.remove("is-nudged");
+    void saveBar.offsetWidth;            // restart the nudge
+    saveBar.classList.add("is-nudged");
+    return true;
+  };
   /* ————— Choosing a picture: what the sources offer and the repository's files ————— */
   var chooser = document.getElementById("chooser-modal");
   var chooserBody = document.getElementById("chooser-body");
@@ -451,7 +491,8 @@
 
   editForm.addEventListener("submit", function (e) {
     e.preventDefault();
-    var p = state.editing, overrides = {};
+    var p = state.editing, overrides = {}, btn = document.getElementById("ed-save");
+    F.setBusy(btn, true);
     editForm.querySelectorAll("[data-key]").forEach(function (input) { overrides[input.getAttribute("data-key")] = input.value.trim(); });
     call("PATCH", "/api/v1/projects/" + p.id, {
       slug: document.getElementById("ed-slug").value.trim(),
@@ -460,10 +501,18 @@
       github_repo: document.getElementById("ed-repo").value.trim(),
       site_url: document.getElementById("ed-site").value.trim(),
       overrides: overrides
-    }).then(function () {
-      F.closeDialog(document.getElementById("edit-modal"));
+    }).then(function (data) {
+      F.setBusy(btn, false);
+      editSaved = editState();
+      checkDirty();
+      F.closeDialog(editModal);
+      F.toast(((data && data.project && data.project.name) || p.name) + " saved.");
       loadProjects();
-    }, function (err) { showError("edit-error", err); });
+    }, function (err) {
+      F.setBusy(btn, false);
+      saveState.textContent = "Not saved";
+      showError("edit-error", err);
+    });
   });
 
   /* ————— Adding one ————— */

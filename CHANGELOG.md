@@ -34,6 +34,10 @@ All notable changes to Flatout Hub are documented here. The format follows
 - The projects as JSON at `/api/v1/public/projects`, for other sites; a Flatout site uses it for its own More projects menu.
 - API endpoints and MCP tools to add, change, order, sync and remove projects, and to change the GitHub settings.
 
+### Fixed
+
+- A project's Edit window no longer drops changes when it's closed: a bar at its bottom appears with the first change, with Discard and Save, and the window stays open until one is chosen.
+
 ### Removed
 
 - Everything Flatout does as a package repository: Flatpak, RPM, DEB, AppImage, macOS and Windows releases, signing keys, install dialogs and guides, install numbers and the documentation pages.

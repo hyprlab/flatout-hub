@@ -85,7 +85,10 @@
 <dialog class="modal modal--wide" id="edit-modal" aria-labelledby="edit-title">
   <div class="modal-head">
     <h3 id="edit-title">Edit</h3>
-    <button class="iconbtn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <div class="modal-head__actions">
+      <a class="btn btn--ghost btn--xs" id="ed-view" href="#" target="_blank" rel="noopener">View its page</a>
+      <button class="iconbtn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
   </div>
   <div class="modal-body">
     <form id="edit-form" class="stack" autocomplete="off">
@@ -110,10 +113,15 @@
       <p class="hint">Each field follows the project's sources until you write in it; clear it to hand it back.
         The grey text is what the sources say now.</p>
       <div class="settings-grid" id="ed-overrides"></div>
-      <p class="form-error" id="edit-error" hidden></p>
-      <div class="row-actions">
-        <button class="btn btn--primary" type="submit">Save</button>
-        <a class="btn btn--ghost" id="ed-view" href="#" target="_blank" rel="noopener">View its page</a>
+      {#- Shown from the first change until it is saved or discarded, pinned
+          to the bottom of the dialog so it is always in reach. #}
+      <div class="save-bar" id="ed-savebar" hidden>
+        <div class="save-bar__text">
+          <span id="ed-save-state">Unsaved changes</span>
+          <p class="form-error" id="edit-error" hidden></p>
+        </div>
+        <button class="btn btn--ghost btn--xs" type="button" id="ed-discard">Discard</button>
+        <button class="btn btn--primary btn--xs" type="submit" id="ed-save"><span class="btn-label">Save</span><span class="btn-busy" hidden>Saving…</span></button>
       </div>
     </form>
     <details class="sync-log"><summary class="hint">Last sync</summary><pre id="ed-log"></pre></details>

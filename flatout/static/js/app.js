@@ -214,6 +214,9 @@
   var SHEET_EXIT_MS = 300;   // keep in step with the sheet-out animation
   var sheetExitTimer = null;
   function closeDialog(dialog, then) {
+    // A dialog can hold itself open (dialog.guardClose returns true), as an
+    // editor with unsaved changes does to point at its Save button instead.
+    if (dialog.guardClose && dialog.guardClose()) return;
     if (dialog.id !== "sheet" || prefersReducedMotion()) {
       dialog.close();
       if (then) then();
@@ -257,6 +260,9 @@
     onBackdropClick(dialog, function () { closeDialog(dialog); });
     dialog.querySelectorAll("[data-close]").forEach(function (btn) {
       btn.addEventListener("click", function () { closeDialog(dialog); });
+    });
+    dialog.addEventListener("cancel", function (e) {     // Escape, on a dialog holding itself open
+      if (dialog.id !== "sheet" && dialog.guardClose && dialog.guardClose()) e.preventDefault();
     });
     if (dialog.id === "sheet") {
       dialog.addEventListener("cancel", function (e) {   // Escape
