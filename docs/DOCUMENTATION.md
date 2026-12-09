@@ -286,6 +286,9 @@ A post looks as it did in Ghost's Source theme: the tag, the
 title, the byline beside it on a wide screen, the feature image, the content,
 and three more posts under the same tag. Each has its sharing tags, Article
 structured data and its code injection, and is listed in the sitemap.
+A click on a picture, the feature image included, opens it over the page,
+where another click shows it at full size; the arrows step through a gallery
+or pictures placed one after another. A picture that is a link stays a link.
 Scripts in a post (an HTML card, its code injection) run, as they do on a
 Ghost site: anyone who can write posts is trusted with that. The search
 button in the header, or `/` or Ctrl+K, looks through the projects shown on the

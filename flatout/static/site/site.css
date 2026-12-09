@@ -884,7 +884,8 @@ html:has(.nav) { scroll-padding-top: 80px; }
 }
 
 /* ----------------------------- lightbox ------------------------- */
-/* Every screenshot marked [data-zoom] opens here at full size. A click on
+/* Every screenshot marked [data-zoom], and every picture in a post (site.js
+   marks them), opens here at full size. A click on
    the image (or the magnifier) switches between fit-to-screen and 1:1,
    where the stage scrolls — drag with the mouse, or scroll/pinch on a
    touchpad or phone — so the app's small print can actually be read. */
@@ -926,7 +927,9 @@ html:has(.nav) { scroll-padding-top: 80px; }
   width: auto;
   height: auto;
   border-radius: 10px;
-  box-shadow: 0 30px 80px rgba(0,0,0,.45);
+  /* Follows the picture's own outline: a window's screenshot often has a
+     transparent margin, which a box shadow would draw a panel around. */
+  filter: drop-shadow(0 20px 32px rgba(0,0,0,.4));
   animation: modal-pop .2s ease;
 }
 .lightbox.is-zoomable .lightbox__img { cursor: zoom-in; }
@@ -935,6 +938,7 @@ html:has(.nav) { scroll-padding-top: 80px; }
   max-height: none;
   width: var(--lightbox-zoom-w, auto);
   cursor: zoom-out;
+  filter: none;
   animation: none;
 }
 .lightbox.is-panning .lightbox__img { cursor: grabbing; }
@@ -965,6 +969,11 @@ html:has(.nav) { scroll-padding-top: 80px; }
 .lightbox.is-zoomed .lightbox__btn--zoom .lightbox__icon--in { display: none; }
 .lightbox.is-zoomed .lightbox__btn--zoom .lightbox__icon--out { display: block; }
 .lightbox:not(.is-zoomable) .lightbox__btn--zoom { display: none; }
+/* Through a gallery's pictures; out of the way while one is zoomed. */
+.lightbox__step { position: absolute; top: 50%; z-index: 2; margin-top: -20px; }
+.lightbox__step--prev { left: 16px; }
+.lightbox__step--next { right: 16px; }
+.lightbox:not(.has-set) .lightbox__step, .lightbox.is-zoomed .lightbox__step { display: none; }
 
 /* Listed first: the display below would otherwise beat the UA [hidden] rule. */
 .lightbox__caption[hidden] { display: none; }

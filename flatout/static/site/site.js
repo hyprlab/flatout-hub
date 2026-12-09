@@ -1,8 +1,8 @@
 /* The public site. No dependencies, no build step.
  *
  * Sections, in order: the theme switch, the header that trims as the page
- * scrolls, the hero screenshot's tilt, scroll reveals, the screenshot
- * lightbox, copy buttons, and the projects menus. Each guards on the
+ * scrolls, the hero screenshot's tilt, scroll reveals, the lightbox for
+ * screenshots and a post's pictures, copy buttons, and the projects menus. Each guards on the
  * elements it needs. The project surfaces' motion is in hub.js.
  *
  * The editor's preview patches each change into the page instead of
@@ -236,9 +236,12 @@
     });
   })();
 
-  /* ————— Screenshot lightbox ————— */
+  /* ————— Lightbox ————— */
   // Any [data-zoom] image opens full size; a click on it (or the magnifier)
-  // toggles 1:1, where the stage scrolls so small print is readable.
+  // toggles 1:1, where the stage scrolls so small print is readable. So does
+  // every picture in a post, except one that is a link or part of a card such
+  // as a bookmark. Pictures in a gallery, and image cards with nothing between
+  // them, are a set to step through, as on a Ghost site.
   (function () {
     var box = document.getElementById("lightbox");
     if (!box) return;
@@ -246,8 +249,25 @@
     var img = box.querySelector(".lightbox__img");
     var caption = box.querySelector(".lightbox__caption");
     var zoomBtn = box.querySelector("[data-lightbox-zoom]");
-    var lastFocus = null, drag = null, dragged = false;
+    var steps = box.querySelectorAll("[data-lightbox-step]");
+    var lastFocus = null, drag = null, dragged = false, set = [], at = 0;
+    var PICTURES = ".kg-image-card, .kg-gallery-card";
 
+    function setOf(el) {
+      var first = el.closest(PICTURES);
+      if (!first || !el.closest(".gh-content")) return [el];
+      var found = [], card;
+      while (first.previousElementSibling && first.previousElementSibling.matches(PICTURES)) first = first.previousElementSibling;
+      for (card = first; card && card.matches(PICTURES); card = card.nextElementSibling) {
+        found.push.apply(found, card.querySelectorAll("img[data-zoom]"));
+      }
+      return found;
+    }
+    function step(by) {
+      if (set.length < 2) return;
+      at = (at + by + set.length) % set.length;
+      show(set[at]);
+    }
     function zoomed() { return box.classList.contains("is-zoomed"); }
     function measure() {
       var fits = img.naturalWidth && img.naturalWidth > img.clientWidth + 8;
@@ -268,6 +288,15 @@
     }
     function open(el) {
       lastFocus = document.activeElement;
+      set = setOf(el);
+      at = set.indexOf(el);
+      box.classList.toggle("has-set", set.length > 1);
+      box.hidden = false;
+      document.body.style.overflow = "hidden";
+      show(el);
+      box.focus();
+    }
+    function show(el) {
       var fig = el.closest("figure");
       var cap = fig && fig.querySelector("figcaption");
       var text = cap ? cap.textContent.replace(/\s+/g, " ").trim() : "";
@@ -277,19 +306,20 @@
       caption.firstElementChild.textContent = text;
       caption.hidden = !text;
       box.classList.toggle("has-caption", !!text);
-      box.hidden = false;
-      document.body.style.overflow = "hidden";
+      zoomBtn.setAttribute("aria-label", "Zoom in");
       stage.scrollTop = 0; stage.scrollLeft = 0;
       if (img.complete) measure();
-      box.focus();
     }
     function close() {
       box.hidden = true;
-      box.classList.remove("is-zoomed", "is-zoomable", "is-panning", "has-caption");
+      box.classList.remove("is-zoomed", "is-zoomable", "is-panning", "has-caption", "has-set");
       document.body.style.overflow = "";
       img.removeAttribute("src");
       if (lastFocus && lastFocus.focus) lastFocus.focus();
     }
+    on(".gh-article-image img, .gh-content img", function (el) {
+      if (!el.closest("a, button, .kg-card:not(.kg-image-card):not(.kg-gallery-card)")) el.setAttribute("data-zoom", "");
+    });
     on("[data-zoom]", function (el) {
       el.setAttribute("role", "button");
       el.setAttribute("tabindex", "0");
@@ -331,7 +361,16 @@
     });
     stage.addEventListener("click", function (e) { if (e.target === stage) close(); });
     box.querySelectorAll("[data-lightbox-close]").forEach(function (el) { el.addEventListener("click", close); });
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !box.hidden) close(); });
+    steps.forEach(function (b) {
+      b.addEventListener("click", function () { step(Number(b.getAttribute("data-lightbox-step"))); });
+    });
+    document.addEventListener("keydown", function (e) {
+      if (box.hidden) return;
+      if (e.key === "Escape") close();
+      // Zoomed in, the arrows scroll the picture.
+      else if (!zoomed() && e.key === "ArrowLeft") step(-1);
+      else if (!zoomed() && e.key === "ArrowRight") step(1);
+    });
   })();
 
   /* ————— Copy buttons ————— */

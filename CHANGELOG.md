@@ -9,6 +9,7 @@ All notable changes to Flatout Hub are documented here. The format follows
 ### Added
 
 - A blog, written in Ghost's own editor: posts and pages with every card, Markdown shortcuts, snippets, tags, authors, a feature image, autosaved drafts, scheduling, history, code injection, and search and social settings. On the site, posts keep Ghost's addresses, with the blog, tag and author archives, RSS, and a look after Ghost's Source theme.
+- Pictures in a post open over the page and zoom to full size, with arrows through a gallery.
 - A search of the site, from the header or with `/` or Ctrl+K: apps with their icons, and posts with their picture and date.
 - The header stays at the top and trims as the page scrolls on every page, not only those with a hero.
 - A page for the whole blog at `/blog`, laid out like a Ghost home: every recent post, then posts by topic, with a Blog link in the header. Content > Blog page chooses the topics.
