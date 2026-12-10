@@ -828,6 +828,8 @@ DOCUMENT = group("Site", {
         "icon_size": integer("Icon size (px)", 40, 16, 72,
                              help="The same on every screen; it shrinks with the name as the header trims on "
                                   "scrolling."),
+        "icon_gap": integer("Space between the icon and the name (px)", 12, 0, 40,
+                            help="An icon with empty space around it, inside its picture, needs less."),
         "width": select("Width", WIDTH_CHOICES, "page",
                         help="How far apart the name and the menu sit. Edge to edge keeps a small margin at the "
                              "sides of the screen."),

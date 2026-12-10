@@ -271,10 +271,11 @@ def test_the_header_can_show_the_icon(app, client, csrf, admin, no_sync):
     page = client.get("/admin/preview").data.decode()
     assert "nav__brand-icon" not in page
     client.patch("/api/v1/site", json={"images": {"icon": "https://example.org/icon.png"},
-                                       "nav": {"show_icon": True, "icon_size": 56}}, headers=h(csrf))
+                                       "nav": {"show_icon": True, "icon_size": 56, "icon_gap": 4}}, headers=h(csrf))
     page = client.get("/admin/preview").data.decode()
     assert 'class="brand__icon nav__brand-icon" src="https://example.org/icon.png"' in page
     assert "--brand-icon: 56px" in page
+    assert 'style="gap: 4px"' in page
     assert client.patch("/api/v1/site", json={"nav": {"icon_size": 200}}, headers=h(csrf)).status_code == 422
 
 
