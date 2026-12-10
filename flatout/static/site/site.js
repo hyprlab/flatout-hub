@@ -437,6 +437,12 @@
         var start = want > left && (want <= right || right > left);
         box.classList.toggle("projects--start", start);
         box.style.setProperty("--pmax", Math.max(start ? right : left, r.width) + "px");
+        // As tall as the window has room for, short of the header: a longer list
+        // scrolls inside. What isn't list is the button's row and the padding.
+        var bar = document.querySelector("header.nav");
+        var room = box.classList.contains("projects--down") ? window.innerHeight - r.top
+          : r.bottom - Math.max(0, bar ? bar.getBoundingClientRect().bottom : 0);
+        box.style.setProperty("--proom", Math.max(room - r.height - 36, 200) + "px");
       }
       box.classList.toggle("is-open", open);
       toggle.setAttribute("aria-expanded", open ? "true" : "false");

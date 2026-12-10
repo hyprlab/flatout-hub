@@ -24,7 +24,9 @@
           <h3 class="surface__name"><a href="{{ s.project_href(p) }}"{% if p.external %} target="_blank" rel="noopener"{% endif %}>{{ p.name }}</a></h3>
           {%- set line = p.headline or p.tagline %}
           {%- if line %}<p class="surface__headline">{{ line }}</p>{% endif %}
-          {%- if p.tagline and p.tagline != line %}<p class="surface__tagline">{{ p.tagline }}</p>{% endif %}
+          {#- A site's headline and tagline are often the same sentence, with
+              and without its full stop: said once. #}
+          {%- if p.tagline and p.tagline.lower().rstrip('.! ') != line.lower().rstrip('.! ') %}<p class="surface__tagline">{{ p.tagline }}</p>{% endif %}
           <div class="surface__actions">
             {#- The main button says where it goes: Learn more for the project's
                 page here, Visit site when it goes to the project's own site. #}

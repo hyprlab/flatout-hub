@@ -6,6 +6,12 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ## Unreleased
 
+### Fixed
+
+- A Flatout site that answers on two domains is recognized by either when it says it changed, and the public list of projects gives both, so its own More projects menu leaves it out.
+- The Projects menus scroll inside on a screen too short for the whole list, instead of running off it.
+- A showcase card no longer repeats a project's headline as its tagline when only the full stop differs.
+
 ## [1.0.0] — 2026-12-10
 
 ### Added

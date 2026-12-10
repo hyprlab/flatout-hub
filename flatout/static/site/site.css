@@ -1631,6 +1631,10 @@ a.status__powered:hover { color: var(--hero-ink); text-decoration: underline; te
   display: grid;
   grid-template-columns: repeat(var(--cols, 3), minmax(0, 150px));
   gap: 4px;
+  max-height: var(--proom, none);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 .projects__grid > li {
   opacity: 0;
