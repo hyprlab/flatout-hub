@@ -6,6 +6,8 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ## Unreleased
 
+## [1.1.1] — 2026-12-10
+
 ### Changed
 
 - On phones, only the top edge of the first project shows under the headline
