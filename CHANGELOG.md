@@ -6,6 +6,12 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ## Unreleased
 
+### Fixed
+
+- On phones, every project on the homepage has the same size of name, text and
+  buttons. They used to depend on how many projects share its row on a wide
+  screen.
+
 ## [1.1.2] — 2026-12-10
 
 ### Fixed
