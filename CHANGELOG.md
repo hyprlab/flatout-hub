@@ -6,6 +6,8 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ## Unreleased
 
+## [1.1.3] — 2026-12-10
+
 ### Fixed
 
 - On phones, every project on the homepage has the same size of name, text and
