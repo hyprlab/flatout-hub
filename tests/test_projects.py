@@ -297,6 +297,22 @@ def test_menu_links_to_other_sites_are_marked(app, client, csrf, admin, no_sync)
     assert len(marked()) == 3   # in the panel, in the phone menu, and the forum
 
 
+def test_menus_show_the_headline_when_the_tagline_is_empty(app, client, csrf, admin, no_sync):
+    import re
+    p = add(client, csrf, github_repo="me/garage-logbook")
+    give(app, p["id"], github=GH)
+
+    def menu_and_feed(**overrides):
+        r = client.patch(f"/api/v1/projects/{p['id']}", json={"overrides": overrides}, headers=h(csrf))
+        assert r.status_code == 200, r.get_json()
+        page = client.get("/admin/preview").data.decode()
+        feed = client.get("/api/v1/public/projects").get_json()["projects"][0]["description"]
+        return set(re.findall(r'project__desc">([^<]*)<', page)), feed, "surface__tagline" in page
+    assert menu_and_feed(tagline="Short", headline="Longer") == ({"Short"}, "Short", True)
+    assert menu_and_feed(tagline="", headline="Longer") == ({"Longer"}, "Longer", False)
+    assert menu_and_feed(tagline="", headline="") == (set(), "", False)
+
+
 def test_a_text_section_can_show_a_photo(app, client, csrf, admin, no_sync):
     r = client.post("/api/v1/site/sections", json={"type": "text", "title": "Jason"}, headers=h(csrf))
     sid = r.get_json()["section"]["id"]

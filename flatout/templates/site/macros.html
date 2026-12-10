@@ -100,7 +100,10 @@
             {{ project_icon(s, p, 'project__icon') }}
             <span class="project__text">
               <span class="project__name">{{ p.name }}{% if p.external %}{{ leaves() }}{% endif %}</span>
-              {%- if p.tagline %}<span class="project__desc">{{ p.tagline }}</span>{% endif %}
+              {#- A tagline emptied to keep a homepage card short leaves the
+                  headline to say what the project is. #}
+              {%- set line = p.tagline or p.headline %}
+              {%- if line %}<span class="project__desc">{{ line }}</span>{% endif %}
             </span>
           </a>
         </li>

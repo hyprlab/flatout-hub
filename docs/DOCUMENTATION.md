@@ -96,6 +96,8 @@ description (Markdown), icon, colors for light and dark, and screenshots. Each
 field holds its value as text you can edit. One marked **Synced** follows the
 project's sources and updates with them; editing it, or clearing it to leave
 it empty, keeps your value instead, and **Follow the sources** hands it back.
+With the tagline left empty, the projects menus show the headline, here and on
+your Flatout sites.
 The repository and the site work the same way: cleared, the project has none,
 even if its repository names a homepage or its site names a repository. In
 the API, an override of `""` leaves a field empty and `null` hands it back;

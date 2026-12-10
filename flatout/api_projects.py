@@ -365,7 +365,9 @@ def public_projects():
     def absolute(url):
         return base + url if url.startswith("/") else url
 
-    out = [{"slug": v["slug"], "name": v["name"], "description": v["tagline"], "icon": absolute(v["icon"]) or None,
+    # The description is the line the projects menu here shows.
+    out = [{"slug": v["slug"], "name": v["name"], "description": v["tagline"] or v["headline"],
+            "icon": absolute(v["icon"]) or None,
             "url": absolute(v["href"]), "page": base + v["page_url"], "site": v["site_url"] or None,
             "app_url": v["app_url"] or None,
             "color": v["color"], "featured": v["featured"]}

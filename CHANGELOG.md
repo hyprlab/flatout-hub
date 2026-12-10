@@ -11,6 +11,11 @@ All notable changes to Flatout Hub are documented here. The format follows
 - Links to other sites in the header's menu and the projects menus have an
   icon, on phones and on wide screens, so it is clear they leave the site.
 
+### Fixed
+
+- A project whose tagline is left empty shows its headline in the projects
+  menus, here and on Flatout sites, instead of only its name.
+
 ## [1.1.3] — 2026-12-10
 
 ### Fixed
