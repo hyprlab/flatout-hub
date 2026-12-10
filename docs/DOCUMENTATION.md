@@ -193,13 +193,15 @@ The homepage's sections that show projects:
 - **Project grid**: a compact card for every visible project, or only those
   not featured, with its language and stars.
 - **Hero**: **Float the projects' icons around the headline** sets up to ten
-  of the projects' icons drifting around it; phones show a row of them.
+  of the projects' icons drifting around it; phones show six, above and below the headline.
   They move a little with the pointer, unless **The floating icons and the
   pointer** is set to stay put, when they only drift; either way an icon
   sharpens under the pointer and opens its project when clicked. With
   **Fade into the page** and no screenshot, **Lift the next section into
   the fade** (100% by default) raises the section below into the first
   screen, up through the blend, where a screenshot would otherwise rise.
+  **Background** is the hero color alone, a gradient, or soft light behind
+  the text.
 
 Others: feature cards, screenshots, highlight band, text, questions, people,
 a call to action, and **Blog**, which shows the newest posts from an RSS or
@@ -220,8 +222,8 @@ language the README names (```` ```yaml ````) is colored by it; each has a
 
 **Content > Header** has the same **Width**, which sets how far apart the
 site's name and the menu sit; **Show the icon beside the name**, with its
-size, for the icon set under Images; and the **Projects menu**, a button that unfolds into a
-panel of every visible project; on phones the projects are listed in the
+size and its distance from the name, for the icon set under Images; and the
+**Projects menu**, a button that unfolds into a panel of every visible project; on phones the projects are listed in the
 header's menu. **Content > Footer** has the same menu as **More projects**.
 A project's page opens with its icon, its name and, under it, its GitHub
 description (a Tagline set in Edit takes its place), on a flat field of the

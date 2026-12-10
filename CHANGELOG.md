@@ -6,6 +6,16 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ## Unreleased
 
+### Added
+
+- Content > Header sets the space between the icon and the name.
+
+### Fixed
+
+- On phones, the first project shows under the homepage's headline as the page opens. The hero's fade could fill the bottom of the screen with nothing in it.
+- On phones, the floating icons sit above and below the headline instead of all above it.
+- The menu button stays on the screen on the narrowest phones.
+
 ## [1.0.1] — 2026-12-10
 
 ### Fixed

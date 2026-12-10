@@ -253,20 +253,38 @@ img.p-round { border-radius: 22.5%; }
    content, not of the hero's own box: below the box come the hero's bottom
    padding, the part of the fade not lifted and the section's own top padding
    (84px, .section), above it only the hero's top padding. Moving the copy
-   down by the difference evens the two gaps. */
+   down by the difference evens the two gaps. Both give way on a screen as
+   short as a small laptop's, so the section still shows under them. */
 @media (min-width: 761px) {
+  .hero--lift, .hero--lift + .section { --next-pad: clamp(36px, 24svh - 110px, 84px); }
+  .hero--lift + .section { padding-top: var(--next-pad); }
   .hero--lift .hero__inner {
-    padding-top: calc(var(--fade-len) - var(--lift-by) + 84px);
+    padding-top: calc(var(--fade-len) - var(--lift-by) + var(--next-pad));
     padding-bottom: 0;
   }
   .hero--lift .hero__inner > :last-child { margin-bottom: 0; }
 }
 .hero--lift + * { position: relative; z-index: 2; }
-/* A phone's first screen is short: the section follows the buttons. */
+/* A phone's first screen is short, and the blend is nothing to look at on its
+   own: the section starts close under the copy, and the hero is only as tall
+   as leaves about a fifth of the screen to it. The small viewport (svh) is
+   the one with the browser's bars showing, as the page is first seen. */
 @media (max-width: 760px) {
-  .hero--lift .hero__inner { min-height: 0; }
-  .hero--lift .orbit { bottom: auto; }
-  .hero--lift .orbit ~ .hero__inner { padding-top: 96px; }   /* room for the row of icons */
+  .hero:not(.hero--shot) .orbit ~ .hero__inner { padding-block: clamp(62px, 30svh - 110px, 88px); }   /* the rows of icons */
+  .hero--lift {
+    --next-pad: 36px;
+    padding-top: calc(var(--nav-h) + 8px);
+    --orbit-foot: var(--fade-len);
+  }
+  .hero--fade.hero--lift { padding-bottom: var(--fade-len); }
+  .hero--lift .hero__inner {
+    min-height: min(480px, calc(100svh - var(--nav-h) - 8px - (var(--fade-len) - var(--lift-by))
+      - var(--next-pad) - clamp(84px, 20svh, 170px)));
+    padding-block: 32px;
+  }
+  .hero--lift .orbit { bottom: var(--orbit-foot); }
+  .hero--lift .hero__inner > :last-child { margin-bottom: 0; }
+  .hero--lift + .section { padding-top: 36px; }
 }
 
 /* The site's icon beside its name in the header (nav.show_icon). */
@@ -285,3 +303,9 @@ img.p-round { border-radius: 22.5%; }
 .text-block__photo--circle { border-radius: 50%; }
 .text-block__photo--rounded { border-radius: 22%; }
 .text-block__photo--square { border-radius: 0; }
+/* The narrowest phones: the name, its icon, the search and the menu on one
+   line, closer together, so the menu's button stays on the screen. */
+@media (max-width: 380px) {
+  .nav__inner { gap: 4px; }
+  .nav .nav__cta { gap: 2px; }
+}

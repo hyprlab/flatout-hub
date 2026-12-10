@@ -229,10 +229,28 @@
       });
     }, { rootMargin: "0px 0px -10% 0px", threshold: 0 });
 
+    // The row a hero lifts into its fade belongs to the first screen however
+    // little of it shows: it comes in as the page opens, and stays. In the
+    // editor's preview it is simply there.
+    var lifted = document.querySelector(".hero--lift + *");
+    var peeking = lifted ? targets.filter(function (el) { return lifted.contains(el); }) : [];
+    if (peeking.length) {
+      var line = peeking[0].getBoundingClientRect().top + 8;
+      peeking = peeking.filter(function (el) { return el.getBoundingClientRect().top <= line; });
+    }
+
     targets.forEach(function (el) {
+      var first = peeking.indexOf(el) !== -1;
+      if (first && preview) return;
       el.classList.add("reveal");
+      if (first) return;
       show.observe(el);
       hide.observe(el);
+    });
+    if (!preview) peeking.forEach(function (el, i) {
+      el.style.setProperty("--reveal-delay", i * COL_STEP + "ms");
+      void el.offsetWidth;                       // start from hidden, so it moves
+      el.classList.add("is-in");
     });
   })();
 
