@@ -11,7 +11,7 @@ All notable changes to Flatout Hub are documented here. The format follows
 - A blog, written in Ghost's own editor: posts and pages with every card, Markdown shortcuts, snippets, tags, authors, a feature image, autosaved drafts, scheduling, history, code injection, and search and social settings. On the site, posts keep Ghost's addresses, with the blog, tag and author archives, RSS, and a look after Ghost's Source theme.
 - Pictures in a post open over the page and zoom to full size, with arrows through a gallery.
 - A search of the site, from the header or with `/` or Ctrl+K: apps with their icons, and posts with their picture and date.
-- The header stays at the top and trims as the page scrolls on every page, not only those with a hero.
+- A header that stays at the top of every page and trims as it scrolls.
 - A page for the whole blog at `/blog`, laid out like a Ghost home: every recent post, then posts by topic, with a Blog link in the header. Content > Blog page chooses the topics.
 - Import from Ghost, from the site with an Admin API key or from an export file: authors, tags, posts and pages, with their pictures, audio, video and files copied into Media. Running it again updates what it brought over.
 - Media takes video, audio and, for a post's file card, any file.
@@ -25,12 +25,12 @@ All notable changes to Flatout Hub are documented here. The format follows
 - A GitHub button on each showcase card, and a switch to stop the cards tilting toward the pointer.
 - A showcase card whose project links to its own site says Visit site on its main button, instead of Learn more beside a second Visit site.
 - A page for each project at `/<name>`, in the project's colors, with its name and its GitHub description (or the tagline you set) at the top, then its screenshot, facts, features, description or README, recent releases and the other projects.
-- Projects kept up to date by themselves from their GitHub repository and their own site. A Flatout site gives its project its name, headline, icon, colors, screenshot, features and releases; any other site gives its title, description and icon.
+- Projects kept up to date by themselves from their GitHub repository and their own site. A Flatout site gives its project its name, headline, icon, colors, screenshot, features and releases, once it runs a Flatout version with the Hub link (2.26.0 and older don't have it); any other site gives its title, description and icon.
 - New repositories listed by themselves: those with a chosen topic (`flatout-hub` by default), or every public repository that isn't a fork.
 - Syncing on a schedule (every 30 minutes by default), at once when GitHub or a Flatout site sends a webhook, and on demand with Sync now. With a token, the Hub adds its webhook to each repository itself.
 - A project whose README doesn't open with its icon finds one among its repository's files: a Linux app icon, an icon or logo file, an apple-touch-icon or a favicon. An opaque square icon gets rounded corners.
 - Sync now, and each project's sync button, show a spinner while the sync runs, including one the schedule or a webhook started.
-- Any value a project shows can be set by hand and handed back to its sources later.
+- Any value a project shows can be edited, cleared or handed back to its sources. A value that follows them is marked Synced, and a bar with Discard and Save appears with the first change.
 - A chooser for a project's icon and screenshots: what its sources offer, the pictures in its repository with the likeliest first, a filter, and an upload.
 - A project's buttons can go to its page here, its own site, its repository or another address.
 - A Projects menu in the header and a More projects menu in the footer, both filled from the projects.
@@ -41,14 +41,6 @@ All notable changes to Flatout Hub are documented here. The format follows
 - A Blog section that shows the newest posts of an RSS or Atom feed, such as a Ghost blog's.
 - The projects as JSON at `/api/v1/public/projects`, for other sites; a Flatout site uses it for its own More projects menu.
 - API endpoints and MCP tools to add, change, order, sync and remove projects, and to change the GitHub settings.
-
-### Fixed
-
-- A short page no longer scrolls a little on phones because of the closed menu.
-- Content opens and saves a group of settings added since the site was last saved, such as the cookie notice.
-- A fading hero blends into the section below it even when that section is tinted, and a project page's screenshot keeps its whole glow instead of being cut off where the next section starts.
-- A project's Edit window shows every value as text you can edit or clear, marked Synced while it follows the project's sources. A cleared field stays empty, and a site or repository a source names (such as a repository's homepage) can be removed.
-- A project's Edit window no longer drops changes when it's closed: a bar at its bottom appears with the first change, with Discard and Save, and the window stays open until one is chosen.
 
 ### Removed
 

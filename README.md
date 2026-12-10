@@ -29,7 +29,8 @@ and MCP server it keeps.
 - **Projects that keep themselves current.** Each project reads its GitHub
   repository (description, stars, language, license, releases, README) and
   its own site. A Flatout site gives its app's name, headline, icon, colors,
-  screenshot, features and releases; any other site gives its title,
+  screenshot, features and releases ([once Flatout has the Hub
+  link](docs/DOCUMENTATION.md#flatout-sites)); any other site gives its title,
   description and icon.
 - **New repositories listed by themselves.** Give a repository the topic
   `flatout-hub`, or list every public repository that isn't a fork.
@@ -49,8 +50,11 @@ and MCP server it keeps.
   sections show and in what order, the colors for light and dark, the fonts and
   the images. A live preview shows the draft and nothing goes live until you
   publish.
-- **A blog section** with the newest posts from an RSS or Atom feed, such as a
-  Ghost blog's.
+- **A blog**, written in Ghost's own editor with all its cards, with tags,
+  authors, scheduling, history and RSS. Posts and pages import from a Ghost site
+  with their pictures and keep their addresses. The homepage can also show the
+  newest posts of a blog elsewhere, from its RSS or Atom feed.
+- **A search** of the apps and the posts, from the header of every page.
 - **An API and an MCP server** with scoped tokens for scripts and AI agents,
   and a public JSON feed of the projects for other sites.
 - **Encrypted backups** of everything. A fresh install's setup can restore them.
@@ -83,7 +87,7 @@ asks for your GitHub account; the Projects page in the admin does the rest.
    them under Projects.
 3. For changes within seconds, add a token under Projects and turn on
    webhooks, and set the Hub's address under each Flatout site's
-   Settings > Flatout Hub.
+   Settings > Flatout Hub, in a Flatout version that has it.
 
 A CI job can also ask for a sync after a release:
 
@@ -124,6 +128,7 @@ choose to connect.
 
 Flatout Hub is free software licensed under the **GNU Affero General Public
 License v3.0 or later** ([AGPL-3.0-or-later](LICENSE)). Cantarell and Inter are
-under the SIL Open Font License ([credits](docs/CREDITS.md)).
+under the SIL Open Font License, and Ghost's editor and React under the MIT
+License ([credits](docs/CREDITS.md)).
 
 © 2026 Hyprlab

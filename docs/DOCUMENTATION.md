@@ -82,6 +82,14 @@ source; a Flatout site's card names its repository, which the next step of the
 same sync reads. A source that can't be reached keeps what it said last, and
 the project's row says why.
 
+### Flatout sites
+
+The app card and Settings > Flatout Hub are on Flatout's side of the link, and
+no Flatout release has them yet: 2.26.0 and older don't. The Hub reads such a
+site like any other, from its page head, and its project's releases, README
+and screenshot come from GitHub. Once a site runs a Flatout version with the
+card, the next sync uses it; nothing changes on the Hub.
+
 ### Setting things by hand
 
 **Edit** opens every value the project shows: its name, tagline, headline,
@@ -127,7 +135,7 @@ the blog feeds. It runs:
 - when GitHub sends the Hub's webhook for a repository: a push, a release or a
   change to its details;
 - when a Flatout site that has the Hub's address under Settings > Flatout Hub
-  publishes its site or a release;
+  publishes its site or a release ([which versions](#flatout-sites));
 - with **Sync now**, on the Overview or the Projects page, or one project's
   sync button;
 - from a script: `POST /api/v1/sync` or `POST /api/v1/projects/{id}/sync`.
@@ -150,7 +158,8 @@ repositories, which also lets a new repository be listed at once.
 
 **Flatout.** In each Flatout site's admin, Settings > Flatout Hub, enter the
 Hub's address. The site then tells the Hub whenever it publishes, and can fill
-its own footer's More projects menu from the Hub's projects.
+its own footer's More projects menu from the Hub's projects. This needs a
+Flatout version with that setting ([Flatout sites](#flatout-sites)).
 
 ## The site
 
