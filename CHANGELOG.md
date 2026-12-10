@@ -6,6 +6,8 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ## Unreleased
 
+## [1.1.2] — 2026-12-10
+
 ### Fixed
 
 - On phones, project pages no longer scroll sideways. Long links and commands
