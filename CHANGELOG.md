@@ -6,6 +6,11 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ## Unreleased
 
+### Fixed
+
+- On phones under 360 pixels wide, the header's icon and name shrink together
+  to fit, instead of running into the search button.
+
 ## [1.1.0] — 2026-12-10
 
 ### Added

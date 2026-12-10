@@ -287,8 +287,19 @@ img.p-round { border-radius: 22.5%; }
   .hero--lift + .section { padding-top: 36px; }
 }
 
-/* The site's icon beside its name in the header (nav.show_icon). */
-.nav__brand-icon { width: var(--brand-icon, 40px); height: var(--brand-icon, 40px); object-fit: contain; flex: none; }
+/* The site's icon beside its name in the header (nav.show_icon). Sizes are
+   in --brand-px: one pixel, and less on screens under 360px, where the icon,
+   the space and the name shrink together to leave room for the buttons. */
+.nav__brand { --brand-px: 1px; gap: calc(var(--brand-gap, 12) * var(--brand-px)); }
+.nav__brand-icon {
+  width: calc(var(--brand-icon, 40) * var(--brand-px)); height: calc(var(--brand-icon, 40) * var(--brand-px));
+  object-fit: contain; flex: none;
+}
+@media (max-width: 359.98px) {
+  .nav__brand { --brand-px: calc((100vw - 120px) / 240); font-size: calc(40 * var(--brand-px)); }
+  .nav__brand .brand__wordmark { height: calc(40 * var(--brand-px)); }
+  .nav--hero .nav__brand .brand__wordmark { height: calc((48 - 10 * var(--nav-p)) * var(--brand-px)); }
+}
 
 
 /* ———————— A text section's photo ———————— */
