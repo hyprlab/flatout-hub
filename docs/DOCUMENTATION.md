@@ -84,11 +84,10 @@ the project's row says why.
 
 ### Flatout sites
 
-The app card and Settings > Flatout Hub are on Flatout's side of the link, and
-no Flatout release has them yet: 2.26.0 and older don't. The Hub reads such a
-site like any other, from its page head, and its project's releases, README
-and screenshot come from GitHub. Once a site runs a Flatout version with the
-card, the next sync uses it; nothing changes on the Hub.
+The app card and Settings > Flatout Hub need Flatout 2.27.0 or later on the
+app's site. An older one is read like any other site, from its page head, and
+its project's releases, README and screenshot come from GitHub. Once it is
+updated, the next sync uses its card; nothing changes on the Hub.
 
 ### Setting things by hand
 
@@ -158,8 +157,8 @@ repositories, which also lets a new repository be listed at once.
 
 **Flatout.** In each Flatout site's admin, Settings > Flatout Hub, enter the
 Hub's address. The site then tells the Hub whenever it publishes, and can fill
-its own footer's More projects menu from the Hub's projects. This needs a
-Flatout version with that setting ([Flatout sites](#flatout-sites)).
+its own footer's More projects menu from the Hub's projects. This needs
+Flatout 2.27.0 or later.
 
 ## The site
 

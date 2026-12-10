@@ -29,8 +29,8 @@ and MCP server it keeps.
 - **Projects that keep themselves current.** Each project reads its GitHub
   repository (description, stars, language, license, releases, README) and
   its own site. A Flatout site gives its app's name, headline, icon, colors,
-  screenshot, features and releases ([once Flatout has the Hub
-  link](docs/DOCUMENTATION.md#flatout-sites)); any other site gives its title,
+  screenshot, features and releases ([from Flatout 2.27.0
+  on](docs/DOCUMENTATION.md#flatout-sites)); any other site gives its title,
   description and icon.
 - **New repositories listed by themselves.** Give a repository the topic
   `flatout-hub`, or list every public repository that isn't a fork.
@@ -87,7 +87,7 @@ asks for your GitHub account; the Projects page in the admin does the rest.
    them under Projects.
 3. For changes within seconds, add a token under Projects and turn on
    webhooks, and set the Hub's address under each Flatout site's
-   Settings > Flatout Hub, in a Flatout version that has it.
+   Settings > Flatout Hub (Flatout 2.27.0 or later).
 
 A CI job can also ask for a sync after a release:
 
