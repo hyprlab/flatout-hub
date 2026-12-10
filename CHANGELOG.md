@@ -6,6 +6,8 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ## Unreleased
 
+## [1.0.0] — 2026-12-10
+
 ### Added
 
 - A blog, written in Ghost's own editor: posts and pages with every card, Markdown shortcuts, snippets, tags, authors, a feature image, autosaved drafts, scheduling, history, code injection, and search and social settings. On the site, posts keep Ghost's addresses, with the blog, tag and author archives, RSS, and a look after Ghost's Source theme.
