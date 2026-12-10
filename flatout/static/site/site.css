@@ -821,7 +821,8 @@ html:has(.nav) { scroll-padding-top: 80px; }
 .legal__meta { color: var(--ink-soft); font-size: .92rem; margin-top: -6px; }
 
 /* Markdown prose */
-.prose { max-width: 760px; color: var(--ink); }
+/* A web address or a command longer than the line breaks to fit it. */
+.prose { max-width: 760px; color: var(--ink); overflow-wrap: break-word; }
 .prose h1 { font-size: 2rem; font-weight: 800; margin: 0 0 18px; }
 .prose h2 { font-size: 1.4rem; font-weight: 700; margin: 36px 0 12px; }
 .prose h3 { font-size: 1.12rem; font-weight: 700; margin: 26px 0 8px; }
@@ -875,6 +876,10 @@ html:has(.nav) { scroll-padding-top: 80px; }
 .tok-n { color: var(--tok-number); }
 .tok-p { color: var(--tok-property); }
 .tok-k { color: var(--tok-keyword); }
+/* On a small screen a table wider than it scrolls by itself, not the page. */
+@media (max-width: 860px) {
+  .prose table { display: block; max-width: 100%; overflow-x: auto; }
+}
 .prose hr { border: none; border-top: 1px solid var(--line); margin: 32px 0; }
 .prose blockquote {
   margin: 18px 0;
@@ -1124,7 +1129,7 @@ html:has(.nav) { scroll-padding-top: 80px; }
 .gallery figcaption strong { color: var(--ink); }
 
 /* What's new. */
-.releases { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; }
+.releases { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
 .release {
   background: var(--surface);
   border: 1px solid var(--line);
@@ -1190,7 +1195,7 @@ html:has(.nav) { scroll-padding-top: 80px; }
 .release-notes__list .release:target { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 .release-notes__empty { color: var(--ink-soft); }
 @media (max-width: 860px) {
-  .release-notes__layout { grid-template-columns: 1fr; gap: 24px; }
+  .release-notes__layout { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .release-notes__side { position: static; display: flex; flex-wrap: wrap; gap: 18px 28px; }
   .release-notes__index { display: none; }
 }
