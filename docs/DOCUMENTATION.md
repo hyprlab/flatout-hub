@@ -226,7 +226,8 @@ language the README names (```` ```yaml ````) is colored by it; each has a
 site's name and the menu sit; **Show the icon beside the name**, with its
 size and its distance from the name, for the icon set under Images; and the
 **Projects menu**, a button that unfolds into a panel of every visible project; on phones the projects are listed in the
-header's menu. **Content > Footer** has the same menu as **More projects**.
+header's menu. A link that goes to another site, such as a project's own, has
+an icon that says so. **Content > Footer** has the same menu as **More projects**.
 A project's page opens with its icon, its name and, under it, its GitHub
 description (a Tagline set in Edit takes its place), on a flat field of the
 project's color; without a screenshot, that field fills the first screen. **Content > Project pages** sets what each project's page shows and its

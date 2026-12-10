@@ -279,6 +279,24 @@ def test_the_header_can_show_the_icon(app, client, csrf, admin, no_sync):
     assert client.patch("/api/v1/site", json={"nav": {"icon_size": 200}}, headers=h(csrf)).status_code == 422
 
 
+def test_menu_links_to_other_sites_are_marked(app, client, csrf, admin, no_sync):
+    import re
+    p = add(client, csrf, github_repo="me/garage-logbook", site_url="https://garage.example.org")
+    give(app, p["id"], github=GH)
+    client.patch("/api/v1/site", json={"nav": {"links": [
+        {"label": "Forum", "url": "https://forum.example.org"}, {"label": "Ours", "url": "http://localhost/ours"},
+        {"label": "About", "url": "/#about"}, {"label": "Write", "url": "mailto:me@example.org"}]}}, headers=h(csrf))
+
+    def marked():
+        head = re.search(r"<header.*?</header>", client.get("/admin/preview").data.decode(), re.S).group()
+        links = re.findall(r"<a [^>]*>(.*?)</a>", head, re.S)
+        return [re.sub(r"<[^>]+>|\(another site\)", "", a).split()[0] for a in links if 'class="leaves"' in a]
+    client.patch(f"/api/v1/projects/{p['id']}", json={"link_to": "page"}, headers=h(csrf))
+    assert marked() == ["Forum"]
+    client.patch(f"/api/v1/projects/{p['id']}", json={"link_to": "site"}, headers=h(csrf))
+    assert len(marked()) == 3   # in the panel, in the phone menu, and the forum
+
+
 def test_a_text_section_can_show_a_photo(app, client, csrf, admin, no_sync):
     r = client.post("/api/v1/site/sections", json={"type": "text", "title": "Jason"}, headers=h(csrf))
     sid = r.get_json()["section"]["id"]

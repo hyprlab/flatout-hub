@@ -6,6 +6,11 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ## Unreleased
 
+### Added
+
+- Links to other sites in the header's menu and the projects menus have an
+  icon, on phones and on wide screens, so it is clear they leave the site.
+
 ## [1.1.3] — 2026-12-10
 
 ### Fixed

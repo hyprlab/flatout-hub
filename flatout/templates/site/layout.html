@@ -1,6 +1,6 @@
 {#- The public site's frame. Every value comes from the site document through
     the Renderer `s` (site.py): s.fill() for plain text, s.md() for Markdown. -#}
-{%- from "site/macros.html" import projects_menu, project_icon -%}
+{%- from "site/macros.html" import projects_menu, project_icon, leaves -%}
 {%- set doc = s.doc -%}
 {%- set app_name = s.fill(doc.app.name) -%}
 <!DOCTYPE html>
@@ -71,7 +71,7 @@
         <div class="nav__menu-projects" aria-label="{{ s.fill(doc.nav.projects.label) or 'Projects' }}">
           <p class="nav__menu-heading">{{ s.fill(doc.nav.projects.label) or 'Projects' }}</p>
           {%- for p in menu_projects %}{% set row.i = row.i + 1 %}
-          <a style="--i: {{ row.i }}" href="{{ s.project_href(p) }}"{% if p.external %} target="_blank" rel="noopener"{% endif %}>{{ project_icon(s, p, 'nav__menu-icon') }}{{ p.name }}</a>
+          <a style="--i: {{ row.i }}" href="{{ s.project_href(p) }}"{% if p.external %} target="_blank" rel="noopener"{% endif %}>{{ project_icon(s, p, 'nav__menu-icon') }}{{ p.name }}{% if p.external %}{{ leaves() }}{% endif %}</a>
           {%- endfor %}
         </div>
         {%- endif %}
@@ -80,13 +80,13 @@
         <a style="--i: {{ row.i }}" href="/blog"{% if request.path == '/blog' %} aria-current="page"{% endif %}>{{ blog_label }}</a>
         {%- endif %}
         {%- for link in doc.nav.links if link.label and link.url %}{% set row.i = row.i + 1 %}
-        <a style="--i: {{ row.i }}" href="{{ s.link(link.url) }}">{{ s.fill(link.label) }}</a>
+        <a style="--i: {{ row.i }}" href="{{ s.link(link.url) }}">{{ s.fill(link.label) }}{% if s.is_elsewhere(link.url) %}{{ leaves() }}{% endif %}</a>
         {%- endfor %}
         {%- for page in s.pages('in_nav') %}{% set row.i = row.i + 1 %}
         <a style="--i: {{ row.i }}" href="{{ url_for('public.page', slug=page.slug) }}">{{ s.fill(page.title) }}</a>
         {%- endfor %}
         {%- for link in doc.nav.icon_links if link.url and s.link(link.url) %}{% set row.i = row.i + 1 %}
-        <a class="nav__icon" style="--i: {{ row.i }}" href="{{ s.link(link.url) }}" target="_blank" rel="noopener" aria-label="{{ s.fill(link.label) }}" title="{{ s.fill(link.label) }}">{{ s.icon(link.icon) }}<span class="nav__icon-label" aria-hidden="true">{{ s.fill(link.label) }}</span></a>
+        <a class="nav__icon" style="--i: {{ row.i }}" href="{{ s.link(link.url) }}" target="_blank" rel="noopener" aria-label="{{ s.fill(link.label) }}" title="{{ s.fill(link.label) }}">{{ s.icon(link.icon) }}<span class="nav__icon-label" aria-hidden="true">{{ s.fill(link.label) }}</span>{% if s.is_elsewhere(link.url) %}{{ leaves() }}{% endif %}</a>
         {%- endfor %}
       {%- endset %}
       {%- set has_menu = menu_links|trim or doc.theme.show_toggle %}

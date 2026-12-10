@@ -76,6 +76,11 @@
 {%- endif %}
 {%- endmacro %}
 
+{#- After a menu link's name when it goes to another site. -#}
+{% macro leaves() -%}
+<svg class="leaves" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg><span class="sr-only"> (another site)</span>
+{%- endmacro %}
+
 {#- The button that unfolds into a panel of projects: in the footer it
     opens upward, in the header downward (down=true). site.js runs it. -#}
 {% macro projects_menu(s, projects, label, layout, id, down=false) -%}
@@ -94,7 +99,7 @@
           <a class="project" href="{{ s.project_href(p) }}"{% if p.external %} target="_blank" rel="noopener"{% endif %}>
             {{ project_icon(s, p, 'project__icon') }}
             <span class="project__text">
-              <span class="project__name">{{ p.name }}</span>
+              <span class="project__name">{{ p.name }}{% if p.external %}{{ leaves() }}{% endif %}</span>
               {%- if p.tagline %}<span class="project__desc">{{ p.tagline }}</span>{% endif %}
             </span>
           </a>

@@ -50,6 +50,12 @@ img.p-round { border-radius: 22.5%; }
    ink, white on most heroes) would otherwise win over the panel's text. */
 .nav .projects__grid .project, .nav .projects__grid .project:hover { color: var(--ink); }
 
+/* The mark on a menu's links to other sites: after the name, and at the end
+   of the row in the burger's menu (below). */
+.leaves { display: inline-block; width: .85em; height: .85em; margin-left: .4em; vertical-align: -.05em; flex: none;
+  fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; opacity: .6; }
+.nav__links .nav__icon .leaves { display: none; }   /* an icon alone in the bar */
+
 /* Phones and tablets: the burger's menu lists the projects instead. */
 .nav__menu-projects { display: none; }
 @media (max-width: 960px) {
@@ -96,6 +102,8 @@ img.p-round { border-radius: 22.5%; }
   .nav__menu-projects + .nav__menu-theme { border-top: 0; margin-top: 0; }
   .nav__menu-heading { margin: 6px 10px 4px; font-size: .78rem; font-weight: 800; letter-spacing: .08em;
     text-transform: uppercase; color: var(--ink-soft); }
+  .nav__links > a > .leaves, .nav__menu-projects .leaves, .nav__links .nav__icon .leaves {
+    display: block; width: 17px; height: 17px; margin-left: auto; fill: none; }
   .nav__menu-icon { width: 28px; height: 28px; border-radius: 8px; object-fit: contain; flex: none; font-size: .9rem; }
 }
 

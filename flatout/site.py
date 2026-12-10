@@ -12,6 +12,7 @@ import hashlib
 import json
 import re
 from datetime import datetime, timezone
+from urllib.parse import urlsplit
 
 import markdown as md_lib
 from flask import request, url_for
@@ -297,6 +298,11 @@ class Renderer:
         placeholder must not be able to smuggle in a javascript: address."""
         filled = self._fill(url or "").strip()
         return filled if url_is_safe(filled) else ""
+
+    def is_elsewhere(self, url: str) -> bool:
+        """Whether a link leaves this site: a web address on another host."""
+        parts = urlsplit(self.link(url))
+        return parts.scheme in ("http", "https") and parts.netloc.lower() != urlsplit(base_url()).netloc.lower()
 
     def icon(self, value: str, css_class: str = "") -> Markup:
         if value and value.startswith(("/media/", "https://", "http://")):
