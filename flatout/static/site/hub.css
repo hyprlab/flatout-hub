@@ -272,23 +272,25 @@ img.p-round { border-radius: 22.5%; }
    one with the bars showing, as the page is first seen. Copy too tall for the
    screen pushes the section and the blend down with it. */
 @media (max-width: 760px) {
-  .hero:not(.hero--shot) .orbit ~ .hero__inner { padding-block: clamp(62px, 30svh - 110px, 88px); }   /* the rows of icons */
+  .hero:not(.hero--shot) .orbit ~ .hero__inner { padding-block: clamp(62px, 30svh - 94px, 92px); }   /* the rows of icons */
   .hero--lift {
     --next-pad: 36px;
     --peek-by: 32px;
     --above-next: 22px;            /* between the copy's box and the section's content */
     --below-next: calc(var(--peek-by) + 100lvh - 100svh + var(--fade-len));   /* from there to the hero's foot */
-    --orbit-foot: calc(var(--above-next) + var(--below-next));
     padding-top: calc(var(--nav-h) + 8px);
     margin-bottom: calc((var(--below-next) + var(--next-pad)) * -1);
   }
-  .hero--fade.hero--lift { padding-bottom: var(--orbit-foot); }
-  .hero--lift .hero__inner {
-    min-height: calc(100svh - var(--nav-h) - 8px - var(--above-next) - var(--peek-by));
-    padding-block: 32px;
+  .hero--fade.hero--lift { padding-bottom: calc(var(--above-next) + var(--below-next)); }
+  /* The copy keeps its own height in the middle of the screen, and the icons
+     share its grid area, so their rows sit right above and below it however
+     tall the phone is. */
+  .hero--lift {
+    display: grid; grid-template-columns: minmax(0, 1fr); align-content: center;
+    min-height: calc(100svh - var(--peek-by) + var(--below-next));
   }
-  /* On a tall phone the rows of icons stay near the copy. */
-  .hero--lift .orbit { bottom: var(--orbit-foot); max-height: 540px; margin-block: auto; }
+  .hero--lift .hero__inner { grid-area: 1 / 1; min-height: 0; padding-block: 32px; }
+  .hero--lift .orbit { grid-area: 1 / 1 / 2 / 2; inset: 0; }   /* its ends too: "auto" is the hero's edge for an absolute box */
   .hero--lift .hero__inner > :last-child { margin-bottom: 0; }
   .hero--lift + .section { padding-top: 36px; }
 }

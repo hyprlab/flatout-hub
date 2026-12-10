@@ -66,7 +66,7 @@
    the room for a row (hub.css) give way on a short screen. */
 @media (max-width: 760px) {
   .orbit {
-    inset: var(--orbit-top, calc(var(--nav-h, 108px) + 8px)) 0 var(--orbit-foot, var(--hero-pad, 40px));
+    inset: var(--orbit-top, calc(var(--nav-h, 108px) + 8px)) 0 var(--hero-pad, 40px);
     display: flex; flex-wrap: wrap; justify-content: center; align-content: space-between;
     gap: 0 clamp(30px, 11vw, 52px);
   }
