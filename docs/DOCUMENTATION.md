@@ -352,8 +352,10 @@ curl -fsS -X PATCH -H "Authorization: Bearer $HUB_TOKEN" -H "Content-Type: appli
 
 `GET /api/v1/public/projects` (also `/projects.json`) needs no token: the
 visible projects as the homepage shows them, each with its name, a line about
-it, its icon, its address and its color. Another site can build a menu from
-it; a Flatout site does.
+it, its icon, its address and its color, its own site (`site`) and, for a
+Flatout site, what that site calls itself (`app_url`), which differs when it
+answers on two domains. Another site can build a menu from it; a Flatout site
+does.
 
 A script or an agent sets the showcase like any section:
 

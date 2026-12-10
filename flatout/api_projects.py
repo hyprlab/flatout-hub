@@ -367,6 +367,7 @@ def public_projects():
 
     out = [{"slug": v["slug"], "name": v["name"], "description": v["tagline"], "icon": absolute(v["icon"]) or None,
             "url": absolute(v["href"]), "page": base + v["page_url"], "site": v["site_url"] or None,
+            "app_url": v["app_url"] or None,
             "color": v["color"], "featured": v["featured"]}
            for v in projects.public_views()]
     resp = jsonify(hub={"name": doc["app"]["name"], "url": base}, projects=out)

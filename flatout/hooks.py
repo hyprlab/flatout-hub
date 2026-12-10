@@ -75,13 +75,17 @@ def _host(url: str) -> str:
 @bp.route("/flatout", methods=["POST"])
 def flatout_hook():
     """A Flatout site saying it changed. Matched by its host against the
-    projects' sites; anything else is ignored."""
+    projects' sites and what those sites call themselves, since one that
+    answers on two domains may be listed here under the other; anything else
+    is ignored."""
     url = str((request.get_json(silent=True) or {}).get("url") or "")
     host = _host(url)
     if not host:
         return jsonify(error="Send {\"url\": \"https://your-app.example.org\"}."), 400
-    for p in projects.ordered(visible_only=False):
-        if _host(projects.site_url(p)) == host:
-            _queue_sync(p.id)
-            return jsonify(ok=True, queued=p.slug), 202
+    listed = projects.ordered(visible_only=False)
+    match = (next((p for p in listed if _host(projects.site_url(p)) == host), None)
+             or next((p for p in listed if _host(projects.view(p)["app_url"]) == host), None))
+    if match is not None:
+        _queue_sync(match.id)
+        return jsonify(ok=True, queued=match.slug), 202
     return jsonify(error="No project on this Hub has that site."), 404

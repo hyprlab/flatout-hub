@@ -182,6 +182,9 @@ def view(p: Project, sources_only: bool = False) -> dict:
         "screenshot": own("screenshot", app.get("screenshot"), readme.get("screenshot"), ""),
         "screenshot_dark": own("screenshot_dark", app.get("screenshot_dark"), ""),
         "site_url": home, "site_kind": site.get("kind", ""), "source_url": source,
+        # What a Flatout site calls itself: not always the address it is
+        # listed under here, when it answers on more than one domain.
+        "app_url": app.get("url", "") if app.get("url", "").startswith(("https://", "http://")) else "",
         "version": _first(stable.get("version"), gh_stable.get("version"), ""),
         "released_at": _first(stable.get("published_at"), gh_stable.get("published_at"), ""),
         "beta": (app.get("beta") or {}).get("version", ""),

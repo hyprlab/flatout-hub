@@ -198,6 +198,17 @@ def test_a_flatout_site_pings_after_it_publishes(app, client, csrf, admin, sourc
         assert db.session.get(Project, p["id"]) is not None
 
 
+def test_a_flatout_site_on_two_domains_is_known_by_both(app, client, csrf, admin, sources):
+    sources["sites"]["https://garage.example.org"] = {**CARD, "url": "https://garage.studio.example"}
+    add(client, csrf, github_repo="me/garage-logbook", site_url="https://garage.example.org")
+    run(app)
+    robot = app.test_client()
+    resp = robot.post("/api/v1/hooks/flatout", json={"url": "https://garage.studio.example"})
+    assert resp.status_code == 202 and resp.get_json()["queued"] == "garage-logbook"
+    listed = robot.get("/api/v1/public/projects").get_json()["projects"][0]
+    assert listed["site"] == "https://garage.example.org" and listed["app_url"] == "https://garage.studio.example"
+
+
 def test_a_page_head_describes_any_site():
     html = ('<html><head><title>Hylki — a full-featured email client</title>'
             '<meta name="description" content="An email client">'
