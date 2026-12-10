@@ -6,6 +6,8 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ## Unreleased
 
+## [1.1.0] — 2026-12-10
+
 ### Added
 
 - Content > Header sets the space between the icon and the name.
