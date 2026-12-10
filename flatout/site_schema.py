@@ -331,7 +331,7 @@ SECTION_TYPES: dict[str, SectionType] = {
             "lift": integer("Lift the next section into the fade (%)", 100, 0, 100,
                             help="Without a screenshot, the section below rises into the first screen and up "
                                  "through the blend by this share of its length, as a screenshot would. 0 keeps "
-                                 "it below the hero."),
+                                 "it below the hero. On phones only its top edge shows until the page scrolls."),
             "background": select("Background", [("flat", "The hero color"),
                                                 ("gradient", "A gradient from the hero color into the accent"),
                                                 ("glow", "The hero color with soft light behind the text")], "flat",
@@ -497,7 +497,7 @@ SECTION_TYPES: dict[str, SectionType] = {
             "size": select("Surface height", [("compact", "Compact"), ("regular", "Regular"), ("tall", "Tall")],
                            "regular"),
             "gap": select("Space between surfaces", [("tight", "Tight"), ("regular", "Regular"), ("roomy", "Roomy")],
-                          "regular"),
+                          "regular", help="On phones it matches the space at the screen's sides."),
             "alternate": boolean("Alternate sides", help="Every other wide surface puts its picture on the left."),
             "learn_label": text("Learn more button", "Learn more", max=40,
                                 help="Opens the project's page here. A project that links to its own site or "

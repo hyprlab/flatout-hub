@@ -6,6 +6,14 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ## Unreleased
 
+### Changed
+
+- On phones, only the top edge of the first project shows under the headline
+  when the homepage opens, and the hero's fade stays out of sight until the
+  page scrolls.
+- On phones, the space between projects matches the space at the screen's
+  sides.
+
 ### Fixed
 
 - On phones under 360 pixels wide, the header's icon and name shrink together

@@ -265,24 +265,30 @@ img.p-round { border-radius: 22.5%; }
   .hero--lift .hero__inner > :last-child { margin-bottom: 0; }
 }
 .hero--lift + * { position: relative; z-index: 2; }
-/* A phone's first screen is short, and the blend is nothing to look at on its
-   own: the section starts close under the copy, and the hero is only as tall
-   as leaves about a fifth of the screen to it. The small viewport (svh) is
-   the one with the browser's bars showing, as the page is first seen. */
+/* A phone's first screen is the hero's color alone, with the top 32px of the
+   next section's content at its foot (--peek-by). The blend waits below the
+   screen: it starts at the large viewport's foot (lvh), so it doesn't show
+   behind a browser's see-through bar either. The small viewport (svh) is the
+   one with the bars showing, as the page is first seen. Copy too tall for the
+   screen pushes the section and the blend down with it. */
 @media (max-width: 760px) {
   .hero:not(.hero--shot) .orbit ~ .hero__inner { padding-block: clamp(62px, 30svh - 110px, 88px); }   /* the rows of icons */
   .hero--lift {
     --next-pad: 36px;
+    --peek-by: 32px;
+    --above-next: 22px;            /* between the copy's box and the section's content */
+    --below-next: calc(var(--peek-by) + 100lvh - 100svh + var(--fade-len));   /* from there to the hero's foot */
+    --orbit-foot: calc(var(--above-next) + var(--below-next));
     padding-top: calc(var(--nav-h) + 8px);
-    --orbit-foot: var(--fade-len);
+    margin-bottom: calc((var(--below-next) + var(--next-pad)) * -1);
   }
-  .hero--fade.hero--lift { padding-bottom: var(--fade-len); }
+  .hero--fade.hero--lift { padding-bottom: var(--orbit-foot); }
   .hero--lift .hero__inner {
-    min-height: min(480px, calc(100svh - var(--nav-h) - 8px - (var(--fade-len) - var(--lift-by))
-      - var(--next-pad) - clamp(84px, 20svh, 170px)));
+    min-height: calc(100svh - var(--nav-h) - 8px - var(--above-next) - var(--peek-by));
     padding-block: 32px;
   }
-  .hero--lift .orbit { bottom: var(--orbit-foot); }
+  /* On a tall phone the rows of icons stay near the copy. */
+  .hero--lift .orbit { bottom: var(--orbit-foot); max-height: 540px; margin-block: auto; }
   .hero--lift .hero__inner > :last-child { margin-bottom: 0; }
   .hero--lift + .section { padding-top: 36px; }
 }
@@ -299,6 +305,9 @@ img.p-round { border-radius: 22.5%; }
   .nav__brand { --brand-px: calc((100vw - 120px) / 240); font-size: calc(40 * var(--brand-px)); }
   .nav__brand .brand__wordmark { height: calc(40 * var(--brand-px)); }
   .nav--hero .nav__brand .brand__wordmark { height: calc((48 - 10 * var(--nav-p)) * var(--brand-px)); }
+  /* Two short buttons side by side, so the next section still shows. */
+  .hero--lift .hero__actions { gap: 10px; }
+  .hero--lift .hero__actions .btn { padding-inline: 18px; }
 }
 
 

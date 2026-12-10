@@ -199,7 +199,9 @@ The homepage's sections that show projects:
   sharpens under the pointer and opens its project when clicked. With
   **Fade into the page** and no screenshot, **Lift the next section into
   the fade** (100% by default) raises the section below into the first
-  screen, up through the blend, where a screenshot would otherwise rise.
+  screen, up through the blend, where a screenshot would otherwise rise. On
+  a phone only its top 32 pixels show at first, whatever the percentage, and
+  the blend starts below the screen.
   **Background** is the hero color alone, a gradient, or soft light behind
   the text.
 

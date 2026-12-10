@@ -318,7 +318,10 @@
   .surface--wide .surface__hero-icon { width: min(70%, 280px); }
 }
 @media (max-width: 760px) {
-  .surfaces { --sgap: 18px; }
+  /* One under the other, as far apart as they are from the screen's sides
+     (.container's padding). */
+  .surfaces { --sgap: 24px; }
+  .container--full > .surfaces { --sgap: clamp(12px, 1.6vw, 28px); }
   .surface-row { flex-direction: column; }
   .surface-row > .surface { flex-basis: auto; }
   .surface { min-height: 0; padding-bottom: 120px; }
