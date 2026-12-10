@@ -6,6 +6,8 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ## Unreleased
 
+## [1.0.1] — 2026-12-10
+
 ### Fixed
 
 - A Flatout site that answers on two domains is recognized by either when it says it changed, and the public list of projects gives both, so its own More projects menu leaves it out.
