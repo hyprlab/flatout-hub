@@ -89,7 +89,7 @@
   {%- set about = p.description if p.description and p.description|length >= 320 else '' %}
   {%- set readme = p.readme_html if pp.show_readme and not about else '' %}
   {%- if about or readme %}
-  <section class="section section--tint">
+  <section class="section section--about">
     <div class="container narrow">
       {%- if pp.about_title %}<h2 class="section__title about__title reveal-me">{{ s.fill(pp.about_title) }}</h2>{% endif %}
       <div class="prose about reveal-me">{% if about %}{{ s.md(about) }}{% else %}{{ readme|safe }}{% endif %}</div>

@@ -15,6 +15,11 @@ All notable changes to Flatout Hub are documented here. The format follows
   the project's panel, where they are dragged into order. Content > Project
   pages can turn the grid off.
 
+### Changed
+
+- A project page's About section is on the page's own background, white in
+  light mode, instead of a grey band.
+
 ## [1.5.0] — 2026-12-11
 
 ### Added
