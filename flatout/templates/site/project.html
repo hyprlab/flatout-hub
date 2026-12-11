@@ -1,6 +1,6 @@
 {% extends "site/layout.html" %}
 {%- set edit_url, edit_label = url_for('admin.projects_page') ~ '#edit/' ~ p.slug|urlencode, 'Edit project' %}
-{% from "site/macros.html" import project_icon, project_vars, picture %}
+{% from "site/macros.html" import project_icon, project_vars, picture, tile_arrow %}
 {#- A project's own page: its color, its icon and headline, the facts, its
     screenshot, features and releases from its Flatout site, and its
     description or README. Everything here is the project's own, kept up to
@@ -113,7 +113,7 @@
             {{ project_icon(s, o, 'tile__icon', 64) }}
             <span class="tile__text"><span class="tile__name">{{ o.name }}</span>
               {%- if o.tagline %}<span class="tile__desc">{{ o.tagline }}</span>{% endif %}</span>
-            <svg class="tile__arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>
+            {{ tile_arrow(o) }}
           </a>
         </li>
         {%- endfor %}

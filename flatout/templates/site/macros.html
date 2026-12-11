@@ -77,6 +77,16 @@
 {%- endmacro %}
 
 {#- After a menu link's name when it goes to another site. -#}
+{#- A project tile's corner arrow: out of the box for a project whose tile
+    goes to its own site, to the right for one with its page here. -#}
+{% macro tile_arrow(p) -%}
+{%- if p.external -%}
+<svg class="tile__arrow tile__arrow--out" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg><span class="sr-only"> (another site)</span>
+{%- else -%}
+<svg class="tile__arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+{%- endif -%}
+{%- endmacro %}
+
 {% macro leaves() -%}
 <svg class="leaves" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg><span class="sr-only"> (another site)</span>
 {%- endmacro %}

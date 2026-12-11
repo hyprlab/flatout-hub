@@ -391,3 +391,16 @@ def test_signed_in_pages_link_to_where_they_are_edited(app, client, csrf, admin,
         assert "edit-pill" not in visitor.get(path).data.decode(), path
     # The editor's own preview has no way out to the editor.
     assert "edit-pill" not in client.get("/admin/preview/garage-logbook").data.decode()
+
+
+def test_tile_arrows_say_whether_a_project_leaves_the_site(app, client, csrf, admin, no_sync):
+    a = add(client, csrf, github_repo="me/garage-logbook")
+    b = add(client, csrf, github_repo="me/privacy-tool")
+    give(app, a["id"], github=GH, site=CARD)
+    client.post("/api/v1/site/publish", json={}, headers=h(csrf))
+    client.patch("/api/v1/site/status", json={"status": "published"}, headers=h(csrf))
+    other = lambda: client.get(f"/{a['slug']}").data.decode().split('class="tiles tiles--3"')[1]
+    assert "tile__arrow--out" not in other() and "M5 12h14" in other()
+    client.patch(f"/api/v1/projects/{b['id']}", json={"link_to": "custom", "link_url": "https://b.example.org"},
+                 headers=h(csrf))
+    assert "tile__arrow--out" in other() and "(another site)" in other()

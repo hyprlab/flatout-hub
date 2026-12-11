@@ -1,4 +1,4 @@
-{% from "site/macros.html" import head, project_icon, project_vars, project_meta %}
+{% from "site/macros.html" import head, project_icon, project_vars, project_meta, tile_arrow %}
 <section id="{{ sec.id }}" class="section project-grid{% if sec.tinted %} section--tint{% endif %}" data-section="{{ sec.id }}">
   <div class="container">
     {{ head(s, sec) }}
@@ -14,7 +14,7 @@
             {%- if p.tagline %}<span class="tile__desc">{{ p.tagline }}</span>{% endif %}
             {%- if sec.show_meta %}{{ project_meta(s, p, 'tile__meta', version=false, language=true) }}{% endif %}
           </span>
-          <svg class="tile__arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>
+          {{ tile_arrow(p) }}
         </a>
       </li>
       {%- endfor %}
