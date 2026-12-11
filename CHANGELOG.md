@@ -6,6 +6,8 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ## Unreleased
 
+## [1.6.0] — 2026-12-11
+
 ### Added
 
 - A project's page can show up to six more screenshots in a grid under the
