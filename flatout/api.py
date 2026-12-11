@@ -590,6 +590,23 @@ def backup_delete():
     return jsonify(_backup_json())
 
 
+# ———————————————————————————— Updates ————————————————————————————
+
+@bp.route("/updates")
+def updates_check():
+    """Whether GitHub has a newer release of the Hub: {"newer": "1.3.0"} or
+    {"newer": null}. Asked only when an admin presses Check for updates."""
+    from . import updates
+    from .fetch import FetchError
+    _admin_session("Only an admin can check for updates.")
+    if not updates.repo():
+        raise ApiError(404, "This Hub's source isn't a GitHub repository.")
+    try:
+        return jsonify(newer=updates.newer())
+    except FetchError:
+        raise ApiError(502, "Couldn't get the list of releases from GitHub. Try again later.")
+
+
 # ———————————————————————————— The description ————————————————————————————
 
 @bp.route("/openapi.json")

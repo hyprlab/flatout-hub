@@ -78,8 +78,8 @@ else
     tools/bump-version.sh "$VERSION"
 fi
 
-# The tests run on the release as it will be tagged: its changelog section
-# is rendered in the About window, which main's Unreleased one never is.
+# The tests run on the release as it will be tagged, with its version and
+# changelog section in place.
 echo "==> tests, on the release as it will ship"
 if [ -x .venv/bin/python ]; then py=.venv/bin/python; else py=python3; fi
 if ! "$py" -m pytest -q; then

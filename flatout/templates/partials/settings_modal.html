@@ -226,55 +226,35 @@
     {% endif %}
 
     <section class="settings-pane" data-pane="about" id="settings-about" role="tabpanel" aria-labelledby="settings-tab-about" tabindex="0">
-      <div class="about-hero">
-        <canvas class="about-hero-bg" aria-hidden="true"></canvas>
-        <div class="about-brand">
-          {% with extra = 'mark--about' %}{% include "partials/mark.html" %}{% endwith %}
-          <div class="about-name">{{ app_name }}</div>
-          <div class="about-version">Version {{ app_version }}</div>
-          <p class="about-tagline">{{ app_tagline }}</p>
-          <p class="about-credit">Built by
-            <a class="hyprlab-credit" href="https://hyprlab.co" target="_blank" rel="noopener">
-              <img src="{{ static_url('img/icon_hyprlab.png') }}" alt="">Hyprlab</a></p>
-          <p class="about-license">Free software under the
-            <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener">GNU AGPL-3.0</a>{% if source_url %}
-            · <a href="{{ source_url }}" target="_blank" rel="noopener">Source</a>{% endif %}</p>
-        </div>
-        <div class="about-stack">
-          <div class="about-stack-label">Built with</div>
-          <div class="tech-stack">
-            {% for name, slug, url in [
-              ('Python', 'python', 'https://www.python.org/'),
-              ('Flask', 'flask', 'https://flask.palletsprojects.com/'),
-              ('Jinja', 'jinja', 'https://jinja.palletsprojects.com/'),
-              ('SQLAlchemy', 'sqlalchemy', 'https://www.sqlalchemy.org/'),
-              ('SQLite', 'sqlite', 'https://www.sqlite.org/'),
-              ('Gunicorn', 'gunicorn', 'https://gunicorn.org/'),
-              ('JavaScript', 'javascript', 'https://developer.mozilla.org/docs/Web/JavaScript'),
-              ('Docker', 'docker', 'https://www.docker.com/'),
-              ('Cloudflare', 'cloudflare', 'https://www.cloudflare.com/'),
-            ] %}
-            <a class="tech-tile" href="{{ url }}" target="_blank" rel="noopener" title="{{ name }}">
-              <span class="tech-icon" style="-webkit-mask-image: url('{{ static_url('img/tech/' ~ slug ~ '.svg') }}'); mask-image: url('{{ static_url('img/tech/' ~ slug ~ '.svg') }}');"></span>
-              <span class="tech-tile-name">{{ name }}</span>
-            </a>
-            {% endfor %}
-          </div>
-        </div>
-      </div>
+      <div class="about">
+        {% with extra = 'mark--xl' %}{% include "partials/mark.html" %}{% endwith %}
+        <p class="about-name">{{ app_name }}</p>
+        <p class="hint about-version">Version {{ app_version }}</p>
+        <p class="hint">Free software under the
+          <a class="link" href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener">GNU AGPL-3.0</a>.
+          Built by <a class="link" href="https://hyprlab.co" target="_blank" rel="noopener">Hyprlab</a>.</p>
 
-      <details class="about-details" open>
-        <summary class="about-summary"><h4>Changelog</h4></summary>
-        <ul class="release-list">
-          {% for e in app_changelog() %}
-          <li>
-            <div class="rel-version">{{ e.version }}{% if e.is_latest %} <span class="chip">latest</span>{% endif %}</div>
-            {% if e.date_label %}<div class="rel-meta">{{ e.date_label }}</div>{% endif %}
-            <div class="rel-body">{{ e.body_html|safe }}</div>
-          </li>
-          {% endfor %}
-        </ul>
-      </details>
+        {% if releases_url and current_user.is_admin %}
+        <div class="about-updates">
+          <div class="about-row">
+            <button class="btn btn--ghost" type="button" id="update-check" data-app="{{ app_name }}">
+              <span class="btn-label">Check for updates</span>
+              <span class="btn-busy" hidden>Checking…</span>
+            </button>
+            <p id="update-status" role="status"></p>
+          </div>
+          <p class="hint" id="update-how" hidden>On the server, run <code>docker compose pull &amp;&amp; docker compose up -d</code>.</p>
+        </div>
+        {% endif %}
+
+        {% if source_url %}
+        <div class="about-row about-links">
+          {% if releases_url %}<a class="btn btn--ghost" href="{{ releases_url }}" target="_blank" rel="noopener">What's new in {{ app_version }}</a>{% endif %}
+          <a class="btn btn--ghost" href="{{ source_url }}" target="_blank" rel="noopener">Source code</a>
+          {% if issues_url %}<a class="btn btn--ghost" href="{{ issues_url }}" target="_blank" rel="noopener">Report an issue</a>{% endif %}
+        </div>
+        {% endif %}
+      </div>
     </section>
     </div>
   </div>

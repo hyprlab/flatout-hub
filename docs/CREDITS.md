@@ -24,5 +24,3 @@ No outside contributions yet.
   MIT License, in `static/vendor/ghost-cards/`.
 - [React](https://react.dev/) 18.3.1, by Meta Platforms, Inc. and affiliates,
   under the MIT License, in `static/vendor/react-18.3.1/`.
-- The technology marks in the About section belong to their projects and are used
-  to name them.

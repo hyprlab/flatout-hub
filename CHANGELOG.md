@@ -6,6 +6,17 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ## Unreleased
 
+### Added
+
+- Admins can check GitHub for a newer release in Settings > About. The Hub
+  never checks by itself.
+
+### Changed
+
+- Settings > About is a single plain column: the version, the license, a link
+  to hyprlab.co, and links to the release notes, the source and the issues on
+  GitHub in place of the changelog and the list of technologies.
+
 ## [1.2.0] — 2026-12-10
 
 ### Added

@@ -425,6 +425,11 @@ docker compose pull && docker compose up -d
 
 Migrations run by themselves at startup.
 
+In Settings > About, an admin can check GitHub for a newer release, and anyone
+signed in can open the release notes. A beta is compared with betas and stable
+releases, a stable version with stable ones only. The Hub never checks by
+itself.
+
 ## Backups
 
 Settings > Backup (admins only) makes one file with everything: the accounts,

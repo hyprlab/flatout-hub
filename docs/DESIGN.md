@@ -74,7 +74,7 @@ Long-form text uses `.prose` at 16.5px and 1.72.
 | `.modal`, `.modal--wide`, `.modal-head`, `.modal-body` | Dialogs, built on `<dialog>` |
 | `.settings`, `.settings-nav`, `.settings-navitem`, `.settings-head`, `.settings-pane` | The settings window: a rail of sections beside the chosen one; on phones a list that slides into each section |
 | `.toast`, `.toast--error`, `.toast-action` | Confirmations under the topbar, with an optional action such as Undo |
-| `.about-hero`, `.tech-stack`, `.release-list` | The About section |
+| `.about`, `.about-updates`, `.about-links` | The About section: one left-aligned column of the mark, name, version, license and credit, the update check (admins only), and links to the release notes, the source and the issues |
 | `.auth-card`, `.auth-mark`, `.flash`, `.wizard`, `.wiz-*`, `.error-code` | Sign-in, setup and error pages |
 
 ## Interface rules

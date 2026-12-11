@@ -16,7 +16,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY flatout ./flatout
-COPY run.py LICENSE CHANGELOG.md ./
+COPY run.py LICENSE ./
 
 RUN useradd --create-home --uid 1000 hub \
     && mkdir -p /data \

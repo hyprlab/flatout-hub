@@ -43,7 +43,8 @@ flatout/
   cli.py           flask commands: create-user, reset-password, backup,
                    restore-backup
   worker.py        the schedule: a sync every few minutes, and tidying up
-  about_docs.py    parses CHANGELOG.md for the About section
+  updates.py       the About section's links to the releases and issues on
+                   GitHub, and the check for a newer release
   sanitize.py      allowlist HTML sanitizer, stdlib only
   static/          css, js (app.js, editor.js, admin.js, projects.js), fonts,
                    the site's assets (site.css, surfaces.css, hub.css, site.js,

@@ -249,6 +249,7 @@ def create_app(config_class=Config) -> Flask:
 
     @app.context_processor
     def inject_globals():
+        from . import updates
         return {
             "csrf_token": csrf_token,
             "turnstile_site_key": (auth.turnstile_config() or {}).get("site_key", ""),
@@ -256,13 +257,12 @@ def create_app(config_class=Config) -> Flask:
             "app_name": app.config["APP_NAME"],
             "app_tagline": app.config["APP_TAGLINE"],
             "source_url": app.config["SOURCE_URL"],
+            "releases_url": updates.repo_page("releases"),
+            "issues_url": updates.repo_page("issues"),
             "app_version": __version__,
             # The container's name in the compose file, for commands the admin shows.
             "app_package": "flatout-hub",
         }
-
-    from . import about_docs
-    app.jinja_env.globals["app_changelog"] = about_docs.changelog
 
     @app.template_filter("ago")
     def ago(dt: datetime) -> str:

@@ -199,12 +199,6 @@ def test_a_database_the_app_cant_chmod_still_starts(app, monkeypatch, caplog):
     assert "couldn't make" in caplog.text
 
 
-def test_changelog_renders_in_the_about_tab(client, csrf, admin):
-    from flatout import __version__
-    body = client.get("/admin").data.decode()
-    assert "Changelog" in body and __version__ in body
-
-
 def test_a_client_that_accepts_anything_is_sent_to_sign_in(app, admin):
     resp = app.test_client().get("/admin", headers={"Accept": "*/*"})
     assert resp.status_code == 302 and "/login" in resp.headers["Location"]
