@@ -6,6 +6,11 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ## Unreleased
 
+### Changed
+
+- A new Flatout Hub icon in the admin, the sign-in and setup pages, the
+  browser tab, the home screen icon and the status page's "Powered by" line
+
 ## [1.6.0] — 2026-12-11
 
 ### Added
