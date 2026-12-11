@@ -268,8 +268,10 @@
 
   /* ————— Editing one ————— */
   // Each with its panel group: what it shows (text) or how it looks (look).
+  // The tagline and headline each have one source, which their labels name.
   var FIELDS = [
-    ["name", "Name", "text", "text"], ["tagline", "Tagline", "text", "text"], ["headline", "Headline", "text", "text"],
+    ["name", "Name", "text", "text"], ["tagline", "GitHub tagline", "text", "text"],
+    ["headline", "Flatout site headline", "text", "text"],
     ["description", "Description", "textarea", "text"], ["color", "Color", "color", "look"],
     ["color_dark", "Color in dark mode", "color", "look"], ["icon", "Icon", "image", "look"],
     ["screenshot", "Screenshot", "image", "look"], ["screenshot_dark", "Screenshot in dark mode", "image", "look"]
@@ -318,9 +320,11 @@
     var has = Object.prototype.hasOwnProperty.call(p.overrides, key);
     var input = kind === "textarea" ? el("textarea", { rows: 5, "data-key": key, placeholder: "Empty. Markdown works here." })
                                     : el("input", { "data-key": key, placeholder: "Empty", spellcheck: "false" });
+    input.id = "ed-f-" + key;
     input.value = has ? (p.overrides[key] || "") : from;
     input.dataset.follows = has ? "" : "1";
-    var labelEl = el("span", { class: "field-label" }, [f[1]]);
+    input.setAttribute("aria-labelledby", "ed-f-" + key + "-name");
+    var labelEl = el("span", { class: "field-label" }, [el("span", { id: "ed-f-" + key + "-name", text: f[1] })]);
     var parts = [input], showThumb = null, picker = null;
     if (kind === "color") {
       picker = el("input", { type: "color", class: "color-swatch", "aria-label": f[1] });
@@ -352,7 +356,10 @@
       own();
       input.dispatchEvent(new Event("change", { bubbles: true }));
     });
-    return el("label", { class: "field" }, [labelEl].concat(parts));
+    // Tied to its input, which is named by the title alone: the buttons
+    // before it in the label would otherwise take the label, or lend the
+    // input their words.
+    return el("label", { class: "field", for: input.id }, [labelEl].concat(parts));
   }
   // Opens the side panel on a project, or moves it to another one; with
   // unsaved changes it stays put and points at the save bar instead, unless

@@ -73,11 +73,13 @@ A project has up to two sources:
   on the project. A **Flatout** site describes its app on purpose, through
   its public app card (`/api/v1/public/app`): its name, headline, subtitle,
   icon, hero and button colors, screenshot, feature cards and releases. Any
-  other site gives what its page head says: the title, the description, the
-  icon and the theme color.
+  other site gives what its page head says: the title, the icon and the
+  theme color.
 
 Each value comes from the first place that has it: what was set by hand, the
-Flatout site, the repository, then a plain site. A project needs only one
+Flatout site, the repository, then a plain site. Two have one source each: the
+tagline is the repository's description, and the headline is the Flatout
+site's headline (without one, the tagline stands in for it). A project needs only one
 source; a Flatout site's card names its repository, which the next step of the
 same sync reads. A source that can't be reached keeps what it said last, and
 the project's row says why.

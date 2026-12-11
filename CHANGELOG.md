@@ -13,6 +13,10 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ### Changed
 
+- A project's tagline now comes only from its GitHub repository's
+  description, and its headline only from its Flatout site. A site's page
+  description is no longer read. In the project panel they are labeled
+  GitHub tagline and Flatout site headline.
 - The project panel's colors sit one under the other, and the icon and
   screenshot previews are larger.
 

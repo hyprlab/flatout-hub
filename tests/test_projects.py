@@ -350,7 +350,7 @@ def test_a_field_can_be_emptied_or_handed_back(app, client, csrf, admin, no_sync
     assert v["tagline"] == "" and v["icon"] == "" and v["overrides"]["tagline"] == ""
     assert v["name"] == "garage-logbook"                     # a name can't be empty: the address stands in
     v = client.patch(url, json={"overrides": {"tagline": None, "icon": None, "name": None}}, headers=h(csrf)).get_json()["project"]
-    assert v["tagline"] == CARD["tagline"] and v["icon"] == CARD["icon"] and "tagline" not in v["overrides"]
+    assert v["tagline"] == GH["description"] and v["icon"] == CARD["icon"] and "tagline" not in v["overrides"]
 
 
 def test_a_site_or_repository_a_source_names_can_be_turned_off(app, client, csrf, admin, no_sync):

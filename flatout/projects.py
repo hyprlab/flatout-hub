@@ -200,7 +200,10 @@ def view(p: Project, sources_only: bool = False) -> dict:
     gh_stable = next((r for r in gh_releases if r["channel"] == "stable"), {})
     releases = app.get("recent") or gh_releases
     source = f"https://github.com/{github_repo(p, site)}" if github_repo(p, site) else ""
-    tagline = own("tagline", app.get("tagline"), gh.get("description"), web.get("tagline"), "")
+    # One source each, so the two never quietly repeat each other: the
+    # tagline is the repository's description, the headline the Flatout
+    # site's own.
+    tagline = own("tagline", gh.get("description"), "")
     out = {
         "id": p.id, "slug": p.slug, "visible": p.visible, "featured": p.featured, "position": p.position,
         "origin": p.origin, "link_to": p.link_to, "link_url": p.link_url,
@@ -210,11 +213,8 @@ def view(p: Project, sources_only: bool = False) -> dict:
         "repo_name": (gh.get("full_name") or github_repo(p, site)).lower(),
         "name": name,
         "tagline": tagline,
-        "headline": own("headline", app.get("headline"), tagline, ""),
+        "headline": own("headline", app.get("headline"), ""),
         "description": own("description", app.get("subtitle"), app.get("description"), ""),
-        # The line under the name on the project's page: its GitHub
-        # description, unless the owner wrote a tagline of their own.
-        "summary": own("tagline", gh.get("description"), tagline, ""),
         "icon": own("icon", app.get("icon"), readme.get("icon"), tree.get("icon"), web.get("icon"), ""),
         "color": color,
         "color_dark": color_dark if HEX_RE.match(color_dark) else color,

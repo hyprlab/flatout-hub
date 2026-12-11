@@ -3,8 +3,7 @@
 A Flatout site answers ``/api/v1/public/app`` with its app card: name,
 headline, icon, colors, screenshot, features and releases, straight from
 what its owner publishes there. Any other site is read the way a link
-preview reads it: its title, description, icon and sharing image from the
-page's head. Either way the Hub never needs telling twice.
+preview reads it: its title, icon and sharing image from the page's head. Either way the Hub never needs telling twice.
 """
 from __future__ import annotations
 
@@ -133,8 +132,6 @@ def _from_head(html: str, page_url: str) -> dict:
     color = m.get("theme-color", "")
     return {
         "url": page_url.rstrip("/"), "name": re.split(r"\s*[|:]\s+|\s+[–—-]\s+", title)[0][:80] if title else "",
-        "tagline": (m.get("description") or m.get("og:description") or "")[:200],
-        "description": (m.get("og:description") or m.get("description") or "")[:600],
         "icon": urljoin(page_url, icon) if icon else "",
         "social_image": urljoin(page_url, m["og:image"]) if m.get("og:image") else "",
         "theme": {"light": {"hero": color}} if re.fullmatch(r"#[0-9a-fA-F]{6}", color) else {},

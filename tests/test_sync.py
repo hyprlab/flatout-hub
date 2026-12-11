@@ -216,7 +216,7 @@ def test_a_page_head_describes_any_site():
             '<link rel="apple-touch-icon" sizes="180x180" href="/static/touch.png">'
             '<meta property="og:image" content="https://hylki.app/social.png"></head><body>x</body></html>')
     card = sitecard._from_head(html, "https://hylki.app/")
-    assert card["name"] == "Hylki" and card["tagline"] == "An email client"
+    assert card["name"] == "Hylki" and "tagline" not in card        # its description isn't read
     assert card["icon"] == "https://hylki.app/static/touch.png" and card["theme"]["light"]["hero"] == "#005bff"
 
 
