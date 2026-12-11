@@ -6,7 +6,8 @@
 
 /* One row per project: grip, icon, what it is and where it comes from, and
    its switches and buttons. */
-.project-rows { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.project-rows { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px;
+  container-type: inline-size; }
 .prow {
   display: grid;
   grid-template-columns: 14px 44px minmax(0, 1fr) auto;
@@ -19,6 +20,8 @@
   transition: box-shadow .15s ease, border-color .15s ease, opacity .15s ease;
 }
 .prow:hover { border-color: var(--line-strong); }
+/* The one open in the side panel. */
+.prow.is-editing, .prow.is-editing:hover { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .prow.is-dragging { opacity: .5; box-shadow: var(--shadow-1); }
 .prow__grip {
   width: 14px; height: 22px; cursor: grab;
@@ -47,7 +50,8 @@
 .prow__buttons { display: flex; align-items: center; gap: 4px; }
 .iconbtn.is-spinning svg { animation: spin .9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-@media (max-width: 760px) {
+/* By the room the list has, not the window: the panel may be open beside it. */
+@container (max-width: 640px) {
   .prow { grid-template-columns: 44px minmax(0, 1fr); }
   .prow__grip { display: none; }
   .prow__controls { grid-column: 1 / -1; justify-content: space-between; flex-wrap: wrap; }
@@ -61,6 +65,7 @@
 
 /* The settings form, two columns where there is room. */
 .settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin: 12px 0; }
+.settings-grid { align-self: stretch; }   /* full width in the panel's column too */
 .settings-grid__wide { grid-column: 1 / -1; }
 .settings-grid .field input, .settings-grid .field select, .settings-grid .field textarea { width: 100%; }
 @media (max-width: 640px) { .settings-grid { grid-template-columns: 1fr; } }

@@ -13,6 +13,12 @@ All notable changes to Flatout Hub are documented here. The format follows
   project, post, page, tag or author itself, or the part of Content for the
   homepage, the blog page and the page-not-found page.
 
+### Changed
+
+- A project is edited in a panel that slides in beside the list instead of a
+  window over it, with the project being edited outlined in the list. It stays
+  open after Save; another project's Edit moves it to that project.
+
 ## [1.3.0] — 2026-12-11
 
 ### Added

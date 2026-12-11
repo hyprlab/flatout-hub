@@ -199,7 +199,10 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .chip--muted { background: var(--field); color: var(--muted); border: 1px solid var(--line); }
 
 /* ————— Shell layout ————— */
-.shell { display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr); min-height: 100dvh; }
+/* The third column is a page's side panel, if it has one; closed, it takes
+   no room. Clipped sideways, so the panel waiting off the right edge never
+   makes the page scroll. */
+.shell { display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr) auto; min-height: 100dvh; overflow-x: clip; }
 
 .sidebar {
   position: sticky; top: 0; height: 100dvh;
@@ -304,6 +307,32 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 }
 
 .scrim { position: fixed; inset: 0; z-index: 40; background: var(--scrim); backdrop-filter: blur(2px); }
+
+/* ————— Side panel ————— */
+/* Where one thing on the page is edited. It stands beside the page, never
+   over it, so the row being changed stays in view: closed, it waits past the
+   right edge (a negative margin as wide as itself), and opening it slides it
+   in while the page narrows. */
+.side-panel {
+  --panel-w: min(540px, 42vw);
+  position: sticky; top: 0; align-self: start; z-index: 35;
+  width: var(--panel-w); height: 100dvh; margin-right: calc(var(--panel-w) * -1);
+  display: flex; flex-direction: column;
+  background: var(--surface); border-left: 1px solid var(--line);
+  visibility: hidden;
+  transition: margin-right .28s cubic-bezier(.2, .8, .3, 1), visibility 0s .28s;
+}
+.side-panel.is-open { margin-right: 0; visibility: visible; transition: margin-right .28s cubic-bezier(.2, .8, .3, 1); }
+.side-panel:focus { outline: none; }
+.side-panel__head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none;
+  min-height: 61px; padding: 10px 16px 10px 20px; border-bottom: 1px solid var(--line);
+}
+.side-panel__head h3 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 17px; font-weight: 750; letter-spacing: -0.02em; }
+.side-panel__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 12px; padding: 16px 20px 20px; }
+@media (prefers-reduced-motion: reduce) { .side-panel, .side-panel.is-open { transition: none; } }
 
 /* ————— Topbar ————— */
 .content { min-width: 0; }
@@ -724,6 +753,14 @@ html[data-theme="dark"] .toast--error { background: #4E2320; color: #FFE1DD; box
     box-shadow: none;
   }
   .sidebar.is-open { transform: none; box-shadow: var(--shadow-2); }
+  /* No room beside the page: the panel comes in over it instead. */
+  .side-panel {
+    position: fixed; inset: 0 0 0 auto; z-index: 45;
+    width: min(540px, 100%); margin-right: 0;
+    transform: translateX(100%); box-shadow: none;
+    transition: transform .28s cubic-bezier(.2, .8, .3, 1), visibility 0s .28s;
+  }
+  .side-panel.is-open { transform: none; box-shadow: var(--shadow-2); transition: transform .28s cubic-bezier(.2, .8, .3, 1); }
   .sidebar-close { display: inline-flex; }
   .topbar-menu { display: inline-flex; }
   .sheet {

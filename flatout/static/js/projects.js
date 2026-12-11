@@ -164,7 +164,7 @@
         toggle(p, "visible", "Shown"),
         toggle(p, "featured", "Featured"),
         el("div", { class: "prow__buttons" }, [
-          el("button", { class: "btn btn--ghost btn--xs", type: "button", text: "Edit", onclick: function () { openEdit(p); } }),
+          el("button", { class: "btn btn--ghost btn--xs", type: "button", text: "Edit", "data-edit": true, onclick: function () { openEdit(p); } }),
           el("button", { class: "iconbtn iconbtn--sm" + (busy ? " is-spinning" : ""), type: "button", disabled: busy,
                          title: "Sync this project", "aria-label": "Sync " + p.name,
                          onclick: function () { syncOne(p); } },
@@ -191,6 +191,7 @@
       rows.appendChild(el("li", { class: "hint", text: "No projects yet. Add one, or set the GitHub account below and let the Hub find them." }));
     }
     state.projects.forEach(function (p) { rows.appendChild(row(p)); });
+    markEditing();
   }
   function renderRemoved(list) {
     var box = document.getElementById("removed"), ul = document.getElementById("removed-rows");
@@ -233,6 +234,7 @@
   }
   function remove(p) {
     call("DELETE", "/api/v1/projects/" + p.id).then(function () {
+      if (state.editing && state.editing.id === p.id) { editSaved = editState(); closeEdit(); }
       loadProjects();
       F.toast(p.name + " is off the Hub.", "Undo", function () { restore(p.id); });
     }, F.toastError);
@@ -350,8 +352,13 @@
     });
     return el("label", { class: "field" + (f[3] ? " settings-grid__wide" : "") }, [labelEl].concat(parts));
   }
-  function openEdit(p) {
+  // Opens the side panel on a project, or moves it to another one; with
+  // unsaved changes it stays put and points at the save bar instead, unless
+  // `force` (Discard, or after a save).
+  function openEdit(p, force) {
+    if (!force && state.editing && state.editing.id !== p.id && guardPanel()) return;
     state.editing = p;
+    markEditing();
     document.getElementById("edit-title").textContent = p.name;
     document.getElementById("ed-slug").value = p.slug;
     linkSel.value = p.link_to;
@@ -367,7 +374,33 @@
     document.getElementById("ed-log").textContent = p.sync_error || (p.synced_at ? "Synced " + ago(p.synced_at) + " without a problem." : "Not synced yet.");
     editSaved = editState();
     checkDirty();
-    if (!editModal.open) F.openDialog("edit-modal");
+    if (!panelOpen()) {
+      editPanel.inert = false;
+      editPanel.classList.add("is-open");
+      editPanel.focus({ preventScroll: true });
+    }
+    editPanel.querySelector(".side-panel__body").scrollTop = 0;
+  }
+  function panelOpen() { return editPanel.classList.contains("is-open"); }
+  function closeEdit() {
+    if (!panelOpen() || guardPanel()) return;
+    var id = state.editing && state.editing.id;
+    editPanel.classList.remove("is-open");
+    editPanel.inert = true;
+    state.editing = null;
+    markEditing();
+    // Back to the row's Edit button, for the keyboard.
+    var back = rows.querySelector('.prow[data-id="' + id + '"] [data-edit]');
+    if (back && editPanel.contains(document.activeElement)) back.focus({ preventScroll: true });
+    else if (editPanel.contains(document.activeElement)) document.activeElement.blur();
+  }
+  // The row open in the panel stands out in the list.
+  function markEditing() {
+    rows.querySelectorAll(".prow").forEach(function (li) {
+      var on = !!state.editing && String(state.editing.id) === li.getAttribute("data-id");
+      li.classList.toggle("is-editing", on);
+      if (on) li.setAttribute("aria-current", "true"); else li.removeAttribute("aria-current");
+    });
   }
 
   // The repository and the site work the same way: the value in use, as
@@ -393,9 +426,10 @@
 
   /* ————— Saving it: a bar that appears with the first change ————— */
   // Every field's value, to tell an edited form from the one opened. Closing
-  // the dialog with changes in it keeps it open and points at the bar instead,
-  // so a change is never lost by the close button, Escape or a click outside.
-  var editModal = document.getElementById("edit-modal");
+  // the panel, or moving it to another project, with changes in it keeps it
+  // where it is and points at the bar instead, so a change is never lost by
+  // the close button, Escape or another row's Edit.
+  var editPanel = document.getElementById("edit-panel");
   var saveBar = document.getElementById("ed-savebar");
   var saveState = document.getElementById("ed-save-state");
   var editSaved = "";
@@ -409,7 +443,7 @@
     });
     return JSON.stringify(values);
   }
-  function isDirty() { return editModal.open && editState() !== editSaved; }
+  function isDirty() { return panelOpen() && editState() !== editSaved; }
   function checkDirty() {
     var dirty = editState() !== editSaved;
     saveBar.hidden = !dirty;
@@ -419,15 +453,20 @@
   }
   editForm.addEventListener("input", checkDirty);
   editForm.addEventListener("change", checkDirty);
-  document.getElementById("ed-discard").addEventListener("click", function () { openEdit(state.editing); });
-  editModal.guardClose = function () {
+  document.getElementById("ed-discard").addEventListener("click", function () { openEdit(state.editing, true); });
+  document.getElementById("ed-close").addEventListener("click", closeEdit);
+  document.addEventListener("keydown", function (e) {
+    // Escape belongs to an open dialog (the chooser) first.
+    if (e.key === "Escape" && panelOpen() && !document.querySelector("dialog[open]")) closeEdit();
+  });
+  function guardPanel() {
     if (!isDirty()) return false;
     saveState.textContent = "Save or discard your changes first";
     saveBar.classList.remove("is-nudged");
     void saveBar.offsetWidth;            // restart the nudge
     saveBar.classList.add("is-nudged");
     return true;
-  };
+  }
   /* ————— Choosing a picture: what the sources offer and the repository's files ————— */
   var chooser = document.getElementById("chooser-modal");
   var chooserBody = document.getElementById("chooser-body");
@@ -561,10 +600,9 @@
       overrides: overrides
     }).then(function (data) {
       F.setBusy(btn, false);
-      editSaved = editState();
-      checkDirty();
-      F.closeDialog(editModal);
-      F.toast(((data && data.project && data.project.name) || p.name) + " saved.");
+      // The panel stays open on what the Hub made of it, and the row beside
+      // it shows the change: no toast needed.
+      openEdit(data.project, true);
       loadProjects();
     }, function (err) {
       F.setBusy(btn, false);

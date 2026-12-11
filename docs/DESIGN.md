@@ -72,6 +72,7 @@ Long-form text uses `.prose` at 16.5px and 1.72.
 | `.navitem`, `.sidebar-label`, `.sidelist`, `.sideitem` | Sidebar rows. `.is-active` adds `--selected` and an inset accent bar. |
 | `.topbar`, `.context-title`, `.topbar-actions` | The sticky, blurred bar over the content |
 | `.modal`, `.modal--wide`, `.modal-head`, `.modal-body` | Dialogs, built on `<dialog>` |
+| `.side-panel`, `.side-panel__head`, `.side-panel__body` | A panel beside the page for editing one thing in it: slides in from the right and narrows the page, so the row being edited (`.is-editing`) stays in view; over the page below 900 px. Put it in the shell's `panel` block. |
 | `.settings`, `.settings-nav`, `.settings-navitem`, `.settings-head`, `.settings-pane` | The settings window: a rail of sections beside the chosen one; on phones a list that slides into each section |
 | `.toast`, `.toast--error`, `.toast-action` | Confirmations under the topbar, with an optional action such as Undo |
 | `.about`, `.about-updates`, `.about-links` | The About section: one left-aligned column of the mark, name, version, license and credit, the update check (admins only), and links to the release notes, the source and the issues |

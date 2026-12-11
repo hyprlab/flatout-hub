@@ -114,6 +114,9 @@
     </header>
     {% block content %}{% endblock %}
   </main>
+  {#- A page may put a panel beside itself: an <aside class="side-panel">
+      that slides in from the right and moves the page aside. #}
+  {% block panel %}{% endblock %}
 </div>
 
 {% include "partials/settings_modal.html" %}
