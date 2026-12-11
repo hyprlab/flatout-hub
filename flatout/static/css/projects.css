@@ -246,3 +246,30 @@
 /* The save bar is the panel's foot here, not pinned inside a scroll. */
 .side-panel__foot.save-bar { position: static; margin: 0; box-shadow: none; }
 .side-panel__foot .btn { height: 34px; padding: 0 14px; font-size: 13px; }
+
+/* ————— More screenshots: a grid of thumbnails to drag into order ————— */
+.shots { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.shots__item {
+  position: relative; aspect-ratio: 16 / 10; border-radius: 8px; overflow: hidden;
+  border: 1px solid var(--line); background: var(--checker, var(--field)); cursor: grab;
+  transition: opacity .15s, border-color .15s;
+}
+.shots__item img { width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; pointer-events: none; }
+.shots__item:hover { border-color: var(--line-strong); }
+.shots__item.is-dragging { opacity: .4; }
+.shots__remove {
+  position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; padding: 0;
+  display: grid; place-items: center; border-radius: 50%;
+  background: rgb(0 0 0 / .62); color: #fff; opacity: 0; transition: opacity .12s;
+}
+.shots__remove svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.shots__item:hover .shots__remove, .shots__remove:focus-visible { opacity: 1; }
+@media (hover: none) { .shots__remove { opacity: 1; } }
+.shots__item--add { cursor: default; border-style: dashed; border-color: var(--line-strong); background: none; }
+.shots__item--add button {
+  width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer; transition: color .12s, background .12s;
+}
+.shots__item--add button:hover { color: var(--ink); background: var(--tint); }
+.shots__item--add svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.shots + .hint { margin: 8px 0 0; }

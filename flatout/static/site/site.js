@@ -275,6 +275,9 @@
     var PICTURES = ".kg-image-card, .kg-gallery-card";
 
     function setOf(el) {
+      // A named set (a project's screenshots): every picture that names it.
+      var named = el.getAttribute("data-zoom-set");
+      if (named) return Array.prototype.slice.call(document.querySelectorAll('img[data-zoom][data-zoom-set="' + named + '"]'));
       var first = el.closest(PICTURES);
       if (!first || !el.closest(".gh-content")) return [el];
       var found = [], card;

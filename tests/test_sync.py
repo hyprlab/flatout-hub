@@ -237,7 +237,11 @@ def test_a_readmes_icon_and_screenshot_are_found_and_badges_skipped():
             '<img src="https://camo.githubusercontent.com/x" data-canonical-src="https://img.shields.io/badge/a">'
             '<img src="https://raw.githubusercontent.com/me/a/main/screenshot.png" width="900">')
     assert github._pictures(html) == ("https://raw.githubusercontent.com/me/a/main/logo.png",
-                                      "https://raw.githubusercontent.com/me/a/main/screenshot.png")
+                                      "https://raw.githubusercontent.com/me/a/main/screenshot.png", [])
+    # Large pictures after the first make the gallery: six at most, no repeats.
+    more = "".join(f'<img src="https://raw.githubusercontent.com/me/a/main/shots/{i}.png">' for i in range(8))
+    _, shot, gallery = github._pictures(html + more + '<img src="https://raw.githubusercontent.com/me/a/main/shots/1.png">')
+    assert shot.endswith("screenshot.png") and [g.rsplit("/", 1)[1] for g in gallery] == [f"{i}.png" for i in range(6)]
     body = github._body('<h1>App</h1><p>badges</p><h2>Features</h2><p>Fast</p><script>x</script>')
     assert body.startswith("<h3>Features</h3>") or body.startswith("<h2>Features</h2>")
     assert "script" not in body and "badges" not in body
@@ -289,6 +293,8 @@ def test_the_chooser_lists_a_projects_pictures(app, client, csrf, admin, sources
     assert shots["sources"][0]["url"] == CARD["screenshot"]
     dark = client.get(f"/api/v1/projects/{p['id']}/images?for=screenshot_dark").get_json()
     assert dark["likely"][0]["path"] == "docs/screenshots/main-dark.png"
+    gallery = client.get(f"/api/v1/projects/{p['id']}/images?for=gallery").get_json()
+    assert gallery["likely"][0]["path"] == "docs/screenshots/main.png"
     assert client.get(f"/api/v1/projects/{p['id']}/images?for=banner").status_code == 400
 
     def limited(full_name, branch):

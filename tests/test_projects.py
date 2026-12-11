@@ -443,3 +443,45 @@ def test_more_projects_leaves_out_this_one_listed_again_after_a_rename(app, clie
     assert 'href="/garage-logbook"' in more and 'href="/homepage-gui"' not in more and 'href="/tiles"' not in more
     with app.app_context():
         assert projects.repo_names(db.session.get(Project, old["id"])) == {"me/homepage-gui", "me/tiles"}
+
+
+def test_more_screenshots_come_from_the_readme_or_by_hand(app, client, csrf, admin, no_sync):
+    p = add(client, csrf, github_repo="me/garage-logbook")
+    shots = [f"https://raw.githubusercontent.com/me/garage-logbook/main/docs/{i}.png" for i in range(3)]
+    give(app, p["id"], github=GH, readme={"html": "<p>x</p>", "screenshot": shots[0], "gallery": shots})
+    url = f"/api/v1/projects/{p['id']}"
+    v = client.get(url).get_json()["project"]
+    assert v["gallery"] == shots[1:]                    # the main screenshot isn't repeated under itself
+    assert v["sources"]["gallery"] == shots[1:]
+
+    client.post("/api/v1/site/publish", json={}, headers=h(csrf))
+    page = client.get("/garage-logbook").data.decode()
+    assert 'class="gallery gallery--2"' in page and page.count('data-zoom-set="shots"') == 3
+
+    # By hand: uploads or addresses, in the owner's order, six at most.
+    mine = ["/media/a.png", "https://example.org/b.png"]
+    v = client.patch(url, json={"overrides": {"gallery": mine}}, headers=h(csrf)).get_json()["project"]
+    assert v["gallery"] == mine and v["overrides"]["gallery"] == mine
+    for bad in ([f"/media/{i}.png" for i in range(7)], ["javascript:alert(1)"], "a.png"):
+        assert client.patch(url, json={"overrides": {"gallery": bad}}, headers=h(csrf)).status_code == 422
+    v = client.patch(url, json={"overrides": {"gallery": []}}, headers=h(csrf)).get_json()["project"]
+    assert v["gallery"] == []                            # none, on purpose
+    assert 'class="gallery' not in client.get("/garage-logbook").data.decode()
+    v = client.patch(url, json={"overrides": {"gallery": None}}, headers=h(csrf)).get_json()["project"]
+    assert v["gallery"] == shots[1:]                     # the README's again
+
+    # A site saved before the switch existed shows the grid.
+    with app.app_context():
+        from flatout.models import SiteDocument
+        row = SiteDocument.query.filter_by(name="live").first()
+        doc = json.loads(row.data)
+        doc["project_page"].pop("show_gallery", None)
+        row.data = json.dumps(doc)
+        db.session.commit()
+    assert 'class="gallery gallery--2"' in client.get("/garage-logbook").data.decode()
+
+    # Content > Project pages can turn the grid off.
+    resp = client.patch("/api/v1/site", json={"project_page": {"show_gallery": False}}, headers=h(csrf))
+    assert resp.status_code == 200, resp.get_json()
+    client.post("/api/v1/site/publish", json={}, headers=h(csrf))
+    assert 'class="gallery' not in client.get("/garage-logbook").data.decode()

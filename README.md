@@ -40,8 +40,8 @@ and MCP server it keeps.
 - **Big project surfaces.** The homepage shows each project on a surface in its
   own color, with its icon, name, headline, buttons, version and stars, with
   light that follows the pointer and art that moves as the page scrolls.
-- **A page for every project**, in the project's colors, with its screenshot,
-  facts, features, README and recent releases. Its buttons can go there, to the
+- **A page for every project**, in the project's colors, with its screenshot
+  and up to six more, facts, features, README and recent releases. Its buttons can go there, to the
   project's own site, to its repository or anywhere else.
 - **Projects menus** in the header and the footer, filled from the projects.
 - **Anything by hand.** Every value a project shows can be set in the admin and

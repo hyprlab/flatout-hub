@@ -759,6 +759,8 @@ PROJECT_PAGE = group("Project pages", {
     "site_label": text("Site button", "Visit site", max=40, help="To the project's homepage."),
     "source_label": text("Source button", "View on GitHub", max=40),
     "show_screenshot": boolean("Show the screenshot", True),
+    "show_gallery": boolean("Show more screenshots", True,
+                            help="Up to six, in a grid under the main one: from the README, or chosen by hand."),
     "show_facts": boolean("Show the facts strip", True,
                           help="The version, the release date, the language, the license and the stars."),
     "features_title": text("Features title", "Features", max=80),

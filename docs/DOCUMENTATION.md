@@ -61,7 +61,8 @@ A project has up to two sources:
 - **Its GitHub repository**: the name, the description, the stars, the
   language, the license, the releases and the README. A README that opens
   with the app's icon, and has a screenshot further down, gives the project
-  both. Without an icon in the README, the Hub looks through the
+  both; up to six more large pictures after that screenshot become the
+  project's further screenshots, in a grid under the main one. Without an icon in the README, the Hub looks through the
   repository's files, after each push, for a square picture of at least 64
   pixels: a Linux app icon (`hicolor/…/apps/`), a file named `icon` or
   `logo` (or the repository's name with either), an `apple-touch-icon`, then
@@ -94,7 +95,8 @@ updated, the next sync uses its card; nothing changes on the Hub.
 ### Setting things by hand
 
 **Edit** opens every value the project shows: its name, tagline, headline,
-description (Markdown), icon, colors for light and dark, and screenshots. Each
+description (Markdown), icon, colors for light and dark, screenshots, and up
+to six more screenshots for the grid under the main one. Each
 field holds its value as text you can edit. One marked **Synced** follows the
 project's sources and updates with them; editing it, or clearing it to leave
 it empty, keeps your value instead, and **Follow the sources** hands it back.
@@ -108,7 +110,12 @@ the sources again. The icon and screenshot fields have
 **Choose…**, which shows what the sources offer and every picture in the
 project's repository, the likeliest first, with a filter by name and an
 upload; `GET /api/v1/projects/{id}/images?for=icon` (or `screenshot`,
-`screenshot_dark`) gives the same list. The same window sets the project's
+`screenshot_dark`, `gallery`) gives the same list. More screenshots shows its
+pictures as thumbnails: **Add** opens the same window (several files can be
+uploaded at once), the × on a thumbnail removes it, and dragging puts them in
+order. In the API the override is `gallery`, a list of up to six addresses;
+`[]` shows none. Content > Project pages > Show more screenshots turns the
+grid off. The same window sets the project's
 address on the site (`/hylki`), its repository and site, and where its buttons
 go: its page here, its own site, its repository, or another address. Nothing
 is kept until **Save**: from the first change, a bar at the bottom of the

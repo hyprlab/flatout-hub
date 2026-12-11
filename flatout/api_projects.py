@@ -182,21 +182,21 @@ def project_sync(project_id):
     return jsonify(job=_job_json(_queue(_get(project_id).id))), 202
 
 
-IMAGE_FIELDS = ("icon", "screenshot", "screenshot_dark")
+IMAGE_FIELDS = ("icon", "screenshot", "screenshot_dark", "gallery")
 LIKELY_KEPT, OTHERS_KEPT = 24, 400
 
 
 @bp.route("/projects/<int:project_id>/images")
 @needs("read")
 def project_images(project_id):
-    """Pictures to choose from for a project's icon or screenshot
-    (?for=icon|screenshot|screenshot_dark): what its sources offer, the
+    """Pictures to choose from for a project's icon or screenshots
+    (?for=icon|screenshot|screenshot_dark|gallery): what its sources offer, the
     pictures in its repository likeliest first, and every other picture
     there."""
     p = _get(project_id)
     want = request.args.get("for") or "icon"
     if want not in IMAGE_FIELDS:
-        raise ApiError(400, "for is icon, screenshot or screenshot_dark.")
+        raise ApiError(400, "for is icon, screenshot, screenshot_dark or gallery.")
     synced = json.loads(p.synced or "{}")
     gh, site_data = synced.get("github", {}), synced.get("site", {})
     readme, tree = synced.get("readme", {}), synced.get("tree", {})
@@ -210,6 +210,8 @@ def project_images(project_id):
                        ("Its site's sharing image", site_data.get("social_image"))],
         "screenshot_dark": [("Its Flatout site", site_data.get("screenshot_dark") if flatout_site else ""),
                             ("Its light screenshot", projects.view(p, sources_only=True)["screenshot"])],
+        "gallery": [("Its README", url) for url in (readme.get("gallery") or [])]
+                   + [("Its README's first screenshot", readme.get("screenshot"))],
     }[want]
     seen, sources = set(), []
     for label, url in offered:
@@ -230,7 +232,7 @@ def project_images(project_id):
                         else f"The repository's files couldn't be listed: {err}")
         return jsonify(out)
     ranked = (github._icon_candidates(paths, repo) if want == "icon"
-              else github._screenshot_candidates(paths, dark=want == "screenshot_dark"))
+              else github._screenshot_candidates(paths, dark=want == "screenshot_dark"))      # gallery: as a screenshot
     likely = [path for _, path in ranked][:LIKELY_KEPT]
     taken = set(likely)
     out["likely"] = [{"path": path, "url": github.raw_url(repo, branch, path)} for path in likely]

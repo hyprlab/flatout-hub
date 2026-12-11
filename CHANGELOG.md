@@ -6,6 +6,15 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ## Unreleased
 
+### Added
+
+- A project's page can show up to six more screenshots in a grid under the
+  main one, opening in the picture viewer, which steps through them all. They
+  come from the project's README, the large pictures after its first
+  screenshot, or are chosen and uploaded by hand under More screenshots in
+  the project's panel, where they are dragged into order. Content > Project
+  pages can turn the grid off.
+
 ## [1.5.0] — 2026-12-11
 
 ### Added

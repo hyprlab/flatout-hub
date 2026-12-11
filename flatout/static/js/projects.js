@@ -274,8 +274,10 @@
     ["headline", "Flatout site headline", "text", "text"],
     ["description", "Description", "textarea", "text"], ["color", "Color", "color", "look"],
     ["color_dark", "Color in dark mode", "color", "look"], ["icon", "Icon", "image", "look"],
-    ["screenshot", "Screenshot", "image", "look"], ["screenshot_dark", "Screenshot in dark mode", "image", "look"]
+    ["screenshot", "Screenshot", "image", "look"], ["screenshot_dark", "Screenshot in dark mode", "image", "look"],
+    ["gallery", "More screenshots", "gallery", "look"]
   ];
+  var GALLERY_MAX = 6;
   var editForm = document.getElementById("edit-form");
   var linkSel = document.getElementById("ed-link");
   function syncLinkField() { document.getElementById("ed-link-url-field").hidden = linkSel.value !== "custom"; }
@@ -315,7 +317,83 @@
     labelEl.appendChild(reset);
     return function () { input.dataset.follows = ""; show(); };
   }
+  // Up to six more screenshots, shown under the main one: a list kept as
+  // JSON in a hidden input, so it saves, follows its sources and counts as a
+  // change like any other field. Drawn as thumbnails to drag into order,
+  // each with a remove button, and an Add tile that opens the chooser.
+  function galleryField(p, f) {
+    var from = JSON.stringify(p.sources.gallery || []);
+    var has = Object.prototype.hasOwnProperty.call(p.overrides, "gallery");
+    var input = el("input", { type: "hidden", "data-key": "gallery", id: "ed-f-gallery" });
+    input.value = has ? JSON.stringify(p.overrides.gallery || []) : from;
+    input.dataset.follows = has ? "" : "1";
+    var labelEl = el("span", { class: "field-label" }, [el("span", { id: "ed-f-gallery-name", text: f[1] })]);
+    var grid = el("ul", { class: "shots", "aria-labelledby": "ed-f-gallery-name" });
+    var count = el("p", { class: "hint" });
+    // The chooser writes each picture it is given here; the list takes it.
+    var adder = el("input", { type: "hidden" });
+    function list() { try { var v = JSON.parse(input.value || "[]"); return Array.isArray(v) ? v : []; } catch (_) { return []; } }
+    function set(next) {
+      input.value = JSON.stringify(next);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    var dragged = null;
+    function draw() {
+      var shots = list();
+      grid.textContent = "";
+      shots.forEach(function (url, i) {
+        var li = el("li", { class: "shots__item", draggable: "true", "data-i": i }, [
+          el("img", { src: url, alt: "", loading: "lazy" }),
+          el("button", { class: "shots__remove", type: "button", "aria-label": "Remove screenshot " + (i + 1),
+                         title: "Remove", onclick: function () { set(list().filter(function (_, j) { return j !== i; })); } },
+             [svg("M6 6l12 12M18 6 6 18")])
+        ]);
+        li.addEventListener("dragstart", function (e) { dragged = i; li.classList.add("is-dragging"); e.dataTransfer.effectAllowed = "move"; });
+        li.addEventListener("dragend", function () { dragged = null; li.classList.remove("is-dragging"); });
+        li.addEventListener("dragover", function (e) { if (dragged !== null) e.preventDefault(); });
+        li.addEventListener("drop", function (e) {
+          e.preventDefault();
+          if (dragged === null || dragged === i) return;
+          var next = list(), moved = next.splice(dragged, 1)[0];
+          next.splice(i, 0, moved);
+          dragged = null;
+          set(next);
+        });
+        grid.appendChild(li);
+      });
+      if (shots.length < GALLERY_MAX) {
+        grid.appendChild(el("li", { class: "shots__item shots__item--add" }, [
+          el("button", { type: "button", "aria-label": "Add a screenshot", onclick: function () { openChooser(p, f, adder); } },
+             [svg("M12 5v14M5 12h14"), el("span", { text: "Add" })])
+        ]));
+      }
+      count.textContent = shots.length
+        ? shots.length + " of " + GALLERY_MAX + ", under the main screenshot. Drag to reorder."
+        : "None. Up to " + GALLERY_MAX + " show under the main screenshot.";
+    }
+    // The chooser stays open for the gallery: each picture clicked there goes
+    // in, or out again if it was in. Says whether it is in now.
+    adder.toggle = function (url) {
+      var shots = list(), at = shots.indexOf(url);
+      if (at !== -1) { shots.splice(at, 1); set(shots); return false; }
+      if (url === mainShot()) { F.toast("That's the main screenshot: it shows above these already.", null, null, true); return false; }
+      if (shots.length >= GALLERY_MAX) { F.toast("Six at most: remove one first.", null, null, true); return false; }
+      set(shots.concat([url]));
+      return true;
+    };
+    function mainShot() { return (editForm.querySelector('[data-key="screenshot"]') || {}).value || ""; }
+    adder.addEventListener("input", function () {
+      var url = adder.value.trim(), shots = list();
+      adder.value = "";
+      if (url && url !== mainShot() && shots.indexOf(url) === -1 && shots.length < GALLERY_MAX) set(shots.concat([url]));
+    });
+    input.addEventListener("input", draw);
+    followable(input, labelEl, from);
+    draw();
+    return el("div", { class: "field" }, [labelEl, input, grid, count]);
+  }
   function overrideField(p, f) {
+    if (f[2] === "gallery") return galleryField(p, f);
     var key = f[0], kind = f[2], from = p.sources[key] || "";
     var has = Object.prototype.hasOwnProperty.call(p.overrides, key);
     var input = kind === "textarea" ? el("textarea", { rows: 5, "data-key": key, placeholder: "Empty. Markdown works here." })
@@ -544,7 +622,10 @@
 
   function openChooser(p, f, input) {
     choosing = { p: p, key: f[0], label: f[1], input: input };
-    document.getElementById("chooser-title").textContent = "Choose the " + f[1].toLowerCase() + " for " + p.name;
+    document.getElementById("chooser-title").textContent = f[0] === "gallery" ? "Add screenshots for " + p.name
+      : "Choose the " + f[1].toLowerCase() + " for " + p.name;
+    chooserFile.multiple = f[0] === "gallery";     // several uploads at once, each added in turn
+    chooserFile.closest("label").querySelector(".btn-label").textContent = f[0] === "gallery" ? "Upload" : "Upload one";
     chooser.classList.toggle("is-icons", f[0] === "icon");
     chooserFilter.value = "";
     chooserBody.textContent = "";
@@ -564,9 +645,16 @@
   function fillChooser(data) {
     var c = choosing, current = c.input.value.trim(), fromSources = c.p.sources[c.key] || "";
     chooserBody.textContent = "";
-    var auto = [{ url: fromSources, label: fromSources ? "Follow the sources" : "Follow the sources (none yet)",
-                  auto: true }];
-    chooserBody.appendChild(group("Automatic", "Whatever the sources say, now and after later syncs.", auto));
+    // For the gallery, the pictures it already has show as chosen.
+    var taken = null;
+    if (c.key === "gallery") {
+      try { taken = JSON.parse(editForm.querySelector('[data-key="gallery"]').value || "[]"); } catch (_) { taken = []; }
+    }
+    if (c.key !== "gallery") {     // the gallery's own Follow the sources is in the panel
+      var auto = [{ url: fromSources, label: fromSources ? "Follow the sources" : "Follow the sources (none yet)",
+                    auto: true }];
+      chooserBody.appendChild(group("Automatic", "Whatever the sources say, now and after later syncs.", auto));
+    }
     if (data.sources.length) {
       chooserBody.appendChild(group("From its sources", "", data.sources.map(function (x) {
         return { url: x.url, label: x.label };
@@ -592,7 +680,7 @@
     }
     function group(title, hint, items) {
       var grid = el("div", { class: "chooser-grid" }, items.map(function (item) {
-        return tile(item, item.auto ? !current : (current && item.url === current));
+        return tile(item, item.auto ? !current : taken ? taken.indexOf(item.url) !== -1 : (current && item.url === current));
       }));
       return el("section", { class: "chooser-group" }, [
         title ? el("h4", { class: "setting-label", text: title }) : null,
@@ -620,7 +708,18 @@
         ? el("span", { class: "chooser-tile__path", text: item.path.slice(0, item.path.lastIndexOf("/")) }) : null,
       size
     ]);
-    btn.addEventListener("click", function () { choose(item.auto ? "" : item.url); });
+    btn.dataset.url = item.url || "";
+    btn.addEventListener("click", function () {
+      if (choosing.input.toggle) {
+        var on = choosing.input.toggle(item.url);
+        // The same picture can be listed twice (a source, and its file): both show it.
+        chooserBody.querySelectorAll(".chooser-tile").forEach(function (other) {
+          if (other.dataset.url === item.url) other.classList.toggle("is-selected", on);
+        });
+        return;
+      }
+      choose(item.auto ? "" : item.url);
+    });
     return btn;
   }
   function choose(url) {
@@ -638,16 +737,23 @@
   }
   chooserFilter.addEventListener("input", applyFilter);
   chooserFile.addEventListener("change", function () {
-    var file = chooserFile.files[0], label = chooserFile.closest("label");
-    if (!file || !choosing) return;
-    var form = new FormData();
-    form.append("file", file);
+    var files = [].slice.call(chooserFile.files), label = chooserFile.closest("label");
+    if (!files.length || !choosing) return;
+    var input = choosing.input;
     F.setBusy(label, true);
-    call("POST", "/api/v1/media", form).then(function (d) {
-      F.setBusy(label, false);
-      chooserFile.value = "";
-      choose(d.media.url);
-    }, function (err) { F.setBusy(label, false); chooserFile.value = ""; F.toastError(err); });
+    // One after another, each given to the field as it lands; the window
+    // closes once all are in, or stays open on the first that fails.
+    (function next() {
+      var file = files.shift();
+      if (!file) { F.setBusy(label, false); chooserFile.value = ""; F.closeDialog(chooser); return; }
+      var form = new FormData();
+      form.append("file", file);
+      call("POST", "/api/v1/media", form).then(function (d) {
+        input.value = d.media.url;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        next();
+      }, function (err) { F.setBusy(label, false); chooserFile.value = ""; F.toastError(err); });
+    })();
   });
 
   editForm.addEventListener("submit", function (e) {
@@ -657,6 +763,7 @@
     editForm.querySelectorAll("[data-key]").forEach(function (input) {
       var key = input.getAttribute("data-key");
       overrides[key] = input.dataset.follows === "1" ? null
+        : key === "gallery" ? JSON.parse(input.value || "[]")
         : (input.tagName === "TEXTAREA" ? input.value : input.value.trim());
     });
     call("PATCH", "/api/v1/projects/" + p.id, {

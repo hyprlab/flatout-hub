@@ -31,8 +31,8 @@ app's GitHub repository and its own site (a Flatout site, or any homepage).
 
 Projects are rows that change at once: list_projects, add_project (a GitHub repository
 or a site address; a sync fills in the rest), update_project, remove_project,
-reorder_projects. A project's name, tagline, headline, description, icon, colors and
-screenshot come from its sources; update_project's "overrides" sets any of them by
+reorder_projects. A project's name, tagline, headline, description, icon, colors,
+screenshot and gallery (up to six more screenshots) come from its sources; update_project's "overrides" sets any of them by
 hand: a value, an empty string to leave it empty, or null to hand it back to its sources.
 site_url or github_repo "none" turns off a site or repository a source names; "" follows the sources. link_to says where the
 project's buttons go: its page here, its site, GitHub, or a custom address.
@@ -145,7 +145,8 @@ TOOLS = {
     "update_project": ("Change a project: its address here (slug), whether it is shown (visible) and gets a big "
                        "surface (featured), its repository, its site, where its buttons go (link_to: page, site, "
                        "github or custom, with link_url), and overrides: name, tagline, headline, description "
-                       "(Markdown), icon, color, color_dark, screenshot, screenshot_dark. An override of \"\" leaves "
+                       "(Markdown), icon, color, color_dark, screenshot, screenshot_dark, and gallery: a list of "
+                       "up to six picture addresses, shown under the screenshot ([] shows none). An override of \"\" leaves "
                        "the field empty (color_dark \"\" uses color in both modes); null hands it back to the project's sources. site_url or github_repo "
                        "\"none\" turns off what a source names; \"\" follows the sources.",
                        _obj({"id": I, "slug": S, "visible": B, "featured": B, "github_repo": S, "site_url": S,
@@ -162,10 +163,12 @@ TOOLS = {
                       "blog feeds. Runs as a job; see get_job.", _obj({}), "POST", "/sync", "*", False, False),
     "sync_project": ("Ask one project's repository and site for changes.", _obj({"id": I}, ["id"]),
                      "POST", "/projects/{id}/sync", "*", False, False),
-    "list_project_images": ("Pictures to set as a project's icon or screenshot (for: icon, screenshot or "
-                            "screenshot_dark): what its sources offer, the pictures in its repository likeliest "
-                            "first, then every other one. Set one with update_project, overrides.<field> = its url.",
-                            _obj({"id": I, "for": {"type": "string", "enum": ["icon", "screenshot", "screenshot_dark"]}},
+    "list_project_images": ("Pictures to set as a project's icon or screenshots (for: icon, screenshot, "
+                            "screenshot_dark or gallery): what its sources offer, the pictures in its repository "
+                            "likeliest first, then every other one. Set one with update_project, "
+                            "overrides.<field> = its url (for gallery, a list of urls).",
+                            _obj({"id": I, "for": {"type": "string", "enum": ["icon", "screenshot", "screenshot_dark",
+                                                                             "gallery"]}},
                                  ["id"]), "GET", "/projects/{id}/images?for={for}", None, True, False),
     "list_posts": ("Blog posts, or pages with type=page, newest first with scheduled and drafts on top. Filters: "
                    "status (draft, published, scheduled, featured), tag and author (slugs), q (words in the title), "

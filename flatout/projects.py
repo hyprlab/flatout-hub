@@ -21,8 +21,10 @@ EDITABLE = {
     "name": ("text", 80), "tagline": ("text", 200), "headline": ("text", 200),
     "description": ("markdown", 20000), "icon": ("image", 2000), "color": ("color", 7),
     "color_dark": ("color", 7), "screenshot": ("image", 2000), "screenshot_dark": ("image", 2000),
+    "gallery": ("gallery", 6),          # more screenshots, under the main one: a list of pictures
 }
 LINK_TO = ("page", "site", "github", "custom")
+GALLERY_MAX = 6
 
 # Surfaces for projects whose site doesn't say which color is theirs: deep
 # enough for white text, picked by the project's name so it never changes.
@@ -221,6 +223,7 @@ def view(p: Project, sources_only: bool = False) -> dict:
         "accent": theme.get("light", {}).get("button") or theme.get("light", {}).get("accent") or "",
         "screenshot": own("screenshot", app.get("screenshot"), readme.get("screenshot"), ""),
         "screenshot_dark": own("screenshot_dark", app.get("screenshot_dark"), ""),
+        "gallery": own("gallery", readme.get("gallery"), []),
         "site_url": home, "site_kind": site.get("kind", ""), "source_url": source,
         # What a Flatout site calls itself: not always the address it is
         # listed under here, when it answers on more than one domain.
@@ -239,6 +242,9 @@ def view(p: Project, sources_only: bool = False) -> dict:
     # An opaque square icon found among the repository's files (an
     # apple-touch-icon, say) is drawn with rounded corners, as a phone would.
     out["icon_round"] = bool(out["icon"] and out["icon"] == tree.get("icon") and tree.get("opaque"))
+    # The main screenshot isn't shown again below itself.
+    gallery = out["gallery"] if isinstance(out["gallery"], list) else []
+    out["gallery"] = [g for g in gallery if isinstance(g, str) and g and g != out["screenshot"]][:GALLERY_MAX]
     out["page_url"] = f"/{p.slug}"
     out["href"] = href(p.link_to, p.link_url, out)
     out["external"] = out["href"].startswith(("http://", "https://"))
@@ -255,6 +261,22 @@ def public_views() -> list[dict]:
     return [view(p) for p in ordered()]
 
 
+def _picture_ok(value: str) -> bool:
+    return value.startswith(("/media/", "https://", "http://"))
+
+
+def _clean_gallery(value, limit: int) -> tuple[list[str], str]:
+    """A list of up to ``limit`` pictures, in order; [] shows none on purpose."""
+    if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+        return [], "a list of pictures"
+    pictures = [v.strip() for v in value if v.strip()]
+    if len(pictures) > limit:
+        return [], f"at most {limit} pictures"
+    if any(len(v) > 2000 or not _picture_ok(v) for v in pictures):
+        return [], "each an uploaded image or an https:// address"
+    return list(dict.fromkeys(pictures)), ""
+
+
 def clean_overrides(data: dict) -> tuple[dict, list[dict]]:
     """Hand-set values checked against EDITABLE. An empty string is kept: the
     field is empty on purpose. None removes the override, so the field
@@ -267,6 +289,13 @@ def clean_overrides(data: dict) -> tuple[dict, list[dict]]:
         if value is None:
             continue
         kind, limit = EDITABLE[key]
+        if kind == "gallery":
+            pictures, problem = _clean_gallery(value, limit)
+            if problem:
+                errors.append({"path": f"$.overrides.{key}", "message": problem})
+            else:
+                out[key] = pictures
+            continue
         if value == "":
             out[key] = ""
             continue
@@ -276,7 +305,7 @@ def clean_overrides(data: dict) -> tuple[dict, list[dict]]:
             errors.append({"path": f"$.overrides.{key}", "message": f"at most {limit} characters"})
         elif kind == "color" and not HEX_RE.match(value):
             errors.append({"path": f"$.overrides.{key}", "message": "a color like #1a2b3c"})
-        elif kind == "image" and not value.startswith(("/media/", "https://", "http://")):
+        elif kind == "image" and not _picture_ok(value):
             errors.append({"path": f"$.overrides.{key}", "message": "an uploaded image or an https:// address"})
         elif kind == "text" and "\n" in value:
             errors.append({"path": f"$.overrides.{key}", "message": "one line only"})

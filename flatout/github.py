@@ -105,13 +105,14 @@ def releases(full_name: str, etags: dict) -> list[dict]:
 
 # Raised when what readme() stores changes, so the next sync fetches every
 # README again rather than keep the old shape behind an unchanged ETag.
-README_FORMAT = 2
+README_FORMAT = 3
 
 
 def readme(full_name: str, branch: str, etags: dict) -> dict:
     """The README as GitHub renders it, cleaned for the project page, and
     the pictures it opens with: projects often start their README with
-    their icon, and a screenshot soon after."""
+    their icon, and a screenshot soon after, and often show more further
+    down (the gallery)."""
     html = fetch.get(f"{API}/repos/{full_name}/readme", headers=_headers(), etags=etags,
                      accept="application/vnd.github.html+json").text
     raw = f"https://raw.githubusercontent.com/{full_name}/{branch}/"
@@ -120,8 +121,9 @@ def readme(full_name: str, branch: str, etags: dict) -> dict:
     html = re.sub(r'(<a[^>]*?\shref=")(?!https?:|//|#|mailto:)([^"]+)"',
                   lambda m: f'{m.group(1)}https://github.com/{full_name}/blob/{branch}/{m.group(2).lstrip("./")}"',
                   html)
-    icon, shot = _pictures(html)
-    return {"html": _body(_code_languages(html)), "icon": icon, "screenshot": shot, "format": README_FORMAT}
+    icon, shot, gallery = _pictures(html)
+    return {"html": _body(_code_languages(html)), "icon": icon, "screenshot": shot, "gallery": gallery,
+            "format": README_FORMAT}
 
 
 _HIGHLIGHT = re.compile(r'(<div class="highlight highlight-(?:source|text)-([a-z0-9+#.-]+)[^"]*"[^>]*>\s*<pre)[^>]*>(.*?)</pre>',
@@ -138,12 +140,17 @@ def _code_languages(html: str) -> str:
     return _HIGHLIGHT.sub(keep, html)
 
 
-def _pictures(html: str) -> tuple[str, str]:
+GALLERY_MAX = 6
+
+
+def _pictures(html: str) -> tuple[str, str, list[str]]:
     """The README's first small picture (an icon: under 200 px wide, or named
-    icon) and its first large bitmap (a screenshot). Badges are left out:
+    icon), its first large bitmap (a screenshot), and up to six more large
+    bitmaps after that one (the gallery). Badges are left out:
     shields.io and the like are words drawn as pictures, and GitHub serves
     them through its camo proxy, so the original address decides."""
     icon = shot = ""
+    gallery: list[str] = []
     for tag in re.findall(r"<img[^>]+>", html):
         src = (re.search(r'\ssrc="([^"]+)"', tag) or [None, ""])[1]
         original = (re.search(r'\sdata-canonical-src="([^"]+)"', tag) or [None, src])[1]
@@ -155,9 +162,12 @@ def _pictures(html: str) -> tuple[str, str]:
         name = original.rsplit("/", 1)[-1].lower()
         if not icon and not shot and ((0 < width <= 200) or "icon" in name) and "wordmark" not in name:
             icon = src
-        elif not shot and (width == 0 or width >= 400) and re.search(r"\.(png|jpe?g|webp|gif)(\?|$)", name):
-            shot = src
-    return icon, shot
+        elif (width == 0 or width >= 400) and re.search(r"\.(png|jpe?g|webp|gif)(\?|$)", name):
+            if not shot:
+                shot = src
+            elif src != shot and src not in gallery and len(gallery) < GALLERY_MAX:
+                gallery.append(src)
+    return icon, shot, gallery
 
 
 def tree_icon(full_name: str, branch: str, etags: dict) -> dict:

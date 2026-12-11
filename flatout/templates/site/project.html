@@ -46,11 +46,28 @@
     {%- if pp.show_screenshot and p.screenshot %}
     <figure class="shot">
       <div class="shot__stage" data-tilt>
-        {{ picture(p.screenshot, p.screenshot_dark, p.name ~ ' screenshot', 'shot__img', 'data-zoom', 'eager') }}
+        {{ picture(p.screenshot, p.screenshot_dark, p.name ~ ' screenshot', 'shot__img', 'data-zoom data-zoom-set="shots"', 'eager') }}
       </div>
     </figure>
     {%- endif %}
   </section>
+
+  {#- More screenshots, under the main one: from the README or chosen by
+      hand. Each opens in the lightbox, which steps through them all. #}
+  {#- A site saved before the switch existed shows the grid, its default. #}
+  {%- if pp.get('show_gallery', true) and p.gallery %}
+  <section class="section section--gallery" aria-label="Screenshots">
+    <div class="container">
+      <ul class="gallery gallery--{{ p.gallery|length }}">
+        {%- for shot in p.gallery %}
+        <li class="gallery__item reveal-me">
+          <img class="gallery__img" src="{{ shot }}" alt="{{ p.name }} screenshot {{ loop.index + 1 }}" loading="lazy" data-zoom data-zoom-set="shots">
+        </li>
+        {%- endfor %}
+      </ul>
+    </div>
+  </section>
+  {%- endif %}
 
   {%- if p.features %}
   <section class="section">
