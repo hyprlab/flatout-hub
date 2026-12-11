@@ -18,11 +18,17 @@ All notable changes to Flatout Hub are documented here. The format follows
 - A project is edited in a panel that slides in beside the list instead of a
   window over it, with the project being edited outlined in the list. It stays
   open after Save; another project's Edit moves it to that project.
+- A repository whose homepage is an address on the Hub itself, such as its
+  page here, no longer gives the project a site of its own or a Visit site
+  button. A site set by hand is kept.
 
 ### Fixed
 
 - Project tiles point to the right when they open the project's page on this
   site, and show the leaving-the-site arrow only when they go to its own site.
+- A repository renamed on GitHub is no longer listed a second time under its
+  new name, and a project's page leaves the other listing out of More
+  projects.
 
 ## [1.3.0] — 2026-12-11
 

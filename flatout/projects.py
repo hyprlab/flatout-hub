@@ -109,12 +109,45 @@ NONE = "none"
 
 
 def site_url(p: Project, gh: dict | None = None) -> str:
-    """The project's own site: set by hand, else its repository's homepage."""
+    """The project's own site: set by hand, else its repository's homepage,
+    unless that is an address on this Hub (its page here, most likely)."""
     if p.flatout_url == NONE:
         return ""
-    gh = gh if gh is not None else loads(p.synced).get("github", {})
-    url = (p.flatout_url or gh.get("homepage") or "").strip().rstrip("/")
+    if p.flatout_url:
+        url = p.flatout_url.strip().rstrip("/")
+    else:
+        gh = gh if gh is not None else loads(p.synced).get("github", {})
+        url = _homepage(gh)
     return url if url.startswith(("https://", "http://")) else ""
+
+
+def _homepage(gh: dict) -> str:
+    url = (gh.get("homepage") or "").strip().rstrip("/")
+    if not url.startswith(("https://", "http://")) or on_this_hub(url):
+        return ""
+    return url
+
+
+def _host(url: str) -> str:
+    from urllib.parse import urlsplit
+    host = urlsplit(url).netloc.lower()
+    return host[4:] if host.startswith("www.") else host
+
+
+def on_this_hub(url: str) -> bool:
+    """Whether an address is on the Hub itself: its public address (Settings,
+    or the one this request came in on). A repository whose homepage is its
+    page here has no site of its own to send visitors to."""
+    from .site import base_url
+    host = _host(url)
+    return bool(host) and host == _host(base_url())
+
+
+def repo_names(p: Project) -> set[str]:
+    """The project's repository, lower case, by the name it is set to and the
+    one GitHub answers with: they differ after a rename."""
+    names = {github_repo(p).lower(), (loads(p.synced).get("github", {}).get("full_name") or "").lower()}
+    return names - {""}
 
 
 def github_repo(p: Project, site: dict | None = None) -> str:
@@ -130,8 +163,7 @@ def link_sources(p: Project) -> dict:
     """The site and repository the project's sources name, set by hand or not."""
     from .github import repo_from_url
     synced = loads(p.synced)
-    home = (synced.get("github", {}).get("homepage") or "").strip().rstrip("/")
-    return {"site_url": home if home.startswith(("https://", "http://")) else "",
+    return {"site_url": _homepage(synced.get("github", {})),
             "github_repo": repo_from_url(synced.get("site", {}).get("source_url", ""))}
 
 
@@ -146,6 +178,9 @@ def view(p: Project, sources_only: bool = False) -> dict:
         return o[key] if key in o else _first(*sources)
 
     gh, site = synced.get("github", {}), synced.get("site", {})
+    home = site_url(p, gh)
+    if not p.flatout_url and on_this_hub((gh.get("homepage") or "").strip()):
+        site = {}      # this Hub's own page, read before it was known to be one
     # A Flatout site describes its app on purpose; any other page's head
     # describes the page, which may be a blog or a list of apps, so it
     # comes after the repository.
@@ -161,13 +196,15 @@ def view(p: Project, sources_only: bool = False) -> dict:
     gh_releases = synced.get("releases", [])
     gh_stable = next((r for r in gh_releases if r["channel"] == "stable"), {})
     releases = app.get("recent") or gh_releases
-    home = site_url(p, gh)
     source = f"https://github.com/{github_repo(p, site)}" if github_repo(p, site) else ""
     tagline = own("tagline", app.get("tagline"), gh.get("description"), web.get("tagline"), "")
     out = {
         "id": p.id, "slug": p.slug, "visible": p.visible, "featured": p.featured, "position": p.position,
         "origin": p.origin, "link_to": p.link_to, "link_url": p.link_url,
         "github_repo": github_repo(p, site), "repo_setting": p.github_repo, "site_setting": p.flatout_url,
+        # The repository as GitHub names it now, lower case: the same for two
+        # listings of one repository, whatever name each was added under.
+        "repo_name": (gh.get("full_name") or github_repo(p, site)).lower(),
         "name": name,
         "tagline": tagline,
         "headline": own("headline", app.get("headline"), tagline, ""),

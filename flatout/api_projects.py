@@ -335,7 +335,7 @@ def github_repos():
         repos = github.list_repos(owner)
     except fetch.FetchError as err:
         raise ApiError(502, str(err) if err.status != 404 else f"GitHub has no account named {owner}.")
-    known = {projects.github_repo(p).lower(): p for p in Project.query.all()}
+    known = {name: p for p in Project.query.all() for name in projects.repo_names(p)}
     for r in repos:
         p = known.get(r["full_name"].lower())
         r["project_id"] = p.id if p and not p.removed else None

@@ -404,3 +404,39 @@ def test_tile_arrows_say_whether_a_project_leaves_the_site(app, client, csrf, ad
     client.patch(f"/api/v1/projects/{b['id']}", json={"link_to": "custom", "link_url": "https://b.example.org"},
                  headers=h(csrf))
     assert "tile__arrow--out" in other() and "(another site)" in other()
+
+
+def test_a_homepage_on_the_hub_itself_is_no_site_of_its_own(app, client, csrf, admin, no_sync):
+    client.patch("/api/v1/hub/settings", json={"public_url": "https://www.hub.example.org"}, headers=h(csrf))
+    p = add(client, csrf, github_repo="me/garage-logbook")
+    give(app, p["id"], github=dict(GH, homepage="https://hub.example.org/garage-logbook"),
+         site={"kind": "web", "url": "https://hub.example.org/garage-logbook", "name": "Garage Logbook · Hub"})
+    url = f"/api/v1/projects/{p['id']}"
+    client.patch(url, json={"link_to": "site"}, headers=h(csrf))
+    v = client.get(url).get_json()["project"]
+    assert v["site_url"] == "" and v["sources"]["site_url"] == "" and v["site_kind"] == ""
+    assert v["href"] == "/garage-logbook"                     # no site: its page here
+    client.post("/api/v1/site/publish", json={}, headers=h(csrf))
+    assert "Visit site" not in client.get("/garage-logbook").data.decode()
+    # Set by hand, it is the owner's choice.
+    v = client.patch(url, json={"site_url": "https://hub.example.org/garage-logbook"}, headers=h(csrf)).get_json()["project"]
+    assert v["site_url"] == "https://hub.example.org/garage-logbook"
+    # Anywhere else, the homepage is the project's site, as before.
+    give(app, p["id"], github=dict(GH, homepage="https://garage.example.org"))
+    client.patch(url, json={"site_url": ""}, headers=h(csrf))
+    assert client.get(url).get_json()["project"]["site_url"] == "https://garage.example.org"
+
+
+def test_more_projects_leaves_out_this_one_listed_again_after_a_rename(app, client, csrf, admin, no_sync):
+    old = add(client, csrf, github_repo="me/homepage-gui")
+    new = add(client, csrf, github_repo="me/tiles")
+    third = add(client, csrf, github_repo="me/garage-logbook")
+    renamed = dict(GH, name="tiles", full_name="me/tiles")
+    give(app, old["id"], github=renamed)
+    give(app, new["id"], github=renamed)
+    give(app, third["id"], github=GH)
+    client.post("/api/v1/site/publish", json={}, headers=h(csrf))
+    more = client.get("/tiles").data.decode().split('class="tiles tiles--3"')[1].split("</section>")[0]
+    assert 'href="/garage-logbook"' in more and 'href="/homepage-gui"' not in more and 'href="/tiles"' not in more
+    with app.app_context():
+        assert projects.repo_names(db.session.get(Project, old["id"])) == {"me/homepage-gui", "me/tiles"}

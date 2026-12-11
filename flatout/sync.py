@@ -150,7 +150,7 @@ def _discover(lines: list) -> None:
         return
     end_worker_transaction()
     repos = github.list_repos(owner)
-    known = {projects.github_repo(p).lower() for p in Project.query.all()}
+    known = set().union(*(projects.repo_names(p) for p in Project.query.all()))
     pages = {pg["slug"] for pg in _page_slugs()}
     for r in repos:
         if not wanted(r) or r["full_name"].lower() in known:

@@ -381,9 +381,13 @@ class Renderer:
         return self.all_projects
 
     def other_projects(self) -> list[dict]:
-        """On a project's page: every project but this one."""
-        own = self.project["id"] if self.project else None
-        return [p for p in self.all_projects if p["id"] != own]
+        """On a project's page: every project but this one, nor another
+        listing of the same repository (one listed again after a rename)."""
+        if not self.project:
+            return list(self.all_projects)
+        own = self.project
+        return [p for p in self.all_projects
+                if p["id"] != own["id"] and not (p["repo_name"] and p["repo_name"] == own["repo_name"])]
 
     def posts(self, sec: dict) -> list[dict]:
         from . import feeds
