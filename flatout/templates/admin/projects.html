@@ -59,19 +59,30 @@
 </div>
 {% endblock %}
 {% block panel %}
-<aside class="side-panel" id="edit-panel" aria-labelledby="edit-title" tabindex="-1" inert>
+{#- A project is edited here, beside the list (projects.js): who it is, where
+    its buttons go, the sources it follows, and what the site shows of it. #}
+<aside class="side-panel" id="edit-panel" aria-labelledby="ed-identity-name" tabindex="-1" inert>
   <div class="side-panel__head">
-    <h3 id="edit-title">Edit</h3>
-    <div class="modal-head__actions">
-      <a class="btn btn--ghost btn--xs" id="ed-view" href="#" target="_blank" rel="noopener">View its page</a>
-      <button class="iconbtn" type="button" id="ed-close" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-    </div>
+    <h2 class="side-panel__title">Project</h2>
+    <a class="iconbtn" id="ed-view" href="#" target="_blank" rel="noopener" aria-label="View its page" title="View its page">
+      <svg viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.5 4.5 11 13M17 14v4.5a1 1 0 0 1-1 1H6.5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1H11"/></svg></a>
+    <button class="iconbtn" type="button" id="ed-close" aria-label="Close" title="Close (Esc)">
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
-  <div class="side-panel__body">
-    <form id="edit-form" class="stack" autocomplete="off">
-      <div class="settings-grid">
-        <label class="field"><span class="field-label">Address on this site</span>
-          <span class="prefixed"><span class="hint">/</span><input id="ed-slug" maxlength="48" spellcheck="false"></span></label>
+  <form id="edit-form" class="side-panel__form" autocomplete="off">
+    <div class="side-panel__body">
+      <div class="identity">
+        <button class="identity__icon" type="button" id="ed-identity-icon" aria-label="Choose the icon" title="Choose the icon"></button>
+        <div class="identity__text">
+          <p class="identity__name" id="ed-identity-name"></p>
+          <p class="identity__meta" id="ed-identity-meta"></p>
+        </div>
+      </div>
+
+      <section class="pgroup" aria-labelledby="ed-g-site">
+        <h3 class="pgroup__title" id="ed-g-site">On this site</h3>
+        <label class="field"><span class="field-label">Address</span>
+          <span class="affix"><span class="affix__text" aria-hidden="true">/</span><input id="ed-slug" maxlength="48" spellcheck="false"></span></label>
         <label class="field"><span class="field-label">Buttons go to</span>
           <select id="ed-link">
             <option value="page">Its page on this site</option>
@@ -79,30 +90,41 @@
             <option value="github">Its GitHub repository</option>
             <option value="custom">Another address</option>
           </select></label>
-        <label class="field settings-grid__wide" id="ed-link-url-field"><span class="field-label">Address</span>
+        <label class="field" id="ed-link-url-field"><span class="field-label">The other address</span>
           <input id="ed-link-url" spellcheck="false" placeholder="https://"></label>
+      </section>
+
+      <section class="pgroup" aria-labelledby="ed-g-sources">
+        <h3 class="pgroup__title" id="ed-g-sources">Sources</h3>
         <label class="field"><span class="field-label">GitHub repository</span>
           <input id="ed-repo" spellcheck="false" placeholder="owner/name"></label>
-        <label class="field"><span class="field-label">Its site</span>
+        <label class="field"><span class="field-label">Its own site</span>
           <input id="ed-site" type="url" spellcheck="false"></label>
+      </section>
+
+      <section class="pgroup" aria-labelledby="ed-g-text">
+        <h3 class="pgroup__title" id="ed-g-text">What it shows</h3>
+        <p class="hint">Synced fields update with the sources. Edit one to keep your own; Follow the sources hands it back.</p>
+        <div class="pgroup__fields" id="ed-text"></div>
+      </section>
+
+      <section class="pgroup" aria-labelledby="ed-g-look">
+        <h3 class="pgroup__title" id="ed-g-look">Look</h3>
+        <div class="pgroup__fields" id="ed-look"></div>
+      </section>
+
+      <details class="sync-log"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>Last sync</summary><pre id="ed-log"></pre></details>
+    </div>
+    {#- From the first change until it is saved or discarded. #}
+    <div class="side-panel__foot save-bar" id="ed-savebar" hidden>
+      <div class="save-bar__text">
+        <span id="ed-save-state">Unsaved changes</span>
+        <p class="form-error" id="edit-error" hidden></p>
       </div>
-      <p class="setting-label">What it shows</p>
-      <p class="hint">A field marked Synced follows the project's sources and updates with them. Edit it, or
-        clear it to leave it empty, and it keeps your value; Follow the sources hands it back.</p>
-      <div class="settings-grid" id="ed-overrides"></div>
-      {#- Shown from the first change until it is saved or discarded, pinned
-          to the bottom of the panel so it is always in reach. #}
-      <div class="save-bar" id="ed-savebar" hidden>
-        <div class="save-bar__text">
-          <span id="ed-save-state">Unsaved changes</span>
-          <p class="form-error" id="edit-error" hidden></p>
-        </div>
-        <button class="btn btn--ghost btn--xs" type="button" id="ed-discard">Discard</button>
-        <button class="btn btn--primary btn--xs" type="submit" id="ed-save"><span class="btn-label">Save</span><span class="btn-busy" hidden>Saving…</span></button>
-      </div>
-    </form>
-    <details class="sync-log"><summary class="hint">Last sync</summary><pre id="ed-log"></pre></details>
-  </div>
+      <button class="btn btn--ghost btn--xs" type="button" id="ed-discard">Discard</button>
+      <button class="btn btn--primary btn--xs" type="submit" id="ed-save"><span class="btn-label">Save</span><span class="btn-busy" hidden>Saving…</span></button>
+    </div>
+  </form>
 </aside>
 {% endblock %}
 {% block dialogs %}

@@ -267,11 +267,12 @@
   });
 
   /* ————— Editing one ————— */
+  // Each with its panel group: what it shows (text) or how it looks (look).
   var FIELDS = [
-    ["name", "Name", "text"], ["tagline", "Tagline", "text"], ["headline", "Headline", "text", true],
-    ["description", "Description (Markdown)", "textarea", true], ["color", "Color", "color"],
-    ["color_dark", "Color in dark mode", "color"], ["icon", "Icon", "image", true],
-    ["screenshot", "Screenshot", "image", true], ["screenshot_dark", "Screenshot in dark mode", "image", true]
+    ["name", "Name", "text", "text"], ["tagline", "Tagline", "text", "text"], ["headline", "Headline", "text", "text"],
+    ["description", "Description", "textarea", "text"], ["color", "Color", "color", "look"],
+    ["color_dark", "In dark mode", "color", "look"], ["icon", "Icon", "image", "look"],
+    ["screenshot", "Screenshot", "image", "look"], ["screenshot_dark", "Screenshot in dark mode", "image", "look"]
   ];
   var editForm = document.getElementById("edit-form");
   var linkSel = document.getElementById("ed-link");
@@ -314,7 +315,7 @@
   function overrideField(p, f) {
     var key = f[0], kind = f[2], from = p.sources[key] || "";
     var has = Object.prototype.hasOwnProperty.call(p.overrides, key);
-    var input = kind === "textarea" ? el("textarea", { rows: 4, "data-key": key, placeholder: "Empty" })
+    var input = kind === "textarea" ? el("textarea", { rows: 5, "data-key": key, placeholder: "Empty. Markdown works here." })
                                     : el("input", { "data-key": key, placeholder: "Empty", spellcheck: "false" });
     input.value = has ? (p.overrides[key] || "") : from;
     input.dataset.follows = has ? "" : "1";
@@ -341,7 +342,7 @@
       input.addEventListener("change", showThumb);
       showThumb();
       parts = [el("span", { class: "image-row" }, [thumb, input,
-        el("button", { class: "btn btn--ghost btn--xs", type: "button", text: "Choose…",
+        el("button", { class: "btn btn--ghost btn--xs image-row__choose", type: "button", text: "Choose…",
                        onclick: function () { openChooser(p, f, input); } })])];
     }
     var own = followable(input, labelEl, from);
@@ -350,7 +351,7 @@
       own();
       input.dispatchEvent(new Event("change", { bubbles: true }));
     });
-    return el("label", { class: "field" + (f[3] ? " settings-grid__wide" : "") }, [labelEl].concat(parts));
+    return el("label", { class: "field" }, [labelEl].concat(parts));
   }
   // Opens the side panel on a project, or moves it to another one; with
   // unsaved changes it stays put and points at the save bar instead, unless
@@ -359,16 +360,22 @@
     if (!force && state.editing && state.editing.id !== p.id && guardPanel()) return;
     state.editing = p;
     markEditing();
-    document.getElementById("edit-title").textContent = p.name;
     document.getElementById("ed-slug").value = p.slug;
     linkSel.value = p.link_to;
     document.getElementById("ed-link-url").value = p.link_url || "";
     linkField("ed-repo", p.repo_setting, p.github_repo, p.sources.github_repo || "");
     linkField("ed-site", p.site_setting, p.site_url, p.sources.site_url || "");
     document.getElementById("ed-view").href = p.page_url;
-    var box = document.getElementById("ed-overrides");
-    box.textContent = "";
-    FIELDS.forEach(function (f) { box.appendChild(overrideField(p, f)); });
+    var text = document.getElementById("ed-text"), look = document.getElementById("ed-look");
+    text.textContent = look.textContent = "";
+    var colors = el("div", { class: "field-pair" });
+    FIELDS.forEach(function (f) {
+      var field = overrideField(p, f);
+      if (f[2] === "color") colors.appendChild(field);
+      else (f[3] === "text" ? text : look).appendChild(field);
+      if (f[0] === "color_dark") look.appendChild(colors);
+    });
+    showIdentity(p);
     syncLinkField();
     showError("edit-error", null);
     document.getElementById("ed-log").textContent = p.sync_error || (p.synced_at ? "Synced " + ago(p.synced_at) + " without a problem." : "Not synced yet.");
@@ -382,6 +389,37 @@
     editPanel.querySelector(".side-panel__body").scrollTop = 0;
   }
   function panelOpen() { return editPanel.classList.contains("is-open"); }
+  // The panel's header: the project's icon and name as the fields have them
+  // now, its address, and how its last sync went.
+  function showIdentity(p) {
+    var nameInput = editForm.querySelector('[data-key="name"]');
+    var iconInput = editForm.querySelector('[data-key="icon"]');
+    var colorInput = editForm.querySelector('[data-key="color"]');
+    var nameEl = document.getElementById("ed-identity-name");
+    var iconEl = document.getElementById("ed-identity-icon");
+    var meta = document.getElementById("ed-identity-meta");
+    function draw() {
+      var name = nameInput.value.trim() || p.slug;
+      nameEl.textContent = name;
+      iconEl.textContent = "";
+      var url = iconInput.value.trim();
+      iconEl.classList.toggle("is-letter", !url);
+      iconEl.style.background = url ? "" : (/^#[0-9a-f]{6}$/i.test(colorInput.value) ? colorInput.value : p.color);
+      iconEl.appendChild(url ? el("img", { src: url, alt: "" }) : el("span", { text: name.charAt(0).toUpperCase() }));
+    }
+    [nameInput, iconInput, colorInput].forEach(function (input) {
+      input.addEventListener("input", draw);
+      input.addEventListener("change", draw);
+    });
+    iconEl.onclick = function () { openChooser(p, FIELDS[6], iconInput); };
+    meta.textContent = "";
+    meta.appendChild(el("a", { href: p.page_url, target: "_blank", rel: "noopener", text: p.page_url }));
+    meta.appendChild(el("span", {
+      class: p.sync_error ? "is-error" : null,
+      text: p.sync_error ? "Last sync failed" : p.synced_at ? "Synced " + ago(p.synced_at) : "Not synced yet"
+    }));
+    draw();
+  }
   function closeEdit() {
     if (!panelOpen() || guardPanel()) return;
     var id = state.editing && state.editing.id;

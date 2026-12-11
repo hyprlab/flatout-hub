@@ -312,9 +312,10 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 /* Where one thing on the page is edited. It stands beside the page, never
    over it, so the row being changed stays in view: closed, it waits past the
    right edge (a negative margin as wide as itself), and opening it slides it
-   in while the page narrows. */
+   in while the page narrows. Its bar is the topbar's height, so the two rules
+   run on as one line. */
 .side-panel {
-  --panel-w: min(540px, 42vw);
+  --panel-w: min(440px, 40vw);
   position: sticky; top: 0; align-self: start; z-index: 35;
   width: var(--panel-w); height: 100dvh; margin-right: calc(var(--panel-w) * -1);
   display: flex; flex-direction: column;
@@ -325,13 +326,25 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .side-panel.is-open { margin-right: 0; visibility: visible; transition: margin-right .28s cubic-bezier(.2, .8, .3, 1); }
 .side-panel:focus { outline: none; }
 .side-panel__head {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none;
-  min-height: 61px; padding: 10px 16px 10px 20px; border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; gap: 2px; flex: none;
+  height: var(--topbar-h); padding: 0 12px 0 20px; border-bottom: 1px solid var(--line);
 }
-.side-panel__head h3 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: 17px; font-weight: 750; letter-spacing: -0.02em; }
-.side-panel__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
-  display: flex; flex-direction: column; gap: 12px; padding: 16px 20px 20px; }
+.side-panel__title { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; color: var(--faint); }
+.side-panel__form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.side-panel__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px 20px 28px; }
+.side-panel__foot {
+  display: flex; align-items: center; gap: 8px; flex: none;
+  padding: 12px 20px; border-top: 1px solid var(--line); background: var(--surface);
+}
+/* Fields in a panel: a label on one line, with anything about the field
+   (a state, a link) at its right end; then the control, 38 px high. */
+.side-panel .field-label {
+  display: flex; align-items: baseline; gap: 8px; min-height: 18px;
+  font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ink);
+}
+.side-panel .field input:not([type="color"]), .side-panel .field select { height: 38px; padding: 0 11px; }
+.side-panel .field textarea { min-height: 112px; padding: 10px 11px; line-height: 1.55; }
+.side-panel .hint { font-size: 12.5px; color: var(--faint); }
 @media (prefers-reduced-motion: reduce) { .side-panel, .side-panel.is-open { transition: none; } }
 
 /* ————— Topbar ————— */

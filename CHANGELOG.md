@@ -17,7 +17,9 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 - A project is edited in a panel that slides in beside the list instead of a
   window over it, with the project being edited outlined in the list. It stays
-  open after Save; another project's Edit moves it to that project.
+  open after Save; another project's Edit moves it to that project. The panel
+  shows the project's icon and name at the top, then its fields in one column
+  under four headings: On this site, Sources, What it shows and Look.
 - A repository whose homepage is an address on the Hub itself, such as its
   page here, no longer gives the project a site of its own or a Visit site
   button. A site set by hand is kept.
