@@ -6,6 +6,8 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ## Unreleased
 
+## [1.3.0] — 2026-12-11
+
 ### Added
 
 - Admins can check GitHub for a newer release in Settings > About. The Hub
