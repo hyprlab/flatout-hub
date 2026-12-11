@@ -6,6 +6,8 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ## Unreleased
 
+## [1.4.0] — 2026-12-11
+
 ### Added
 
 - Signed in, every page of the site shows an Edit button in the bottom right
