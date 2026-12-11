@@ -79,6 +79,9 @@ def test_values_come_from_the_card_then_the_repository_then_by_hand(app, client,
     v = client.patch(f"/api/v1/projects/{p['id']}", json={"overrides": {"name": None}},       # null hands it back
                      headers=h(csrf)).get_json()["project"]
     assert v["name"] == "Garage" and v["color"] == "#ff0000"
+    v = client.patch(f"/api/v1/projects/{p['id']}", json={"overrides": {"color_dark": ""}},   # one color for both
+                     headers=h(csrf)).get_json()["project"]
+    assert v["color_dark"] == "#ff0000" and v["sources"]["color_dark"] == "#0a1a2a"
 
 
 def test_a_plain_websites_title_doesnt_beat_the_repository(app, client, csrf, admin, no_sync):

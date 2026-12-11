@@ -146,7 +146,7 @@ TOOLS = {
                        "surface (featured), its repository, its site, where its buttons go (link_to: page, site, "
                        "github or custom, with link_url), and overrides: name, tagline, headline, description "
                        "(Markdown), icon, color, color_dark, screenshot, screenshot_dark. An override of \"\" leaves "
-                       "the field empty; null hands it back to the project's sources. site_url or github_repo "
+                       "the field empty (color_dark \"\" uses color in both modes); null hands it back to the project's sources. site_url or github_repo "
                        "\"none\" turns off what a source names; \"\" follows the sources.",
                        _obj({"id": I, "slug": S, "visible": B, "featured": B, "github_repo": S, "site_url": S,
                              "link_to": {"type": "string", "enum": ["page", "site", "github", "custom"]},

@@ -191,7 +191,10 @@ def view(p: Project, sources_only: bool = False) -> dict:
     theme = site.get("theme", {})
     name = own("name", app.get("name"), _pretty(gh.get("name", "")), web.get("name"), p.slug) or p.slug
     color = _first(o.get("color"), theme.get("light", {}).get("hero"), surface_color(name))
-    color_dark = _first(o.get("color_dark"), theme.get("dark", {}).get("hero"), color)
+    color = color if HEX_RE.match(color) else surface_color(name)
+    # An empty dark color set by hand: one color in both modes.
+    color_dark = color if o.get("color_dark") == "" else \
+        _first(o.get("color_dark"), theme.get("dark", {}).get("hero"), color)
     stable = app.get("stable") or {}
     gh_releases = synced.get("releases", [])
     gh_stable = next((r for r in gh_releases if r["channel"] == "stable"), {})
@@ -213,7 +216,7 @@ def view(p: Project, sources_only: bool = False) -> dict:
         # description, unless the owner wrote a tagline of their own.
         "summary": own("tagline", gh.get("description"), tagline, ""),
         "icon": own("icon", app.get("icon"), readme.get("icon"), tree.get("icon"), web.get("icon"), ""),
-        "color": color if HEX_RE.match(color) else surface_color(name),
+        "color": color,
         "color_dark": color_dark if HEX_RE.match(color_dark) else color,
         "accent": theme.get("light", {}).get("button") or theme.get("light", {}).get("accent") or "",
         "screenshot": own("screenshot", app.get("screenshot"), readme.get("screenshot"), ""),

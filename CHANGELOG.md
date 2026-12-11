@@ -6,6 +6,16 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ## Unreleased
 
+### Added
+
+- A project's Look settings have a switch for a different color in dark
+  mode; off, the project uses one color in both modes.
+
+### Changed
+
+- The project panel's colors sit one under the other, and the icon and
+  screenshot previews are larger.
+
 ### Fixed
 
 - A long block of text, such as a project's README on its page, fades in as

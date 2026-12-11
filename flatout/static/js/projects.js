@@ -271,7 +271,7 @@
   var FIELDS = [
     ["name", "Name", "text", "text"], ["tagline", "Tagline", "text", "text"], ["headline", "Headline", "text", "text"],
     ["description", "Description", "textarea", "text"], ["color", "Color", "color", "look"],
-    ["color_dark", "In dark mode", "color", "look"], ["icon", "Icon", "image", "look"],
+    ["color_dark", "Color in dark mode", "color", "look"], ["icon", "Icon", "image", "look"],
     ["screenshot", "Screenshot", "image", "look"], ["screenshot_dark", "Screenshot in dark mode", "image", "look"]
   ];
   var editForm = document.getElementById("edit-form");
@@ -306,6 +306,7 @@
       input.dataset.follows = "";
       show();
     });
+    input.addEventListener("follows", show);   // set from outside, as the dark-mode switch does
     show();
     labelEl.appendChild(document.createTextNode(" "));
     labelEl.appendChild(tag);
@@ -368,12 +369,10 @@
     document.getElementById("ed-view").href = p.page_url;
     var text = document.getElementById("ed-text"), look = document.getElementById("ed-look");
     text.textContent = look.textContent = "";
-    var colors = el("div", { class: "field-pair" });
     FIELDS.forEach(function (f) {
       var field = overrideField(p, f);
-      if (f[2] === "color") colors.appendChild(field);
-      else (f[3] === "text" ? text : look).appendChild(field);
-      if (f[0] === "color_dark") look.appendChild(colors);
+      (f[3] === "text" ? text : look).appendChild(field);
+      if (f[0] === "color_dark") look.insertBefore(darkSwitch(p, field, look), field);
     });
     showIdentity(p);
     syncLinkField();
@@ -387,6 +386,30 @@
       editPanel.focus({ preventScroll: true });
     }
     editPanel.querySelector(".side-panel__body").scrollTop = 0;
+  }
+  // One color for both modes, or a second one for dark mode. Off, the dark
+  // color is set by hand to empty, which the Hub reads as "the same".
+  // Turning it back the way the panel opened restores what it had, so a
+  // round trip leaves nothing to save.
+  function darkSwitch(p, field, look) {
+    var input = field.querySelector('[data-key="color_dark"]');
+    var light = look.querySelector('[data-key="color"]');
+    var start = { value: input.value, follows: input.dataset.follows };
+    var cleared = Object.prototype.hasOwnProperty.call(p.overrides, "color_dark") && !p.overrides.color_dark;
+    var startOn = !cleared && p.color_dark.toLowerCase() !== p.color.toLowerCase();
+    var sw = el("input", { type: "checkbox", class: "switch" });
+    sw.checked = startOn;
+    field.hidden = !startOn;
+    sw.addEventListener("change", function () {
+      var back = sw.checked === startOn;
+      input.value = back ? start.value : sw.checked ? (light.value.trim() || p.color) : "";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dataset.follows = back ? start.follows : "";
+      input.dispatchEvent(new Event("follows"));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      field.hidden = !sw.checked;
+    });
+    return el("label", { class: "check dark-switch" }, [sw, el("span", { text: "A different color in dark mode" })]);
   }
   function panelOpen() { return editPanel.classList.contains("is-open"); }
   // The panel's header: the project's icon and name as the fields have them
