@@ -6,6 +6,8 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ## Unreleased
 
+## [1.6.1] — 2026-12-11
+
 ### Changed
 
 - A new Flatout Hub icon in the admin, the sign-in and setup pages, the
