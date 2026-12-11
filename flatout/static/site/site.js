@@ -194,6 +194,9 @@
     var preview = document.body.classList.contains("is-preview");
     var settled = false;
 
+    // In as soon as its top edge rises past the bottom twelfth of the screen,
+    // however tall it is: a share of the block (a threshold) would keep a
+    // long README hidden until hundreds of pixels of it were on screen.
     var show = new IntersectionObserver(function (entries) {
       if (preview && !settled) {
         settled = true;
@@ -220,7 +223,7 @@
         item.el.style.setProperty("--reveal-delay", (col * COL_STEP + row * ROW_STEP) + "ms");
         item.el.classList.add("is-in");
       });
-    }, { rootMargin: "0px 0px -8% 0px", threshold: 0.08 });
+    }, { rootMargin: "0px 0px -8% 0px", threshold: 0 });
 
     var hide = new IntersectionObserver(function (entries) {
       entries.forEach(function (e) {

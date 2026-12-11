@@ -6,6 +6,12 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ## Unreleased
 
+### Fixed
+
+- A long block of text, such as a project's README on its page, fades in as
+  soon as its top comes into view instead of after a long scroll over empty
+  space.
+
 ## [1.4.0] — 2026-12-11
 
 ### Added
