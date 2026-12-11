@@ -1,4 +1,5 @@
 {% extends "site/layout.html" %}
+{%- set edit_url, edit_label = url_for('admin.site') ~ '#group/blog_page', 'Edit blog page' %}
 {#- The blog's page (/blog), in the shape of Ghost's home in the theme
     hyprlab.co used: the newest posts, the first one large and the rest two
     across; topics the same way; then short lists of titles. Content > Blog

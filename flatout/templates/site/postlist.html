@@ -1,4 +1,6 @@
 {% extends "site/layout.html" %}
+{%- if kind == 'tag' %}{% set edit_url, edit_label = url_for('admin.tags_page') ~ '#edit/' ~ tag.slug|urlencode, 'Edit tag' %}
+{%- else %}{% set edit_url, edit_label = url_for('admin.authors_page') ~ '#edit/' ~ author.slug|urlencode, 'Edit author' %}{% endif %}
 {#- A list of posts: a tag (/tag/<slug>) or an author (/author/<slug>),
     twelve to a page. The blog's own page is blog_home.html. -#}
 {%- set app_name = s.fill(s.doc.app.name) %}

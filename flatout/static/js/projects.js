@@ -659,5 +659,5 @@
   });
 
   call("GET", "/api/v1/hub/settings").then(fill, F.toastError);
-  loadProjects();
+  loadProjects().then(function () { F.openFromHash(state.projects, openEdit); });
 })();

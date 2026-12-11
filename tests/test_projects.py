@@ -362,3 +362,32 @@ def test_a_site_or_repository_a_source_names_can_be_turned_off(app, client, csrf
     assert v["site_url"] == "https://studio.example.org"         # following GitHub again
     v = client.patch(url, json={"github_repo": "none"}, headers=h(csrf)).get_json()["project"]
     assert v["github_repo"] == "" and v["source_url"] == ""
+
+
+def test_signed_in_pages_link_to_where_they_are_edited(app, client, csrf, admin, no_sync):
+    p = add(client, csrf, github_repo="me/garage-logbook")
+    give(app, p["id"], github=GH, site=CARD)
+    post = client.post("/api/v1/posts", json={"title": "Oil change", "html": "<p>Hi</p>", "tags": ["Cars"]},
+                       headers=h(csrf)).get_json()["post"]
+    client.patch(f"/api/v1/posts/{post['id']}", json={"status": "published"}, headers=h(csrf))
+    client.post("/api/v1/site/publish", json={}, headers=h(csrf))
+    client.patch("/api/v1/site/status", json={"status": "published"}, headers=h(csrf))
+    author = post["authors"][0]["slug"]
+    expected = {
+        "/": ('href="/admin/site"', "Edit homepage"),
+        "/garage-logbook": ('href="/admin/projects#edit/garage-logbook"', "Edit project"),
+        "/oil-change": (f'href="/admin/posts/{post["id"]}"', "Edit post"),
+        "/blog": ('href="/admin/site#group/blog_page"', "Edit blog page"),
+        "/tag/cars": ('href="/admin/tags#edit/cars"', "Edit tag"),
+        f"/author/{author}": (f'href="/admin/authors#edit/{author}"', "Edit author"),
+        "/nothing-here": ('href="/admin/site#group/not_found"', "Edit page"),
+    }
+    visitor = app.test_client()
+    for path, (href, label) in expected.items():
+        text = client.get(path).data.decode()
+        pill = text[text.index('class="edit-pill'):]
+        pill = pill[:pill.index("</a>")]
+        assert href in pill and label in pill, path
+        assert "edit-pill" not in visitor.get(path).data.decode(), path
+    # The editor's own preview has no way out to the editor.
+    assert "edit-pill" not in client.get("/admin/preview/garage-logbook").data.decode()

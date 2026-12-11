@@ -38,7 +38,7 @@
       rows.appendChild(li);
     });
   }
-  function load() { F.get("/api/v1/authors").then(function (d) { authors = d.authors; draw(); }).catch(F.toastError); }
+  function load() { return F.get("/api/v1/authors").then(function (d) { authors = d.authors; draw(); }).catch(F.toastError); }
   function open(a) {
     editing = a || null;
     form.reset();
@@ -71,5 +71,5 @@
     }, F.toastError);
   });
   document.getElementById("new-author").addEventListener("click", function () { open(null); });
-  load();
+  load().then(function () { F.openFromHash(authors, open); });
 })();

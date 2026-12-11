@@ -58,7 +58,7 @@
     });
   }
   function load() {
-    F.get("/api/v1/tags").then(function (d) { tags = d.tags; draw(); }).catch(F.toastError);
+    return F.get("/api/v1/tags").then(function (d) { tags = d.tags; draw(); }).catch(F.toastError);
   }
   function open(t) {
     editing = t || null;
@@ -97,5 +97,5 @@
   document.querySelectorAll('input[name="tag-kind"]').forEach(function (r) {
     r.addEventListener("change", function () { if (r.checked) { kind = r.value; draw(); } });
   });
-  load();
+  load().then(function () { F.openFromHash(tags, open); });
 })();

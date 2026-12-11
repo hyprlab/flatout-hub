@@ -1,4 +1,5 @@
 {% extends "site/layout.html" %}
+{%- set edit_url, edit_label = url_for('admin.post_edit', post_id=post.id), 'Edit post' if post.type == 'post' else 'Edit page' %}
 {#- A post or a page from the blog, in the shape of Ghost's Source theme (the
     one hyprlab.co used): tag, title, byline beside it, feature image, then
     the content as the editor rendered it. Sharing tags, Article structured

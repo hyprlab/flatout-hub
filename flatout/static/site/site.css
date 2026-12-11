@@ -1267,6 +1267,36 @@ html:has(.nav) { scroll-padding-top: 80px; }
 }
 
 /* The signed-in notice on a site visitors can't see: it carries a link. */
+/* For a signed-in account: a link from the page to where it is edited. */
+.edit-pill {
+  position: fixed;
+  right: 16px; bottom: 16px;
+  z-index: 190;   /* over the cookie card, under the lightbox */
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px 8px 12px;
+  border-radius: 999px;
+  background: rgba(20,16,32,.86);
+  color: #fff;
+  font-size: .8rem;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  box-shadow: var(--shadow-md);
+  backdrop-filter: blur(6px);
+  transition: background .15s, transform .15s, opacity .2s, visibility .2s;
+}
+.edit-pill:hover { background: rgba(20,16,32,.96); transform: translateY(-1px); }
+.edit-pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.edit-pill svg { width: 14px; height: 14px; fill: currentColor; }
+/* Above the bar saying what visitors see, which can wrap on a phone. */
+.edit-pill--raised { bottom: 64px; }
+@media (max-width: 720px) { .edit-pill--raised { bottom: 84px; } }
+/* The cookie card can sit where the button does; it steps aside until the
+   card is answered. */
+body:has(.consent.is-shown) .edit-pill { opacity: 0; visibility: hidden; }
+@media print { .edit-pill { display: none; } }
 .preview-flag--status { pointer-events: auto; max-width: calc(100% - 28px); text-align: center; line-height: 1.45; }
 .preview-flag--status a { color: #fff; text-decoration: underline; margin-left: 4px; }
 

@@ -794,10 +794,21 @@
     });
   }
 
+  // The site's Edit button links here with #edit/<slug>: once the list is
+  // in, open that one, and drop the hash so a reload shows the list.
+  function openFromHash(list, open) {
+    var m = /^#edit\/(.+)$/.exec(location.hash);
+    if (!m) return;
+    history.replaceState(null, "", location.pathname + location.search);
+    var slug = decodeURIComponent(m[1]);
+    var item = (list || []).filter(function (x) { return x.slug === slug; })[0];
+    if (item) open(item);
+  }
+
   window.Flatout = {
     api: api, get: get, request: request, setBusy: setBusy, toast: toast,
     toastError: toastError, reloadWith: reloadWith, openDialog: openDialog,
-    closeDialog: closeDialog, csrf: CSRF
+    closeDialog: closeDialog, openFromHash: openFromHash, csrf: CSRF
   };
 
   /* ————— Settings > About: Check for updates, for admins ————— */

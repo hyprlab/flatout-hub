@@ -1,4 +1,5 @@
 {% extends "site/layout.html" %}
+{%- set edit_url, edit_label = url_for('admin.site'), 'Edit homepage' %}
 {% block body %}
 <main id="main">
   {%- for sec in s.sections() %}

@@ -6,6 +6,13 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ## Unreleased
 
+### Added
+
+- Signed in, every page of the site shows an Edit button in the bottom right
+  corner that opens the place in the admin where that page is edited: the
+  project, post, page, tag or author itself, or the part of Content for the
+  homepage, the blog page and the page-not-found page.
+
 ## [1.3.0] — 2026-12-11
 
 ### Added
