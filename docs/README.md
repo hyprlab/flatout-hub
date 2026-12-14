@@ -5,6 +5,7 @@ this directory is listed below; `tools/check-docs.py` fails if one is not.
 
 | File | What is in it |
 | --- | --- |
+| [FEATURES.md](FEATURES.md) | Everything the app does |
 | [DOCUMENTATION.md](DOCUMENTATION.md) | Installing, configuration, reverse proxies, backups, commands, troubleshooting |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | How the pieces fit together, and why they are the way they are |
 | [DESIGN.md](DESIGN.md) | The design system: tokens, components, and the interface rules |
@@ -17,7 +18,7 @@ this directory is listed below; `tools/check-docs.py` fails if one is not.
 
 | What you have | Where it goes |
 | --- | --- |
-| A feature worth pitching | The README's feature list, only if it displaces a bullet already there |
+| A new feature | [FEATURES.md](FEATURES.md), and the README's feature list only if it displaces a bullet already there |
 | How to set something up or run it | [DOCUMENTATION.md](DOCUMENTATION.md) |
 | A design decision and its reasoning | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | A new component, token or interface rule | [DESIGN.md](DESIGN.md) |
