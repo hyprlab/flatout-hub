@@ -6,6 +6,8 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ## Unreleased
 
+## [1.6.2] — 2026-12-14
+
 ### Security
 
 - The Hub no longer fetches from this server, the local network or other
