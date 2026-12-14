@@ -18,8 +18,13 @@ from .models import get_setting
 from .sanitize import sanitize_html
 
 API = "https://api.github.com"
-REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
-URL_RE = re.compile(r"^https?://(?:www\.)?github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?(?:[/?#].*)?$")
+# GitHub's own rules for names. Both end up in API paths that are sent with
+# the Hub's token, so "." and ".." must never pass as a name.
+OWNER_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$")
+_OWNER = r"[A-Za-z0-9][A-Za-z0-9-]{0,38}"
+_NAME = r"(?!\.\.?(?:$|[/?#]|\.git))[A-Za-z0-9_.-]+"
+REPO_RE = re.compile(rf"^{_OWNER}/{_NAME}$")
+URL_RE = re.compile(rf"^https?://(?:www\.)?github\.com/({_OWNER})/({_NAME}?)(?:\.git)?(?:[/?#].*)?$")
 RELEASES_KEPT = 6
 
 
@@ -52,6 +57,8 @@ def list_repos(owner: str) -> list[dict]:
     """The account's public repositories, newest push first, as repo_info()
     describes them. Forks and archived ones are marked, not left out: the
     import list shows them, and the automatic import skips them."""
+    if not OWNER_RE.match(owner or ""):
+        raise fetch.FetchError(f"{owner!r} isn't a GitHub account name.", 404)
     out, page = [], 1
     while page <= 5:     # 500 repositories is plenty for one homepage
         batch = _json(f"{API}/users/{owner}/repos?per_page=100&type=owner&sort=pushed&page={page}")

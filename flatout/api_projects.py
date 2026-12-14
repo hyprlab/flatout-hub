@@ -333,6 +333,8 @@ def github_repos():
     owner = request.args.get("user") or github.account()
     if not owner:
         raise ApiError(400, "Set the GitHub account first.")
+    if not github.OWNER_RE.match(owner):
+        raise ApiError(400, f"{owner} isn't a GitHub account name.")
     try:
         repos = github.list_repos(owner)
     except fetch.FetchError as err:
