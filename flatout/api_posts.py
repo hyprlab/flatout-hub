@@ -551,12 +551,14 @@ def import_ghost():
         path = folder / f"ghost-{uuid_lib.uuid4().hex}.json"
         request.files["file"].save(path)
         site = (request.form.get("site") or "").strip()
+        if site and not re.match(r"^https?://[^\s/?#]+(/[^\s?#]*)?$", site):
+            raise ApiError(422, "Give the Ghost site's address, such as https://example.org.")
         job = jobs.enqueue("ghost_import", {"kind": "file", "path": str(path), "site": site}, g.actor)
     else:
         data = body()
         site = str(data.get("site") or "").strip().rstrip("/")
         key = str(data.get("key") or "").strip()
-        if not re.match(r"^https?://[^\s/]+", site):
+        if not re.match(r"^https?://[^\s/?#]+(/[^\s?#]*)?$", site):
             raise ApiError(422, "Give the Ghost site's address, such as https://example.org.")
         if not re.match(r"^[0-9a-f]{24}:[0-9a-f]{64}$", key):
             raise ApiError(422, "That isn't a Ghost Admin API key. It looks like id:secret, from Ghost's "

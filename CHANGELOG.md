@@ -6,6 +6,15 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ## Unreleased
 
+### Security
+
+- The Hub no longer fetches from this server, the local network or other
+  private addresses, including through redirects, embed and bookmark cards,
+  a Ghost import or a project's site. Set `ALLOW_PRIVATE_FETCHES=1` to follow
+  a project on your own network.
+- A GitHub account name containing `..` can no longer make the Hub read other
+  GitHub endpoints, such as the private repository list, with its token.
+
 ## [1.6.1] — 2026-12-11
 
 ### Changed
