@@ -309,16 +309,31 @@ def import_posts(items: list, kind: str, authors: dict, tags: dict, pics: Pictur
     lines.append(f"{kind.title()}s: {counts['added']} added, {counts['updated']} updated, {counts['skipped']} skipped.")
 
 
+def site_address(site: str) -> str:
+    """The Ghost site's address with nothing a path can be smuggled through:
+    pictures are fetched as site + "/content/...", so a query or fragment
+    in it would turn that path into text the request ignores."""
+    site = (site or "").strip()
+    if not site:
+        return ""
+    parts = urlparse(site)
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise JobError(f"{site} isn't a web address, so the Ghost site's pictures can't be fetched from it.")
+    host = parts.hostname if ":" not in parts.hostname else f"[{parts.hostname}]"
+    port = f":{parts.port}" if parts.port else ""
+    return f"{parts.scheme}://{host}{port}{parts.path}".rstrip("/")
+
+
 def run(source: dict, key: str | None, lines: list, who: str = "import") -> None:
     if source.get("kind") == "api":
-        site = (source.get("site") or "").rstrip("/")
+        site = site_address(source.get("site") or "")
         if not key:
             raise JobError("The Admin API key was lost when the Hub restarted. Start the import again.")
         data = read_api(site, key, lines)
     else:
         path = Path(source.get("path") or "")
         data, site = read_export(path, lines)
-        site = (source.get("site") or site).rstrip("/")
+        site = site_address(source.get("site") or site)
     pics = Pictures(site, lines)
     authors = import_authors(data.get("users", []), pics, lines)
     tags = import_tags(data.get("tags", []), pics, lines)

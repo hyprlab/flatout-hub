@@ -402,7 +402,9 @@ Everything is optional. Put values in the `.env` file next to
 
 Read too, but not in `docker-compose.yml` (add them under `environment:`):
 `ALLOW_REGISTRATION` (`0`), `MAX_UPLOAD_MB` (`512`), `APP_NAME`
-(`Flatout Hub`), `DATA_DIR` (`/data`).
+(`Flatout Hub`), `DATA_DIR` (`/data`), and `ALLOW_PRIVATE_FETCHES` (`0`):
+set it to `1` to let the Hub fetch sites on loopback, the local network or
+other non-public addresses, for a project that lives on your own network.
 
 ## Behind a reverse proxy
 

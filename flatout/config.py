@@ -88,6 +88,10 @@ class Config:
     # ——— Fresh-install defaults; an admin overrides these at runtime ———
     # Accounts are for the people who run the site, so sign-up starts closed.
     ALLOW_REGISTRATION = _flag("ALLOW_REGISTRATION", "0")
+    # Fetch from loopback, LAN and other non-public addresses. Off by default:
+    # a project's site, a page or a redirect could otherwise point the Hub at
+    # services on its own network.
+    ALLOW_PRIVATE_FETCHES = _flag("ALLOW_PRIVATE_FETCHES", "0")
     # How often, in minutes, the Hub checks GitHub and the projects' sites
     # for changes. 0 turns the periodic check off; webhooks still work.
     WORKER_MINUTES = _int("WORKER_MINUTES", 30)
