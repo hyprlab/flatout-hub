@@ -6,6 +6,18 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ## Unreleased
 
+### Changed
+
+- The admin's account row is now a card at the foot of the sidebar, with the
+  light and dark switch beside Settings and Sign out (it was in the top bar).
+- Buttons in the admin have a new, flatter look, and the light theme's accent
+  is a lighter slate.
+
+### Fixed
+
+- The bar beside the chosen section in Settings is drawn as wide as the one in
+  the sidebar.
+
 ## [1.6.2] — 2026-12-14
 
 ### Security

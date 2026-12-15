@@ -29,9 +29,9 @@
 
 :root {
   /* Light's accent; dark sets its own. */
-  --accent: #373C5F;
+  --accent: #555577;
   --accent-ink: #FFFFFF;        /* text on the accent */
-  --accent-glow: rgb(55 60 95 / .35);
+  --accent-glow: rgb(85 85 119 / .35);
   --danger: #AC362E;
   --font: "Inter", system-ui, -apple-system, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, monospace;
@@ -57,7 +57,7 @@ html[data-theme="light"] {
   --faint: #616161;
   --line: #E4E4E4;
   --line-strong: #D3D3D3;
-  --wash: rgb(55 60 95 / .14);
+  --wash: rgb(85 85 119 / .14);
   /* The fill under a hovered or chosen control: neutral, as every surface
      is. The accent border, bar or ring beside it marks the chosen one. */
   --tint: rgb(0 0 0 / .055);
@@ -66,6 +66,9 @@ html[data-theme="light"] {
      marking it. */
   --selected: #E2E2E2;
   --hover: #E8E8E8;
+  --pressed: rgb(0 0 0 / .08);  /* a control being pressed */
+  --plate: #E9E9E9;             /* behind the avatar */
+  --danger-wash: rgb(172 54 46 / .09);
   --scrim: rgb(22 22 22 / .40);
 }
 
@@ -91,6 +94,9 @@ html[data-theme="dark"] {
   /* Grey here too, a step above the panel: the accent bar alone marks it. */
   --selected: #2F2F2F;
   --hover: #262626;
+  --pressed: rgb(255 255 255 / .10);
+  --plate: #363636;
+  --danger-wash: rgb(236 122 112 / .13);
   --scrim: rgb(0 0 0 / .55);
   --shadow-1: 0 1px 2px rgb(0 0 0 / .35), 0 6px 20px rgb(0 0 0 / .30);
   --shadow-2: 0 2px 8px rgb(0 0 0 / .45), 0 18px 44px rgb(0 0 0 / .45);
@@ -130,14 +136,16 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 
 /* ————— Buttons & fields ————— */
 .iconbtn {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 34px; height: 34px; border-radius: var(--radius-sm);
-  color: var(--muted); transition: background .15s, color .15s;
+  display: inline-grid; place-items: center; flex: none;
+  width: 34px; height: 34px; border-radius: 8px; color: var(--muted);
+  transition: background .12s, color .12s;
 }
-.iconbtn:hover { background: var(--tint); color: var(--ink); }
+.iconbtn:hover, .iconbtn[aria-expanded="true"] { background: var(--tint); color: var(--ink); }
+.iconbtn:active { background: var(--pressed); }
+.iconbtn:disabled { opacity: .35; pointer-events: none; }
 .iconbtn--sm { width: 28px; height: 28px; }
-.iconbtn--sm svg { width: 17px; height: 17px; }
-.iconbtn--danger:hover { background: rgb(220 70 60 / .12); color: var(--danger); }
+.iconbtn--sm svg { width: 16px; height: 16px; }
+.iconbtn--danger:hover { background: var(--danger-wash); color: var(--danger); }
 .iconbtn.is-busy svg { animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 /* A button at work: its busy label ("Syncing…") with a spinner before it. */
@@ -150,22 +158,34 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 }
 @media (prefers-reduced-motion: reduce) { .btn-busy::before, .spinner { animation-duration: 2.4s; } }
 
+/* The buttons are Tiles': a bordered plain one (the base, which --ghost names
+   too), --primary for the one main action, --quiet, --danger; --xs and --sm
+   are the small size, --block the full width. */
 .btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  padding: 10px 18px; border-radius: var(--radius-sm);
-  font-weight: 650; font-size: 14px; letter-spacing: -0.006em;
-  transition: transform .15s, box-shadow .15s, background .15s, border-color .15s;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  height: 36px; padding: 0 14px; border-radius: 8px;
+  font-size: 14px; font-weight: 600; white-space: nowrap; text-decoration: none; color: var(--ink);
+  border: 1px solid var(--line-strong); background: var(--surface);
+  transition: background .12s, border-color .12s, color .12s, opacity .12s;
 }
-.btn--primary { background: var(--accent); color: var(--accent-ink); }
-.btn--primary:hover { transform: translateY(-1px); box-shadow: 0 4px 14px var(--accent-glow); }
-.btn--primary:active { transform: none; }
-.btn--ghost { border: 1px solid var(--line-strong); color: var(--muted); }
-.btn--ghost:hover { border-color: var(--faint); color: var(--ink); }
-.btn--danger { border: 1px solid rgb(220 70 60 / .35); color: var(--danger); }
-.btn--danger:hover { background: rgb(220 70 60 / .1); border-color: var(--danger); }
-.btn--block { width: 100%; }
-.btn--xs { padding: 4px 10px; font-size: 12px; border-radius: 8px; }
-.btn[disabled] { opacity: .6; cursor: default; transform: none !important; box-shadow: none !important; }
+.btn:hover { border-color: var(--faint); }
+.btn:active { background: var(--panel); }
+.btn svg { width: 16px; height: 16px; }
+.btn--primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn--primary:hover { background: color-mix(in srgb, var(--accent) 88%, var(--ink)); border-color: transparent; }
+.btn--primary:active { background: color-mix(in srgb, var(--accent) 78%, var(--ink)); }
+.btn--quiet { border-color: transparent; background: none; color: var(--muted); }
+.btn--quiet:hover { background: var(--tint); border-color: transparent; color: var(--ink); }
+.btn--danger { color: var(--danger); }
+.btn--danger:hover { border-color: var(--danger); background: var(--danger-wash); }
+.btn--xs, .btn--sm { height: 30px; padding: 0 11px; font-size: 13px; }
+.btn--block { width: 100%; height: 40px; }
+.btn:disabled { opacity: .45; cursor: default; pointer-events: none; }
+/* With nothing to do, the main button steps back instead of fading. */
+.btn--primary:disabled { opacity: 1; background: var(--tint); border-color: transparent; color: var(--faint); }
+/* At work, it keeps its color: it can't be pressed because it was. */
+.btn[aria-busy="true"]:disabled, .btn:disabled:has(.btn-busy:not([hidden])) { opacity: .85; }
+.btn--primary[aria-busy="true"]:disabled, .btn--primary:disabled:has(.btn-busy:not([hidden])) { background: var(--accent); color: var(--accent-ink); }
 
 .field { display: block; }
 .field--narrow { max-width: 320px; }
@@ -234,11 +254,11 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .navitem.is-active { color: var(--ink); font-weight: 650; background: var(--selected); }
 /* The active item's marker, in the sidebar and the settings window alike: a
    short rounded bar outside the item, centered in the gap between the item
-   and the edge (--bar-gap). */
+   and the edge (--bar-gap). It sits on whole pixels and is never transformed,
+   so it is drawn the same width in both places (a half pixel smears it wider). */
 .navitem.is-active::before, .settings-navitem.is-active::before {
-  content: ""; position: absolute; left: calc(var(--bar-gap, 14px) / -2 - 1.5px); top: 50%;
-  width: 3px; height: 56%; translate: 0 -50%;
-  border-radius: 3px; background: var(--accent);
+  content: ""; position: absolute; left: round(calc(var(--bar-gap, 14px) / -2 - 2px), 1px); top: 22%; bottom: 22%;
+  border-left: 4px solid var(--accent); border-radius: 4px;
 }
 .navitem .count { margin-left: auto; }
 /* Content has edits not yet published: a pencil, in the row's own grey. */
@@ -286,24 +306,26 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 }
 .count--accent { background: var(--accent); color: var(--accent-ink); }
 
+/* Who is signed in, and what is theirs to set: a card, as in Tiles, 8px from
+   the sidebar's edges. The name opens Account settings. */
 .sidebar-foot {
-  display: flex; align-items: center; gap: 4px; flex: none;
-  padding: 12px 6px 0; border-top: 1px solid var(--line);
+  display: flex; align-items: center; flex: none;
+  margin: 8px -6px -6px; padding: 8px 6px 8px 9px;
+  border: 1px solid var(--line-strong); border-radius: 16px; background: var(--bg);
 }
+.sidebar-foot .iconbtn { width: 30px; height: 32px; }
 .user {
-  display: flex; align-items: center; gap: 9px; flex: 1; min-width: 0;
-  text-align: left; padding: 4px 6px; margin: -4px 0 -4px -6px;
-  border-radius: var(--radius-sm); transition: background .15s;
+  display: flex; align-items: center; flex: 1; min-width: 0;
+  text-align: left; padding: 3px; margin: -3px 2px -3px -3px; border-radius: 12px;
+  transition: background .12s;
 }
 .user:hover { background: var(--tint); }
-.user-meta { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
-.user-name { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.user-email { font-size: 11px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-meta { display: flex; flex-direction: column; flex: 1; min-width: 0; padding: 0 4px 0 9px; line-height: 1.3; }
+.user-name { font-size: 14px; font-weight: 700; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-email { font-size: 12.5px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .avatar {
-  width: 28px; height: 28px; border-radius: 50%; flex: none;
-  display: grid; place-items: center;
-  background: var(--ink); color: var(--bg);
-  font-size: 12.5px; font-weight: 700;
+  display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 10px;
+  font-size: 16px; font-weight: 700; color: var(--ink); background: var(--plate);
 }
 
 .scrim { position: fixed; inset: 0; z-index: 40; background: var(--scrim); backdrop-filter: blur(2px); }
@@ -473,7 +495,11 @@ dialog.is-restoring, dialog.is-restoring::backdrop { animation: none !important;
    sidebar, and the chosen section on the right. The window has a fixed size,
    so moving between sections never resizes it; each pane scrolls on its own. */
 #settings-modal {
-  width: min(880px, calc(100vw - 32px));
+  --modal-w: min(880px, calc(100% - 32px));
+  width: var(--modal-w);
+  /* Centered, but on a whole pixel: half a pixel would draw the chosen
+     section's bar wider than the sidebar's. */
+  margin-inline: round(down, calc((100% - var(--modal-w)) / 2), 1px) auto;
   overflow: hidden;
 }
 #settings-modal[open] { display: flex; height: min(660px, calc(100dvh - 48px)); }

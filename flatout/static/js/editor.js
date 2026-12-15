@@ -686,7 +686,7 @@
   // the color that paints the part instead (DESIGN_PICKS).
   // The outline is the admin's accent, read when the preview loads.
   function pickStyle() {
-    var accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#373C5F";
+    var accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#555577";
     return "[data-ed-hover]{outline:2px solid " + accent + " !important;outline-offset:3px;cursor:pointer}";
   }
   // Inside these, a click does what it does on the site and picks nothing.
