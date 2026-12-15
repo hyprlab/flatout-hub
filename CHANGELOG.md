@@ -6,6 +6,8 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ## Unreleased
 
+## [1.6.3] — 2026-12-15
+
 ### Changed
 
 - The admin's account row is now a card at the foot of the sidebar, with the
