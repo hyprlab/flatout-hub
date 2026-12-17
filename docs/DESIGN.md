@@ -2,8 +2,8 @@
 
 Flatout Hub has two looks, as Flatout does. The **admin** uses the Hyprlab design described on
 this page: Hyprfeed's "electric editorial", Inter everywhere, true neutral
-greys,
-and one accent color spent sparingly, in `static/css/app.css`. The **public
+greys and one accent color spent sparingly, from the Hyprlab UI kit (see
+[The UI kit](#the-ui-kit)). The **public
 site** belongs to whoever runs it: `static/site/site.css` draws it from
 tokens the owner sets in Design (see [The public site](#the-public-site)).
 
@@ -25,58 +25,27 @@ tokens the owner sets in Design (see [The public site](#the-public-site)).
 - **Self-contained.** Inter is embedded, icons are inline SVG, and nothing is
   loaded from a CDN. Turnstile, when enabled, is the only third-party request.
 
-## Tokens
+## The UI kit
 
-Set on `:root` and per theme on `html[data-theme="light"|"dark"]`.
+The admin's look is the Hyprlab UI kit, shared by every Hyprlab app: the
+tokens and both themes, the type, the controls, the shell and sidebar, the
+dialogs and toasts, the settings window, and the sign-in, setup and error
+pages. It lives in `static/ui/` and `templates/ui/`, copied from Hyprapp
+(hyprlab/hyprapp) by `tools/ui-kit.py sync` there, and is never edited here:
+`tests/test_ui_kit.py` fails when a copy no longer matches `kit.json`. Its
+reference, with every token and component, is Hyprapp's `docs/DESIGN.md`,
+"The UI kit".
 
-| Token | Use |
-| --- | --- |
-| `--accent`, `--accent-ink`, `--accent-glow` | The brand color, text on it, and its glow. The only brand values in the file. |
-| `--bg`, `--panel`, `--surface`, `--field` | The four surface levels |
-| `--ink`, `--muted`, `--faint` | Text: primary, secondary, tertiary. Each reads at 4.5:1 or better (WCAG AA) on every surface in both themes; a new shade must too |
-| `--line`, `--line-strong` | Rules and borders |
-| `--wash` | The accent at low opacity: the focus ring around a field |
-| `--tint` | The fill under a hovered or chosen control, chip or card: neutral, black at low opacity in the light theme and white in the dark |
-| `--selected`, `--hover` | The chosen row (sidebar, settings, the editor's lists) and a row under the pointer: a neutral grey a step darker than the panel in the light theme and a step lighter in the dark |
-| `--scrim` | Behind dialogs and the mobile sidebar |
-| `--danger` | Destructive actions and errors; lighter in the dark theme, so it reads at 4.5:1 there as well |
-| `--radius`, `--radius-sm` | 14px for cards and panels, 10px for controls |
-| `--shadow-1`, `--shadow-2` | Resting and raised |
-| `--sidebar-w`, `--topbar-h` | Shell dimensions |
+`base.html` links the kit's stylesheets first and `static/css/app.css` after
+them. Every kit rule is in the `kit` cascade layer, so a rule in `app.css`
+always wins; `app.css` holds only what is the Hub's own (below). The Hub
+still uses its own scripts (`app.js`) and markup for the shell, so the kit's
+scripts and templates are unused here for now.
 
-The light theme's accent is slate (`#373C5F`, white text on it), which reads
-on white where yellow doesn't; the dark theme's is yellow (`#F7DF1E`, near-black
-text on it). To rebrand, change the three accent tokens and `--wash` in both
-themes and replace the icon: `static/img/icon.png`
-(256px), `apple-touch-icon.png` (180px) and `favicon.ico` (16, 32 and 48px), all
-cut from one square picture.
-
-## Type
-
-Inter Variable, 15px body at 1.55. Headings use heavy weights (750 to 850)
-with negative tracking (-0.02em to -0.035em). Labels are 11px, 650 to 700
-weight, uppercase, tracked +0.07em to +0.09em, in `--muted` or `--faint`.
-Long-form text uses `.prose` at 16.5px and 1.72.
-
-## Components
-
-| Class | What it is |
-| --- | --- |
-| `.btn` + `--primary`, `--ghost`, `--danger`, `--block`, `--xs` | Buttons. One primary per view. |
-| `.iconbtn` + `--sm`, `--danger`, `.is-busy` | Square icon buttons; `.is-busy` spins the icon |
-| `.field`, `.field-label`, `.check`, `.hint`, `.form-error` | Form parts |
-| `.seg` | Segmented control over radio inputs |
-| `.theme-picker`, `.theme-chip` | Chip-style radio group |
-| `.chip`, `.chip--muted`, `.count`, `.count--accent`, `.title-chip` | Small labels and counters |
-| `.shell`, `.sidebar`, `.sidebar-head/-scroll/-foot` | The layout. The head and foot stay pinned; only the middle scrolls. |
-| `.navitem`, `.sidebar-label`, `.sidelist`, `.sideitem` | Sidebar rows. `.is-active` adds `--selected` and an inset accent bar. |
-| `.topbar`, `.context-title`, `.topbar-actions` | The sticky, blurred bar over the content |
-| `.modal`, `.modal--wide`, `.modal-head`, `.modal-body` | Dialogs, built on `<dialog>` |
-| `.side-panel`, `.side-panel__head`, `.side-panel__body` | A panel beside the page for editing one thing in it: slides in from the right and narrows the page, so the row being edited (`.is-editing`) stays in view; over the page below 900 px. Put it in the shell's `panel` block. |
-| `.settings`, `.settings-nav`, `.settings-navitem`, `.settings-head`, `.settings-pane` | The settings window: a rail of sections beside the chosen one; on phones a list that slides into each section |
-| `.toast`, `.toast--error`, `.toast-action` | Confirmations under the topbar, with an optional action such as Undo |
-| `.about`, `.about-updates`, `.about-links` | The About section: one left-aligned column of the mark, name, version, license and credit, the update check (admins only), and links to the release notes, the source and the issues |
-| `.auth-card`, `.auth-mark`, `.flash`, `.wizard`, `.wiz-*`, `.error-code` | Sign-in, setup and error pages |
+Every color is the kit's, the accent included: slate in the light theme and
+yellow in the dark. The Hub's identity is its icon: `static/img/icon.png`
+(256px), `apple-touch-icon.png` (180px) and `favicon.ico` (16, 32 and 48px),
+all cut from one square picture.
 
 ## Interface rules
 
@@ -111,6 +80,10 @@ Long-form text uses `.prose` at 16.5px and 1.72.
 
 | Class | What it is |
 | --- | --- |
+| `.side-panel`, `.side-panel__head`, `.side-panel__body` | A panel beside the page for editing one thing in it: slides in from the right and narrows the page, so the row being edited (`.is-editing`) stays in view; over the page below 900 px. Put it in the shell's `panel` block. |
+| `.sheet` | A dialog that rises from the bottom and leaves through the top |
+| `.status-chip`, `.navitem .unpublished`, `.nav-site-off` | The site's state in the sidebar, the pencil on Content while edits wait to be published, and the editors folded away while the site is off |
+| `.prose` | Long-form text, at 16.5px and 1.72 |
 | `.page-body`, `.panel`, `.panel-title`, `.tiles`, `.tile` | A page's column of panels, and the stat tiles on the Overview, Releases and Installs |
 | `.banner--warn` | Something blocking the page's main action, such as a missing signing key |
 | `input.switch` | A checkbox drawn as a switch, for showing and hiding |

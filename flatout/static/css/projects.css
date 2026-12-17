@@ -49,7 +49,6 @@
 .prow__toggle { font-size: 13px; }
 .prow__buttons { display: flex; align-items: center; gap: 4px; }
 .iconbtn.is-spinning svg { animation: spin .9s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
 /* By the room the list has, not the window: the panel may be open beside it. */
 @container (max-width: 640px) {
   .prow { grid-template-columns: 44px minmax(0, 1fr); }

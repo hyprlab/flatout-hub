@@ -164,7 +164,7 @@
         toggle(p, "visible", "Shown"),
         toggle(p, "featured", "Featured"),
         el("div", { class: "prow__buttons" }, [
-          el("button", { class: "btn btn--ghost btn--xs", type: "button", text: "Edit", "data-edit": true, onclick: function () { openEdit(p); } }),
+          el("button", { class: "btn btn--xs", type: "button", text: "Edit", "data-edit": true, onclick: function () { openEdit(p); } }),
           el("button", { class: "iconbtn iconbtn--sm" + (busy ? " is-spinning" : ""), type: "button", disabled: busy,
                          title: "Sync this project", "aria-label": "Sync " + p.name,
                          onclick: function () { syncOne(p); } },
@@ -200,7 +200,7 @@
     list.forEach(function (r) {
       ul.appendChild(el("li", { class: "manage-row" }, [
         el("span", { text: r.name + (r.github_repo ? " · " + r.github_repo : "") }),
-        el("button", { class: "btn btn--ghost btn--xs", type: "button", text: "Bring back", onclick: function () { restore(r.id); } })
+        el("button", { class: "btn btn--xs", type: "button", text: "Bring back", onclick: function () { restore(r.id); } })
       ]));
     });
   }
@@ -425,7 +425,7 @@
       input.addEventListener("change", showThumb);
       showThumb();
       parts = [el("span", { class: "image-row" }, [thumb, input,
-        el("button", { class: "btn btn--ghost btn--xs image-row__choose", type: "button", text: "Choose…",
+        el("button", { class: "btn btn--xs image-row__choose", type: "button", text: "Choose…",
                        onclick: function () { openChooser(p, f, input); } })])];
     }
     var own = followable(input, labelEl, from);
@@ -810,7 +810,7 @@
       list.textContent = "";
       data.repos.forEach(function (r) {
         var added = !!r.project_id;
-        var btn = el("button", { class: "btn btn--ghost btn--xs", type: "button", text: added ? "Added" : "Add", disabled: added });
+        var btn = el("button", { class: "btn btn--xs", type: "button", text: added ? "Added" : "Add", disabled: added });
         btn.addEventListener("click", function () { add({ github_repo: r.full_name }, null, btn); });
         list.appendChild(el("li", { class: "manage-row repo-row" }, [
           el("div", {}, [el("strong", { text: r.name }),

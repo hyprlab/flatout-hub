@@ -551,14 +551,14 @@ function drawImageField(box, url) {
         img.alt = "";
         const rm = document.createElement("button");
         rm.type = "button";
-        rm.className = "btn btn--ghost btn--xs";
+        rm.className = "btn btn--xs";
         rm.textContent = "Remove";
         rm.addEventListener("click", () => saveSetting({[key]: ""}));
         box.append(img, rm);
     } else {
         const add = document.createElement("button");
         add.type = "button";
-        add.className = "btn btn--ghost btn--xs";
+        add.className = "btn btn--xs";
         add.textContent = "Add image";
         const file = document.createElement("input");
         file.type = "file";
@@ -620,7 +620,7 @@ async function loadHistory() {
             if (i > 0) {
                 const b = document.createElement("button");
                 b.type = "button";
-                b.className = "btn btn--ghost btn--xs";
+                b.className = "btn btn--xs";
                 b.textContent = "Restore";
                 b.addEventListener("click", () => confirmThen(`Restore this version?`,
                     `The ${KIND} goes back to how it was on ${when(r.created_at)}. The current version stays in the history.`,

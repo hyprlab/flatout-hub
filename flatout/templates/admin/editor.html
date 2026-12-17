@@ -6,8 +6,8 @@
 {% block bodyextra %} admin--editor{% endblock %}
 {% block actions %}
   <span class="save-state" id="save-state" role="status" aria-live="polite"></span>
-  <button class="btn btn--ghost btn--xs" type="button" data-open="history-modal" title="Published versions">History</button>
-  <button class="btn btn--ghost btn--xs" type="button" id="discard-btn" hidden>Discard changes</button>
+  <button class="btn btn--xs" type="button" data-open="history-modal" title="Published versions">History</button>
+  <button class="btn btn--xs" type="button" id="discard-btn" hidden>Discard changes</button>
   <button class="btn btn--primary btn--xs" type="button" id="publish-btn" disabled>Publish</button>
 {% endblock %}
 {% block content %}
@@ -27,7 +27,7 @@
         <label><input type="radio" name="preview-mode" value="light"><span>Light</span></label>
         <label><input type="radio" name="preview-mode" value="dark"><span>Dark</span></label>
       </div>
-      <a class="btn btn--ghost btn--xs preview-open" id="preview-open" href="{{ url_for('admin.preview') }}" target="_blank" rel="noopener">Open in a tab</a>
+      <a class="btn btn--xs preview-open" id="preview-open" href="{{ url_for('admin.preview') }}" target="_blank" rel="noopener">Open in a tab</a>
     </div>
     <div class="preview-stage" id="preview-stage">
       <iframe class="preview-frame" id="preview" title="Preview of the draft" src="{{ url_for('admin.preview') }}"></iframe>

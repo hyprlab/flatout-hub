@@ -386,7 +386,7 @@
       el("p", { text: message }),
       el("div", { class: "ed-conflict-actions" }, [
         el("button", { type: "button", class: "btn btn--primary btn--xs", text: "Reload theirs", onclick: function () { load(); } }),
-        el("button", { type: "button", class: "btn btn--ghost btn--xs", text: "Keep mine", onclick: function () {
+        el("button", { type: "button", class: "btn btn--xs", text: "Keep mine", onclick: function () {
           E.base = null;
           bar.remove();
           save();
@@ -1100,7 +1100,7 @@
 
     wrap.appendChild(el("div", { class: "ed-label ed-label--row" }, [
       el("span", { text: "Homepage sections" }),
-      el("button", { type: "button", class: "btn btn--ghost btn--xs", onclick: openAddSection }, [svg(ICON.plus), "Add"])
+      el("button", { type: "button", class: "btn btn--xs", onclick: openAddSection }, [svg(ICON.plus), "Add"])
     ]));
     var list = el("ol", { class: "ed-sections", "aria-label": "Sections, in page order" });
     E.doc.sections.forEach(function (sec, i) {
@@ -1296,7 +1296,7 @@
     var wrap = el("div", { class: "ed-list" });
     wrap.appendChild(el("div", { class: "ed-label ed-label--row" }, [
       el("span", { text: "Pages" }),
-      el("button", { type: "button", class: "btn btn--ghost btn--xs", onclick: addPage }, [svg(ICON.plus), "Add"])
+      el("button", { type: "button", class: "btn btn--xs", onclick: addPage }, [svg(ICON.plus), "Add"])
     ]));
     if (!E.doc.pages.length) wrap.appendChild(el("p", { class: "hint", text: "No pages yet. A page has its own address, such as /privacy, and can be linked from the header or the footer." }));
     E.doc.pages.forEach(function (page) {
@@ -1329,7 +1329,7 @@
     }));
     wrap.appendChild(el("div", { class: "ed-label ed-label--row" }, [
       el("span", { text: "Guides" }),
-      el("button", { type: "button", class: "btn btn--ghost btn--xs", onclick: addGuide }, [svg(ICON.plus), "Add"])
+      el("button", { type: "button", class: "btn btn--xs", onclick: addGuide }, [svg(ICON.plus), "Add"])
     ]));
     if (!d.guides.length) wrap.appendChild(el("p", { class: "hint", text: "No guides yet. Each guide has its own address under /docs, and the sidebar lists them by category." }));
     d.guides.forEach(function (g, i) {
@@ -1646,10 +1646,10 @@
       box.appendChild(thumb);
       box.appendChild(el("div", { class: "ed-image-side" }, [
         el("div", { class: "ed-image-actions" }, [
-          el("button", { type: "button", class: "btn btn--ghost btn--xs", text: v ? "Replace…" : "Choose…", onclick: function () {
+          el("button", { type: "button", class: "btn btn--xs", text: v ? "Replace…" : "Choose…", onclick: function () {
             openPicker("image", function (item) { set(item.url); draw(item.url); });
           } }),
-          v ? el("button", { type: "button", class: "btn btn--ghost btn--xs", text: "Remove", onclick: function () { set(""); draw(""); } }) : null
+          v ? el("button", { type: "button", class: "btn btn--xs", text: "Remove", onclick: function () { set(""); draw(""); } }) : null
         ]),
         url
       ]));
@@ -1959,7 +1959,7 @@
         box.appendChild(card);
       });
       var full = f.max && items.length >= f.max;
-      box.appendChild(el("button", { type: "button", class: "btn btn--ghost btn--xs ed-add", disabled: full, onclick: function () {
+      box.appendChild(el("button", { type: "button", class: "btn btn--xs ed-add", disabled: full, onclick: function () {
         // items is that same list, already one longer: open the new last one.
         var list = getAt(E.doc, path);
         list.push(defaultFor(f.item));
@@ -2043,7 +2043,7 @@
             el("span", { class: "manage-title", text: when(r.published_at) + (i === 0 ? " · live now" : "") }),
             el("span", { class: "manage-sub", text: "By " + (r.published_by || "someone") + (r.note ? " · " + r.note : "") })
           ]),
-          el("button", { type: "button", class: "btn btn--ghost btn--xs", text: "Restore", onclick: function () {
+          el("button", { type: "button", class: "btn btn--xs", text: "Restore", onclick: function () {
             call("POST", "/api/v1/site/revisions/" + r.id + "/restore", {}).then(function (d) {
               E.doc = d.document;
               E.base = d.updated.updated_at;

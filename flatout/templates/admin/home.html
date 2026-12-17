@@ -27,8 +27,8 @@
       {%- endif %}
       <div class="tile-actions">
         <a class="btn btn--primary btn--xs" href="{{ url_for('admin.site') }}">Edit the site</a>
-        <a class="btn btn--ghost btn--xs" href="{{ url_for('public.home') }}" target="_blank" rel="noopener">View it</a>
-        <button class="btn btn--ghost btn--xs" type="button" data-open="site-status-modal">Status</button>
+        <a class="btn btn--xs" href="{{ url_for('public.home') }}" target="_blank" rel="noopener">View it</a>
+        <button class="btn btn--xs" type="button" data-open="site-status-modal">Status</button>
       </div>
     </section>
     <section class="panel tile">
@@ -36,7 +36,7 @@
       {%- set shown = projects|selectattr('visible')|list %}
       <p class="tile-big">{{ shown|length }} shown</p>
       <p class="hint">{{ shown|selectattr('featured')|list|length }} featured{% if projects|length > shown|length %}, {{ projects|length - shown|length }} hidden{% endif %}.</p>
-      <div class="tile-actions"><a class="btn btn--ghost btn--xs" href="{{ url_for('admin.projects_page') }}">Projects</a></div>
+      <div class="tile-actions"><a class="btn btn--xs" href="{{ url_for('admin.projects_page') }}">Projects</a></div>
     </section>
     <section class="panel tile">
       <p class="tile-label">Last sync</p>
@@ -47,7 +47,7 @@
       <p class="tile-big">Not yet</p>
       <p class="hint">The Hub checks GitHub and each project's site on a schedule, and at once on a webhook.</p>
       {%- endif %}
-      <div class="tile-actions"><button class="btn btn--ghost btn--xs" type="button" data-sync-all
+      <div class="tile-actions"><button class="btn btn--xs" type="button" data-sync-all
         {%- if last_sync and last_sync.status in ('queued', 'running') %} data-job="{{ last_sync.id }}"{% endif %}><span class="btn-label">Sync now</span><span class="btn-busy" hidden>Syncing…</span></button></div>
     </section>
     {%- set errors = projects|selectattr('sync_error')|list %}

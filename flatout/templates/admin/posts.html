@@ -1,7 +1,7 @@
 {% extends "admin/shell.html" %}
 {% block styles %}<link rel="stylesheet" href="{{ static_url('css/posts.css') }}">{% endblock %}
 {% block actions %}
-<button class="btn btn--ghost btn--xs" type="button" data-open="import-modal">Import from Ghost</button>
+<button class="btn btn--xs" type="button" data-open="import-modal">Import from Ghost</button>
 <a class="btn btn--primary btn--xs" id="new-post" href="{{ url_for('admin.post_new') }}">New post</a>
 {% endblock %}
 {% block content %}
@@ -25,7 +25,7 @@
       </div>
     </div>
     <ul class="post-rows" id="post-rows"><li class="hint">Loading…</li></ul>
-    <div class="posts-more" id="posts-more" hidden><button class="btn btn--ghost btn--xs" type="button" id="load-more">Show more</button></div>
+    <div class="posts-more" id="posts-more" hidden><button class="btn btn--xs" type="button" id="load-more">Show more</button></div>
   </section>
 </div>
 

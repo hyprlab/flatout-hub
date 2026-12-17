@@ -20,7 +20,7 @@
     </div>
     <div class="pe-bar__right">
       <button class="pe-link" type="button" id="pe-unpublish" hidden>Unpublish</button>
-      <button class="btn btn--ghost btn--xs" type="button" id="pe-preview">Preview</button>
+      <button class="btn btn--xs" type="button" id="pe-preview">Preview</button>
       <button class="btn btn--primary btn--xs" type="button" id="pe-publish"><span class="btn-label">Publish</span><span class="btn-busy" hidden>Saving…</span></button>
       <button class="iconbtn" type="button" id="pe-settings-toggle" aria-label="{{ kind|title }} settings" aria-expanded="false" aria-controls="pe-settings">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M14.5 4.5v15"/></svg>
@@ -85,7 +85,7 @@
             <button type="button" data-open-pane="facebook">Facebook card</button>
           </nav>
           <div class="pe-danger">
-            <button class="btn btn--ghost btn--xs" type="button" id="ps-duplicate">Duplicate {{ kind }}</button>
+            <button class="btn btn--xs" type="button" id="ps-duplicate">Duplicate {{ kind }}</button>
             <button class="btn btn--danger btn--xs" type="button" id="ps-delete">Delete {{ kind }}</button>
           </div>
         </div>
@@ -164,14 +164,14 @@
       <p class="pe-publish__lede" id="pub-summary"></p>
       <div class="row-actions">
         <button class="btn btn--primary" type="button" id="pub-go"><span class="btn-label">Publish</span><span class="btn-busy" hidden>Publishing…</span></button>
-        <button class="btn btn--ghost" type="button" id="pub-back">Back to settings</button>
+        <button class="btn" type="button" id="pub-back">Back to settings</button>
       </div>
     </div>
     <div class="pe-publish__step" data-step="done" hidden>
       <p class="pe-publish__lede" id="pub-done"></p>
       <div class="row-actions">
         <a class="btn btn--primary" id="pub-view" href="#" target="_blank" rel="noopener">View {{ kind }}</a>
-        <button class="btn btn--ghost" type="button" data-close>Back to editor</button>
+        <button class="btn" type="button" data-close>Back to editor</button>
       </div>
     </div>
   </div>
@@ -181,7 +181,7 @@
   <div class="modal-head"><h3 id="confirm-title"></h3></div>
   <div class="modal-body"><p id="confirm-text"></p>
     <div class="row-actions"><button class="btn btn--danger" type="button" id="confirm-yes"></button>
-      <button class="btn btn--ghost" type="button" data-close>Cancel</button></div></div>
+      <button class="btn" type="button" data-close>Cancel</button></div></div>
 </dialog>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 {% endblock %}

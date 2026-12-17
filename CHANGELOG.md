@@ -6,6 +6,9 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ## Unreleased
 
+### Changed
+- The admin's look now comes from the Hyprlab UI kit, shared with the other Hyprlab apps: field labels in sentence case, 38px fields with 14px text, the kit's segmented controls and dropdown arrows, and a sign-in page without a card around it. The public site is unchanged
+
 ## [1.6.3] — 2026-12-15
 
 ### Changed

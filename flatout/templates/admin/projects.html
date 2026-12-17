@@ -1,7 +1,7 @@
 {% extends "admin/shell.html" %}
 {% block styles %}<link rel="stylesheet" href="{{ static_url('css/projects.css') }}">{% endblock %}
 {% block actions %}
-<button class="btn btn--ghost btn--xs" type="button" data-sync-all><span class="btn-label">Sync now</span><span class="btn-busy" hidden>Syncing…</span></button>
+<button class="btn btn--xs" type="button" data-sync-all><span class="btn-label">Sync now</span><span class="btn-busy" hidden>Syncing…</span></button>
 <button class="btn btn--primary btn--xs" type="button" data-open="add-modal">Add a project</button>
 {% endblock %}
 {% block content %}
@@ -121,7 +121,7 @@
         <span id="ed-save-state">Unsaved changes</span>
         <p class="form-error" id="edit-error" hidden></p>
       </div>
-      <button class="btn btn--ghost btn--xs" type="button" id="ed-discard">Discard</button>
+      <button class="btn btn--xs" type="button" id="ed-discard">Discard</button>
       <button class="btn btn--primary btn--xs" type="submit" id="ed-save"><span class="btn-label">Save</span><span class="btn-busy" hidden>Saving…</span></button>
     </div>
   </form>
@@ -160,7 +160,7 @@
   <div class="modal-body">
     <div class="chooser-tools">
       <label class="field"><input id="chooser-filter" type="search" placeholder="Filter by file name or folder" spellcheck="false" aria-label="Filter by file name or folder"></label>
-      <label class="btn btn--ghost btn--xs chooser-upload"><input id="chooser-file" type="file" accept="image/*" hidden>
+      <label class="btn btn--xs chooser-upload"><input id="chooser-file" type="file" accept="image/*" hidden>
         <span class="btn-label">Upload one</span><span class="btn-busy" hidden>Uploading…</span></label>
     </div>
     <div id="chooser-body" class="chooser-body"></div>

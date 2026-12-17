@@ -98,9 +98,9 @@
 
       <p class="setting-label setting-label--spaced">Accounts</p>
       <form class="adduser" id="admin-adduser">
-        <input type="text" id="au-name" placeholder="Name" aria-label="Name" autocomplete="off" maxlength="120">
-        <input type="email" id="au-email" placeholder="user@example.com" aria-label="Email address" autocomplete="off" spellcheck="false" maxlength="80" required>
-        <input type="password" id="au-password" placeholder="Temporary password" aria-label="Temporary password" autocomplete="new-password" minlength="8" required>
+        <input class="input" type="text" id="au-name" placeholder="Name" aria-label="Name" autocomplete="off" maxlength="120">
+        <input class="input" type="email" id="au-email" placeholder="user@example.com" aria-label="Email address" autocomplete="off" spellcheck="false" maxlength="80" required>
+        <input class="input" type="password" id="au-password" placeholder="Temporary password" aria-label="Temporary password" autocomplete="new-password" minlength="8" required>
         <span class="adduser-actions">
           <label class="check"><input type="checkbox" id="au-admin"><span>Admin</span></label>
           <button class="btn btn--primary" type="submit">Add user</button>
@@ -174,7 +174,7 @@
             <span class="btn-label">{{ 'Verify and save the keys' if turnstile.on else 'Verify and turn on' }}</span>
             <span class="btn-busy" hidden>Checking…</span>
           </button>
-          <button class="btn btn--ghost" type="button" id="ts-off" {% if not turnstile.on %}hidden{% endif %}>Turn off</button>
+          <button class="btn" type="button" id="ts-off" {% if not turnstile.on %}hidden{% endif %}>Turn off</button>
         </div>
       </form>
 
@@ -237,7 +237,7 @@
         {% if releases_url and current_user.is_admin %}
         <div class="about-updates">
           <div class="about-row">
-            <button class="btn btn--ghost" type="button" id="update-check" data-app="{{ app_name }}">
+            <button class="btn" type="button" id="update-check" data-app="{{ app_name }}">
               <span class="btn-label">Check for updates</span>
               <span class="btn-busy" hidden>Checking…</span>
             </button>
@@ -249,9 +249,9 @@
 
         {% if source_url %}
         <div class="about-row about-links">
-          {% if releases_url %}<a class="btn btn--ghost" href="{{ releases_url }}" target="_blank" rel="noopener">What's new in {{ app_version }}</a>{% endif %}
-          <a class="btn btn--ghost" href="{{ source_url }}" target="_blank" rel="noopener">Source code</a>
-          {% if issues_url %}<a class="btn btn--ghost" href="{{ issues_url }}" target="_blank" rel="noopener">Report an issue</a>{% endif %}
+          {% if releases_url %}<a class="btn" href="{{ releases_url }}" target="_blank" rel="noopener">What's new in {{ app_version }}</a>{% endif %}
+          <a class="btn" href="{{ source_url }}" target="_blank" rel="noopener">Source code</a>
+          {% if issues_url %}<a class="btn" href="{{ issues_url }}" target="_blank" rel="noopener">Report an issue</a>{% endif %}
         </div>
         {% endif %}
       </div>
