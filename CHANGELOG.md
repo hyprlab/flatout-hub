@@ -6,6 +6,8 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ## Unreleased
 
+## [1.7.2] — 2026-12-23
+
 ### Fixed
 - Flatout Hub and another app at the same address on a different port no longer sign each other out. Everyone signs in once more after this update
 
