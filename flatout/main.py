@@ -6,7 +6,7 @@ behind the session CSRF check in the app factory. Failures return
 client shows it as a toast or an inline form error. The admin pages
 themselves are in admin.py, the public site in public.py, the API in api.py.
 """
-from flask import Blueprint, abort, jsonify, request, session
+from flask import Blueprint, abort, current_app, jsonify, request, session
 from flask_login import current_user, login_required, login_user
 from sqlalchemy import func
 
@@ -70,7 +70,7 @@ def change_password():
     # Every other session of this account ends with the old password; this
     # one carries on under the new one.
     csrf = session.get("_csrf")
-    login_user(user, remember=bool(request.cookies.get("remember_token")))
+    login_user(user, remember=bool(request.cookies.get(current_app.config["REMEMBER_COOKIE_NAME"])))
     if csrf:
         session["_csrf"] = csrf
     return jsonify(ok=True)
