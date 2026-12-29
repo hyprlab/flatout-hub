@@ -202,3 +202,9 @@ def test_a_database_the_app_cant_chmod_still_starts(app, monkeypatch, caplog):
 def test_a_client_that_accepts_anything_is_sent_to_sign_in(app, admin):
     resp = app.test_client().get("/admin", headers={"Accept": "*/*"})
     assert resp.status_code == 302 and "/login" in resp.headers["Location"]
+
+
+def test_sign_out_asks_first(client, admin):
+    html = client.get("/admin").get_data(as_text=True)
+    assert 'popovertarget="sign-out-ask"' in html and "Sign out of Flatout Hub?" in html
+    assert "ui/js/popover.js" in html  # what places the question over the account card

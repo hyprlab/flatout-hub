@@ -6,6 +6,9 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ## Unreleased
 
+### Changed
+- Sign out asks first, just above your name in the sidebar
+
 ## [1.8.0] — 2026-12-28
 
 ### Added
