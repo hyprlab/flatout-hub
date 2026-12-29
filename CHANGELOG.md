@@ -6,6 +6,8 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ## Unreleased
 
+## [1.8.0] — 2026-12-28
+
 ### Added
 - A project can show the version and releases of one branch of its repository: choose it under Projects > Edit > Version and releases from. Without a choice the newest release of any branch is still shown
 
