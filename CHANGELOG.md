@@ -6,6 +6,9 @@ All notable changes to Flatout Hub are documented here. The format follows
 
 ## Unreleased
 
+### Changed
+- The interface kit shared by the Hyprlab apps is updated. Nothing in Flatout Hub looks or works differently
+
 ## [1.8.1] — 2026-12-29
 
 ### Changed
