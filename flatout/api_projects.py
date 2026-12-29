@@ -62,8 +62,8 @@ def project_get(project_id):
 def _apply(p: Project, data: dict) -> None:
     """Check every change first, then make them all: a request with one bad
     field changes nothing."""
-    unknown = set(data) - {"slug", "visible", "featured", "github_repo", "site_url", "link_to", "link_url",
-                           "overrides"}
+    unknown = set(data) - {"slug", "visible", "featured", "github_repo", "release_branch", "site_url", "link_to",
+                           "link_url", "overrides"}
     if unknown:
         raise ApiError(400, f"Not a project field: {', '.join(sorted(unknown))}.")
     errors = []
@@ -78,6 +78,9 @@ def _apply(p: Project, data: dict) -> None:
     repo = repo if repo == projects.NONE else github.repo_from_url(repo) or repo
     if repo and repo != projects.NONE and not github.REPO_RE.match(repo):
         errors.append({"path": "$.github_repo", "message": "owner/name, or the repository's github.com address"})
+    branch = str(data.get("release_branch", p.release_branch) or "").strip()
+    if branch and not github.BRANCH_RE.match(branch):
+        errors.append({"path": "$.release_branch", "message": "a branch of the repository, or empty for every branch"})
     url = str(data.get("site_url", p.flatout_url) or "").strip().rstrip("/")
     if url and url != projects.NONE and not re.match(r"^https?://[^\s/]+(/\S*)?$", url):
         errors.append({"path": "$.site_url", "message": "an address starting with https://"})
@@ -102,7 +105,11 @@ def _apply(p: Project, data: dict) -> None:
     for key in ("visible", "featured"):
         if key in data:
             setattr(p, key, data[key])
+    before = projects.github_repo(p).lower()
     p.github_repo, p.flatout_url, p.link_to, p.link_url = repo, url, link_to, link_url
+    if "release_branch" not in data and projects.github_repo(p).lower() != before:
+        branch = ""      # another repository, whose branches are its own
+    p.release_branch = branch
     p.overrides = json.dumps(overrides)
 
 
@@ -132,10 +139,10 @@ def projects_create():
 @needs("projects")
 def project_update(project_id):
     p = _get(project_id)
-    before = (p.github_repo, p.flatout_url)
+    before = (p.github_repo, p.flatout_url, p.release_branch)
     _apply(p, body())
     db.session.commit()
-    if (p.github_repo, p.flatout_url) != before:
+    if (p.github_repo, p.flatout_url, p.release_branch) != before:
         _queue(p.id)
     return jsonify(project=_project_json(p))
 
@@ -180,6 +187,24 @@ def projects_order():
 @needs("projects")
 def project_sync(project_id):
     return jsonify(job=_job_json(_queue(_get(project_id).id))), 202
+
+
+@bp.route("/projects/<int:project_id>/branches")
+@needs("read")
+def project_branches(project_id):
+    """The branches of a project's repository, its default one first, to
+    choose where its version and releases come from (release_branch)."""
+    p = _get(project_id)
+    repo = projects.github_repo(p)
+    if not repo:
+        return jsonify(repo="", branches=[])
+    try:
+        names = github.branches(repo)
+    except fetch.FetchError as err:
+        raise ApiError(502, "GitHub's rate limit was reached; a token raises it." if err.status in (403, 429)
+                       else f"The repository's branches couldn't be listed: {err}")
+    default = projects.loads(p.synced).get("github", {}).get("default_branch")
+    return jsonify(repo=repo, branches=sorted(names, key=lambda n: (n != default, n.lower())))
 
 
 IMAGE_FIELDS = ("icon", "screenshot", "screenshot_dark", "gallery")

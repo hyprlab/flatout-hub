@@ -346,19 +346,17 @@ def _migrate(app: Flask) -> None:
     the database unreadable to the previous version is a MAJOR release
     (docs/RELEASING.md).
     """
-    from sqlalchemy import inspect, text  # noqa: F401 (text is for the steps to come)
+    from sqlalchemy import inspect, text
 
     inspector = inspect(db.engine)
 
     def columns(table: str) -> set[str]:
         return {c["name"] for c in inspector.get_columns(table)}
 
-    # The shape every step takes, kept as the pattern for the first real one:
-    #
-    # if "new_column" not in columns("users"):
-    #     db.session.execute(text("ALTER TABLE users ADD COLUMN new_column ..."))
-    #     db.session.commit()
-    #     app.logger.info("migrated: added users.new_column")
+    if "release_branch" not in columns("projects"):
+        db.session.execute(text("ALTER TABLE projects ADD COLUMN release_branch VARCHAR(200) NOT NULL DEFAULT ''"))
+        db.session.commit()
+        app.logger.info("migrated: added projects.release_branch")
 
 
 def _start_worker(app: Flask) -> None:

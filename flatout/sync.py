@@ -49,11 +49,12 @@ def sync_project(p: Project, lines: list) -> None:
     they need, with no transaction open, so requests can write meanwhile."""
     pid = p.id
     snap = SimpleNamespace(github_repo=p.github_repo, flatout_url=p.flatout_url, synced=p.synced)
+    branch = p.release_branch
     synced, etags, errors = projects.loads(p.synced), projects.loads(p.etags), []
     end_worker_transaction()
     repo = projects.github_repo(snap, synced.get("site", {}))
     if repo:
-        _github_part(repo, synced, etags, errors)
+        _github_part(repo, synced, etags, errors, branch)
     site = projects.site_url(snap, synced.get("github", {}))
     if site:
         _site_part(site, synced, etags, errors)
@@ -61,7 +62,7 @@ def sync_project(p: Project, lines: list) -> None:
         synced.pop("site", None)
     newly_known = projects.github_repo(snap, synced.get("site", {}))
     if newly_known and newly_known != repo:
-        _github_part(newly_known, synced, etags, errors)
+        _github_part(newly_known, synced, etags, errors, branch)
     p = db.session.get(Project, pid)
     if p is None:
         return
@@ -72,11 +73,11 @@ def sync_project(p: Project, lines: list) -> None:
     lines.append(f"{name}: " + ("; ".join(errors) if errors else "up to date"))
 
 
-def _github_part(repo: str, synced: dict, etags: dict, errors: list) -> None:
+def _github_part(repo: str, synced: dict, etags: dict, errors: list, branch: str = "") -> None:
     if (synced.get("readme") or {}).get("format") != github.README_FORMAT:
         etags.pop(f"{github.API}/repos/{repo}/readme", None)      # fetch it again in the new shape
     steps = (("github", lambda: github.repo(repo, etags)),
-             ("releases", lambda: github.releases(repo, etags)),
+             ("releases", lambda: _releases(repo, branch, synced, etags)),
              ("readme", lambda: github.readme(repo, synced.get("github", {}).get("default_branch", "main"), etags)))
     for key, step in steps:
         try:
@@ -95,6 +96,29 @@ def _github_part(repo: str, synced: dict, etags: dict, errors: list) -> None:
             else:
                 errors.append(str(err))
     _tree_icon_part(repo, synced, etags, errors)
+
+
+def _releases(repo: str, branch: str, synced: dict, etags: dict) -> list[dict]:
+    """The repository's releases, or only those on one branch. Which are on
+    it can change with any push (a merge brings in another branch's), so
+    after one the list is read again even if it is the same."""
+    seen, url = synced.get("releases_of") or {}, github.releases_url(repo, branch)
+    of = {"repo": repo, "branch": branch}
+    same = all(seen.get(k, "") == v for k, v in of.items())
+    if branch:
+        of["pushed_at"] = synced.get("github", {}).get("pushed_at", "")
+    if not same or seen.get("pushed_at", "") != of.get("pushed_at", ""):
+        etags.pop(url, None)
+    try:
+        if branch:
+            found, of["ids"] = github.branch_releases(repo, branch, seen.get("ids", []) if same else [], etags)
+        else:
+            found = github.releases(repo, etags)
+    except fetch.FetchError:
+        etags.pop(url, None)      # the list came but not what is on the branch: ask for both next time
+        raise
+    synced["releases_of"] = of
+    return found
 
 
 def _tree_icon_part(repo: str, synced: dict, etags: dict, errors: list) -> None:

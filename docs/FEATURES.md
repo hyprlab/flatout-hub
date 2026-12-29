@@ -24,6 +24,8 @@ version, and [DOCUMENTATION.md](DOCUMENTATION.md) covers setting things up.
 - Changes show within seconds. GitHub webhooks and Flatout sites tell the Hub
   when something changed. With a token the Hub adds its webhook to each
   repository itself. A sync also runs on a schedule and on demand.
+- A version from the branch you choose. For a repository that releases from
+  more than one branch, a project can show the version and releases of one.
 - Anything by hand: every value a project shows can be set in the admin and
   handed back to its sources later.
 

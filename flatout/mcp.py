@@ -148,9 +148,11 @@ TOOLS = {
                        "(Markdown), icon, color, color_dark, screenshot, screenshot_dark, and gallery: a list of "
                        "up to six picture addresses, shown under the screenshot ([] shows none). An override of \"\" leaves "
                        "the field empty (color_dark \"\" uses color in both modes); null hands it back to the project's sources. site_url or github_repo "
-                       "\"none\" turns off what a source names; \"\" follows the sources.",
-                       _obj({"id": I, "slug": S, "visible": B, "featured": B, "github_repo": S, "site_url": S,
-                             "link_to": {"type": "string", "enum": ["page", "site", "github", "custom"]},
+                       "\"none\" turns off what a source names; \"\" follows the sources. release_branch "
+                       "takes the version and releases only from that branch of the repository (see "
+                       "list_project_branches); \"\" is every branch.",
+                       _obj({"id": I, "slug": S, "visible": B, "featured": B, "github_repo": S, "release_branch": S,
+                             "site_url": S, "link_to": {"type": "string", "enum": ["page", "site", "github", "custom"]},
                              "link_url": S, "overrides": {"type": "object"}}, ["id"]),
                        "PATCH", "/projects/{id}", "*", False, False),
     "remove_project": ("Take a project off the Hub. It is kept as removed, so the automatic import leaves it be.",
@@ -163,6 +165,9 @@ TOOLS = {
                       "blog feeds. Runs as a job; see get_job.", _obj({}), "POST", "/sync", "*", False, False),
     "sync_project": ("Ask one project's repository and site for changes.", _obj({"id": I}, ["id"]),
                      "POST", "/projects/{id}/sync", "*", False, False),
+    "list_project_branches": ("The branches of a project's repository, its default one first, for update_project's "
+                              "release_branch.", _obj({"id": I}, ["id"]), "GET", "/projects/{id}/branches", None,
+                              True, False),
     "list_project_images": ("Pictures to set as a project's icon or screenshots (for: icon, screenshot, "
                             "screenshot_dark or gallery): what its sources offer, the pictures in its repository "
                             "likeliest first, then every other one. Set one with update_project, "

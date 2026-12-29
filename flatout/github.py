@@ -26,6 +26,8 @@ _NAME = r"(?!\.\.?(?:$|[/?#]|\.git))[A-Za-z0-9_.-]+"
 REPO_RE = re.compile(rf"^{_OWNER}/{_NAME}$")
 URL_RE = re.compile(rf"^https?://(?:www\.)?github\.com/({_OWNER})/({_NAME}?)(?:\.git)?(?:[/?#].*)?$")
 RELEASES_KEPT = 6
+# A branch's name also ends up in API paths: git's own rules, near enough.
+BRANCH_RE = re.compile(r"^(?![-/.])(?!.*(?:\.\.|//|/\.|@\{))[^\s\x00-\x1f\x7f~^:?*\[\\]{1,200}(?<![/.])$")
 
 
 def account() -> str:
@@ -96,18 +98,55 @@ def repo(full_name: str, etags: dict) -> dict:
     return repo_info(_json(f"{API}/repos/{full_name}", etags))
 
 
+def releases_url(full_name: str, branch: str = "") -> str:
+    # With a branch, look further back: another branch may have the newest ones.
+    return f"{API}/repos/{full_name}/releases?per_page={RELEASES_KEPT * (5 if branch else 2)}"
+
+
 def releases(full_name: str, etags: dict) -> list[dict]:
     """The newest published releases, drafts left out."""
-    found = _json(f"{API}/repos/{full_name}/releases?per_page={RELEASES_KEPT * 2}", etags)
-    out = []
-    for r in found:
-        if r.get("draft"):
-            continue
-        out.append({"version": (r.get("tag_name") or "").lstrip("v") or r.get("name", ""),
-                    "name": r.get("name") or "", "channel": "beta" if r.get("prerelease") else "stable",
-                    "published_at": r.get("published_at") or "", "url": r.get("html_url", ""),
-                    "notes_md": (r.get("body") or "")[:20000]})
-    return out[:RELEASES_KEPT]
+    found = _json(releases_url(full_name), etags)
+    return [_release(r) for r in found if not r.get("draft")][:RELEASES_KEPT]
+
+
+def branch_releases(full_name: str, branch: str, known: list[int], etags: dict) -> tuple[list[dict], list[int]]:
+    """The newest published releases whose tag is on ``branch``, and their
+    ids. ``known`` are the ids an earlier sync found there, which aren't
+    asked about again: each question is a request.
+
+    A release's own target_commitish can't tell: for a tag that was there
+    first, GitHub fills in the default branch whichever one it is on."""
+    out, ids = [], []
+    for r in _json(releases_url(full_name, branch), etags):
+        if len(out) == RELEASES_KEPT:
+            break
+        if not r.get("draft") and (r["id"] in known or _on_branch(full_name, branch, r["tag_name"])):
+            out.append(_release(r))
+            ids.append(r["id"])
+    return out, ids
+
+
+def _on_branch(full_name: str, branch: str, tag: str) -> bool:
+    # The second page leaves out the changed files, which can be megabytes.
+    url = f"{API}/repos/{full_name}/compare/{quote(branch)}...{quote(tag)}?per_page=1&page=2"
+    try:
+        return _json(url).get("status") in ("behind", "identical")
+    except fetch.FetchError as err:
+        if err.status == 404:
+            raise fetch.FetchError(f"{full_name} has no branch {branch}, or no tag {tag}", 404)
+        raise
+
+
+def _release(r: dict) -> dict:
+    return {"version": (r.get("tag_name") or "").lstrip("v") or r.get("name", ""),
+            "name": r.get("name") or "", "channel": "beta" if r.get("prerelease") else "stable",
+            "published_at": r.get("published_at") or "", "url": r.get("html_url", ""),
+            "notes_md": (r.get("body") or "")[:20000]}
+
+
+def branches(full_name: str) -> list[str]:
+    """The repository's branches, a hundred at most."""
+    return [b["name"] for b in _json(f"{API}/repos/{full_name}/branches?per_page=100")]
 
 
 # Raised when what readme() stores changes, so the next sync fetches every

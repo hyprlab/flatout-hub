@@ -197,10 +197,13 @@ def view(p: Project, sources_only: bool = False) -> dict:
     # An empty dark color set by hand: one color in both modes.
     color_dark = color if o.get("color_dark") == "" else \
         _first(o.get("color_dark"), theme.get("dark", {}).get("hero"), color)
-    stable = app.get("stable") or {}
+    # A branch chosen by hand is a choice of GitHub's releases: a Flatout
+    # site doesn't say which branch its own came from.
+    released = {} if p.release_branch and github_repo(p, site) else app
+    stable = released.get("stable") or {}
     gh_releases = synced.get("releases", [])
     gh_stable = next((r for r in gh_releases if r["channel"] == "stable"), {})
-    releases = app.get("recent") or gh_releases
+    releases = released.get("recent") or gh_releases
     source = f"https://github.com/{github_repo(p, site)}" if github_repo(p, site) else ""
     # One source each, so the two never quietly repeat each other: the
     # tagline is the repository's description, the headline the Flatout
@@ -210,6 +213,7 @@ def view(p: Project, sources_only: bool = False) -> dict:
         "id": p.id, "slug": p.slug, "visible": p.visible, "featured": p.featured, "position": p.position,
         "origin": p.origin, "link_to": p.link_to, "link_url": p.link_url,
         "github_repo": github_repo(p, site), "repo_setting": p.github_repo, "site_setting": p.flatout_url,
+        "release_branch": p.release_branch,
         # The repository as GitHub names it now, lower case: the same for two
         # listings of one repository, whatever name each was added under.
         "repo_name": (gh.get("full_name") or github_repo(p, site)).lower(),
@@ -230,7 +234,7 @@ def view(p: Project, sources_only: bool = False) -> dict:
         "app_url": app.get("url", "") if app.get("url", "").startswith(("https://", "http://")) else "",
         "version": _first(stable.get("version"), gh_stable.get("version"), ""),
         "released_at": _first(stable.get("published_at"), gh_stable.get("published_at"), ""),
-        "beta": (app.get("beta") or {}).get("version", ""),
+        "beta": (released.get("beta") or {}).get("version", ""),
         "stars": gh.get("stars", 0), "forks": gh.get("forks", 0), "language": gh.get("language", ""),
         "license": gh.get("license", ""), "topics": gh.get("topics", []), "pushed_at": gh.get("pushed_at", ""),
         "archived": gh.get("archived", False),

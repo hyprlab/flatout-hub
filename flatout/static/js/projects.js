@@ -451,6 +451,7 @@
     document.getElementById("ed-link-url").value = p.link_url || "";
     linkField("ed-repo", p.repo_setting, p.github_repo, p.sources.github_repo || "");
     linkField("ed-site", p.site_setting, p.site_url, p.sources.site_url || "");
+    showBranches(p);
     document.getElementById("ed-view").href = p.page_url;
     var text = document.getElementById("ed-text"), look = document.getElementById("ed-look");
     text.textContent = look.textContent = "";
@@ -472,6 +473,41 @@
     }
     editPanel.querySelector(".side-panel__body").scrollTop = 0;
   }
+  // The branch the version and releases come from: every one, or one of the
+  // repository's. The one in use is there at once; the others are asked for
+  // once per repository, since each answer counts against GitHub's limit.
+  var branchField = document.getElementById("ed-branch-field");
+  var branchSel = document.getElementById("ed-branch");
+  var branchesOf = {};
+  function showBranches(p) {
+    function fill(names) {
+      var value = names ? branchSel.value : p.release_branch;
+      names = names || [];
+      if (p.release_branch && names.indexOf(p.release_branch) === -1) names = [p.release_branch].concat(names);
+      branchSel.textContent = "";
+      branchSel.appendChild(el("option", { value: "", text: "Every branch" }));
+      names.forEach(function (name) { branchSel.appendChild(el("option", { value: name, text: name })); });
+      branchSel.value = value;
+    }
+    showError("ed-branch-error", null);
+    fill(null);
+    syncBranchField();
+    if (!p.github_repo) return;
+    if (branchesOf[p.github_repo]) { fill(branchesOf[p.github_repo]); return; }
+    call("GET", "/api/v1/projects/" + p.id + "/branches").then(function (data) {
+      branchesOf[p.github_repo] = data.branches;
+      if (state.editing === p) fill(data.branches);
+    }, function (err) { if (state.editing === p) showError("ed-branch-error", err); });
+  }
+  // The branches are the saved repository's: with another one typed in, the
+  // choice waits until that is saved.
+  function sameRepo() {
+    var p = state.editing;
+    return !!p && !!p.github_repo && document.getElementById("ed-repo").value.trim() === p.github_repo;
+  }
+  function syncBranchField() { branchField.hidden = !sameRepo(); }
+  editForm.addEventListener("input", syncBranchField);
+
   // One color for both modes, or a second one for dark mode. Off, the dark
   // color is set by hand to empty, which the Hub reads as "the same".
   // Turning it back the way the panel opened restores what it had, so a
@@ -580,7 +616,7 @@
   var saveState = document.getElementById("ed-save-state");
   var editSaved = "";
   function editState() {
-    var values = ["ed-slug", "ed-link", "ed-link-url", "ed-repo", "ed-site"].map(function (id) {
+    var values = ["ed-slug", "ed-link", "ed-link-url", "ed-repo", "ed-branch", "ed-site"].map(function (id) {
       var input = document.getElementById(id);
       return input.value.trim() + (input.dataset.follows === "1" ? "\u0001" : "");
     });
@@ -766,14 +802,16 @@
         : key === "gallery" ? JSON.parse(input.value || "[]")
         : (input.tagName === "TEXTAREA" ? input.value : input.value.trim());
     });
-    call("PATCH", "/api/v1/projects/" + p.id, {
+    var changes = {
       slug: document.getElementById("ed-slug").value.trim(),
       link_to: linkSel.value,
       link_url: document.getElementById("ed-link-url").value.trim(),
       github_repo: linkValue("ed-repo"),
       site_url: linkValue("ed-site"),
       overrides: overrides
-    }).then(function (data) {
+    };
+    if (sameRepo()) changes.release_branch = branchSel.value;
+    call("PATCH", "/api/v1/projects/" + p.id, changes).then(function (data) {
       F.setBusy(btn, false);
       // The panel stays open on what the Hub made of it, and the row beside
       // it shows the change: no toast needed.

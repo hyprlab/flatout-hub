@@ -85,6 +85,18 @@ source; a Flatout site's card names its repository, which the next step of the
 same sync reads. A source that can't be reached keeps what it said last, and
 the project's row says why.
 
+### Releases from one branch
+
+A project's version is its newest stable release on GitHub whichever branch
+it was made from. For a repository that releases from more than one branch,
+choose one in **Edit** under **Version and releases from**: the version, its
+date and the list of releases then come only from releases whose tag is on
+that branch. A branch that has another one merged into it has that one's
+releases too. GitHub's releases are then used even when the project has a
+Flatout site, whose card doesn't name a branch. The README and pictures still
+come from the default branch. In the API the field is `release_branch`, with
+`""` for every branch; `GET /api/v1/projects/{id}/branches` lists them.
+
 ### Flatout sites
 
 The app card and Settings > Flatout Hub need Flatout 2.27.0 or later on the

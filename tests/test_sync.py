@@ -329,3 +329,142 @@ def test_a_readme_in_an_older_shape_is_fetched_again(monkeypatch):
     etags[f"{github.API}/repos/me/a/readme"] = '"def"'
     sync._github_part("me/a", synced, etags, [])
     assert seen["etag"] == '"def"'                                # the new shape is kept with its ETag
+
+
+@pytest.fixture()
+def two_branches(sources, monkeypatch):
+    """me/garage-logbook releasing from main and marathon, as GitHub answers
+    for it. Marathon has main merged into it, so main's tags are on both."""
+    world = {"asked": [], "fail": 0, "on": {"main": ["v6.6.0", "v6.5.0"],
+                                            "marathon": ["v6.6.0-marathon.1", "v6.6.0", "v6.5.0"]}}
+    sources["repos"]["me/garage-logbook"] = dict(GH)
+    releases = [{"id": n, "tag_name": tag, "name": tag, "draft": False, "prerelease": False, "html_url": "",
+                 "target_commitish": "main", "published_at": f"2026-12-2{n}T10:00:00Z", "body": ""}
+                for n, tag in ((8, "v6.6.0-marathon.1"), (7, "v6.6.0"), (6, "v6.5.0"))]
+
+    def answer(url, etags=None, accept=""):
+        if "/releases?" in url:
+            if etags is not None and etags.get(url):
+                raise fetch.Unchanged(url)
+            if etags is not None:
+                etags[url] = '"same"'
+            return releases
+        branch, tag = url.split("/compare/")[1].split("?")[0].split("...")
+        world["asked"].append((branch, tag))
+        if world["fail"]:
+            raise fetch.FetchError("no", world["fail"])
+        if branch not in world["on"]:
+            raise fetch.FetchError("no", 404)
+        return {"status": "behind" if tag in world["on"][branch] else "diverged"}
+    monkeypatch.setattr(github, "_json", answer)
+    monkeypatch.setattr(github, "releases", REAL_RELEASES)
+    return world
+
+
+REAL_RELEASES = github.releases
+
+
+def test_the_version_comes_from_the_chosen_branch(app, client, csrf, admin, sources, two_branches):
+    p = add(client, csrf, github_repo="me/garage-logbook")
+    url = f"/api/v1/projects/{p['id']}"
+
+    def shown():
+        run(app)
+        v = client.get(url).get_json()["project"]
+        return v["version"], [r["version"] for r in v["releases"]], v["sync_error"]
+
+    def choose(branch):
+        resp = client.patch(url, json={"release_branch": branch}, headers=h(csrf))
+        assert resp.status_code == 200 and resp.get_json()["project"]["job"]["status"] == "queued"
+        return shown()
+
+    every = ("6.6.0-marathon.1", ["6.6.0-marathon.1", "6.6.0", "6.5.0"], "")
+    assert shown() == every and not two_branches["asked"]
+    assert choose("main") == ("6.6.0", ["6.6.0", "6.5.0"], "")
+    assert b"<dd>6.6.0</dd>" in client.get("/garage-logbook").data
+    assert choose("marathon") == every
+    assert choose("") == every
+    assert choose("main")[0] == "6.6.0"
+
+    # Nothing pushed: nothing is asked again. After a push only what wasn't
+    # on the branch is, and a merge brings it in.
+    two_branches["asked"].clear()
+    client.post(url + "/sync", headers=h(csrf))
+    assert shown()[0] == "6.6.0" and not two_branches["asked"]
+    two_branches["on"]["main"].append("v6.6.0-marathon.1")
+    sources["repos"]["me/garage-logbook"] = dict(GH, pushed_at="2026-12-28T10:00:00Z")
+    client.post(url + "/sync", headers=h(csrf))
+    assert shown() == every and two_branches["asked"] == [("main", "v6.6.0-marathon.1")]
+
+
+def test_a_branch_that_cant_be_read_keeps_the_last_releases(app, client, csrf, admin, sources, two_branches):
+    p = add(client, csrf, github_repo="me/garage-logbook", release_branch="main")
+    url = f"/api/v1/projects/{p['id']}"
+    run(app)
+
+    def sync():
+        client.post(url + "/sync", headers=h(csrf))
+        run(app)
+        return client.get(url).get_json()["project"]
+
+    client.patch(url, json={"release_branch": "gone"}, headers=h(csrf))
+    v = sync()
+    assert v["version"] == "6.6.0" and "no branch gone" in v["sync_error"]
+    # A failure halfway isn't taken for an answer: the next sync asks again.
+    two_branches["fail"] = 403
+    client.patch(url, json={"release_branch": "marathon"}, headers=h(csrf))
+    v = sync()
+    assert v["version"] == "6.6.0" and "rate limit" in v["sync_error"]
+    two_branches["fail"] = 0
+    v = sync()
+    assert v["version"] == "6.6.0-marathon.1" and not v["sync_error"]
+
+
+def test_a_chosen_branch_wins_over_a_flatout_card(app, client, csrf, admin, sources, two_branches):
+    sources["sites"]["https://garage.example.org"] = CARD
+    p = add(client, csrf, github_repo="me/garage-logbook", site_url="https://garage.example.org")
+    url = f"/api/v1/projects/{p['id']}"
+    run(app)
+    assert client.get(url).get_json()["project"]["version"] == "1.4.0"
+    client.patch(url, json={"release_branch": "main"}, headers=h(csrf))
+    run(app)
+    v = client.get(url).get_json()["project"]
+    assert v["version"] == "6.6.0" and v["name"] == "Garage" and v["release_branch"] == "main"
+    # Another repository has branches of its own.
+    v = client.patch(url, json={"github_repo": "me/other"}, headers=h(csrf)).get_json()["project"]
+    assert v["release_branch"] == ""
+
+
+def test_the_branches_to_choose_from(app, client, csrf, admin, sources, monkeypatch):
+    sources["repos"]["me/garage-logbook"] = GH
+    p = add(client, csrf, github_repo="me/garage-logbook")
+    url = f"/api/v1/projects/{p['id']}"
+    run(app)
+    monkeypatch.setattr(github, "branches", lambda full_name: ["demo", "main", "marathon"])
+    assert client.get(url + "/branches").get_json()["branches"] == ["main", "demo", "marathon"]
+
+    def limited(full_name):
+        raise fetch.FetchError("no", 403)
+    monkeypatch.setattr(github, "branches", limited)
+    resp = client.get(url + "/branches")
+    assert resp.status_code == 502 and "rate limit" in resp.get_json()["error"]
+    for fine in ("main", "stable-1.2", "feature/x", "v2.x"):
+        assert github.BRANCH_RE.match(fine), fine
+    for bad in ("../../user", "a/../b", "/main", "main/", "-x", "a b", "me:main", "a//b", "a/.b", "x" * 201):
+        resp = client.patch(url, json={"release_branch": bad}, headers=h(csrf))
+        assert resp.status_code == 422 and resp.get_json()["errors"][0]["path"] == "$.release_branch", bad
+
+
+def test_an_older_database_gets_the_branch_column(app):
+    from sqlalchemy import inspect, text
+
+    from flatout import _migrate
+    with app.app_context():
+        db.session.add(Project(slug="old"))
+        db.session.commit()
+        db.session.execute(text("ALTER TABLE projects DROP COLUMN release_branch"))
+        db.session.commit()
+        _migrate(app)
+        _migrate(app)
+        assert "release_branch" in {c["name"] for c in inspect(db.engine).get_columns("projects")}
+        assert Project.query.filter_by(slug="old").one().release_branch == ""

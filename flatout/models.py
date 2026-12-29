@@ -199,6 +199,7 @@ class Project(db.Model):
     visible = db.Column(db.Boolean, default=True, nullable=False)
     featured = db.Column(db.Boolean, default=True, nullable=False)     # a big surface on the homepage
     github_repo = db.Column(db.String(200), default="", nullable=False)   # owner/name
+    release_branch = db.Column(db.String(200), default="", nullable=False)   # its releases from this branch; "": any
     flatout_url = db.Column(db.String(500), default="", nullable=False)   # its Flatout site, or any homepage
     link_to = db.Column(db.String(10), default="page", nullable=False)    # page | site | github | custom
     link_url = db.Column(db.String(500), default="", nullable=False)
@@ -215,9 +216,9 @@ class Project(db.Model):
     def __init__(self, **kwargs):
         # The column defaults only apply on insert; a new project is read
         # (projects.view, the API's checks) before that.
-        defaults = {"github_repo": "", "flatout_url": "", "link_to": "page", "link_url": "", "overrides": "{}",
-                    "synced": "{}", "etags": "{}", "origin": "manual", "removed": False, "visible": True,
-                    "featured": True, "sync_error": "", "position": 0}
+        defaults = {"github_repo": "", "release_branch": "", "flatout_url": "", "link_to": "page",
+                    "link_url": "", "overrides": "{}", "synced": "{}", "etags": "{}", "origin": "manual",
+                    "removed": False, "visible": True, "featured": True, "sync_error": "", "position": 0}
         super().__init__(**{**defaults, **kwargs})
 
 
